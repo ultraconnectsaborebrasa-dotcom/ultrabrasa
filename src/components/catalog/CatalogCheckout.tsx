@@ -78,8 +78,8 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   if (!open) return orderingDisabled ? null : (
     <>
       {cart.length > 0 && (
-        <button onClick={() => setOpen(true)} className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-3xl items-center justify-between rounded-lg bg-primary px-5 py-4 font-bold text-primary-foreground shadow-lg">
-          <span className="flex items-center gap-2"><ShoppingBag className="h-5 w-5" />Ver carrinho · {cart.reduce((s, l) => s + l.qty, 0)}</span><span>{brl(total)}</span>
+        <button onClick={() => setOpen(true)} className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-3xl items-center justify-between overflow-hidden rounded-2xl bg-ember-gradient px-5 py-4 font-bold text-primary-foreground shadow-glow menu-rise"><span aria-hidden className="menu-shine pointer-events-none absolute inset-0" />
+          <span className="relative flex items-center gap-2"><ShoppingBag className="h-5 w-5" />Ver carrinho · {cart.reduce((s, l) => s + l.qty, 0)}</span><span className="relative">{brl(total)} →</span>
         </button>
       )}
       {cart.length === 0 && placed && (

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { Clock, Plus, Truck } from 'lucide-react';
+import { Clock, Flame, Plus, Truck } from 'lucide-react';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { getPublicCatalog } from '@/lib/catalog.functions';
 import { catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
@@ -54,7 +54,7 @@ function CardapioPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 shadow-sm backdrop-blur-lg">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <Brand />
           <div className="min-w-0">
@@ -64,7 +64,7 @@ function CardapioPage() {
         </div>
         <nav className="mx-auto flex max-w-3xl gap-2 overflow-x-auto px-4 pb-3">
           {groups.map(([c]) => (
-            <a key={c} href={`#${slug(c)}`} className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:border-primary">{c}</a>
+            <a key={c} href={`#${slug(c)}`} className="shrink-0 rounded-full border border-border bg-card px-4 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-primary-foreground">{c}</a>
           ))}
         </nav>
       </header>
@@ -75,20 +75,23 @@ function CardapioPage() {
           <span><span className="block text-xs font-bold uppercase tracking-wide text-primary">Marmita do Dia</span><span className="font-display text-lg font-bold">{data.dailyOffer.title}</span><span className="block text-sm text-muted-foreground">{data.dailyOffer.description}</span></span>
           <span className="shrink-0 text-right font-bold text-primary">{brl(data.dailyOffer.price)}<span className="block text-xs text-foreground">{stockExhausted ? 'Indisponível' : 'Pedir agora →'}</span></span>
         </Link>}
-        <section className="mt-4 grid gap-2 rounded-lg border border-border bg-card p-4 text-sm">
-          {period === 'closed' && <p className="font-bold text-warning">Loja fechada agora. Você pode ver o cardápio; pedidos antecipados a partir das {s?.lunchStart ?? '09:00'}.</p>}
-          {period === 'lunch' && <p className="font-bold text-primary">Almoço: marmitas em destaque.</p>}
-          {period === 'night' && <p className="font-bold text-primary">Noite: hambúrgueres e espetinhos em destaque.</p>}
-          <p className="flex items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />Pedidos a partir das {s?.lunchStart ?? '09:00'} · entregas começam a sair às {s?.deliveryStart ?? '11:00'}</p>
-          <p>Marmitas das 09:00 às 14:00 · Hambúrgueres, espetinhos e acompanhamentos a partir das 17:00 · Preparo a partir das 18:00</p>
-          {s?.freeDeliveryEunapolis && <p className="flex items-center gap-2 text-success"><Truck className="h-4 w-4" />Entrega grátis para qualquer bairro de Eunápolis</p>}
+        <section className="menu-rise mt-4 overflow-hidden rounded-2xl bg-ember-gradient p-5 text-primary-foreground shadow-glow">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest opacity-90"><Flame className="h-4 w-4" />{period === 'closed' ? 'Loja fechada agora' : period === 'lunch' ? 'Almoço · marmitas em destaque' : period === 'night' ? 'Noite · hambúrgueres e espetinhos' : 'Cardápio'}</p>
+          <h2 className="mt-1 font-display text-2xl font-bold leading-tight">Escolha, toque em adicionar e finalize.</h2>
+          {period === 'closed' && <p className="mt-1 text-sm font-semibold">Pedidos antecipados a partir das {s?.lunchStart ?? '09:00'}.</p>}
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+            <span className="flex items-center gap-1 rounded-full bg-background/20 px-3 py-1"><Clock className="h-3.5 w-3.5" />Marmitas 09:00–14:00</span>
+            <span className="rounded-full bg-background/20 px-3 py-1">Lanches a partir das 17:00 · preparo 18:00</span>
+            <span className="rounded-full bg-background/20 px-3 py-1">Entregas saem às {s?.deliveryStart ?? '11:00'}</span>
+            {s?.freeDeliveryEunapolis && <span className="flex items-center gap-1 rounded-full bg-background/20 px-3 py-1"><Truck className="h-3.5 w-3.5" />Entrega grátis em Eunápolis</span>}
+          </div>
         </section>
 
         {groups.map(([cat, items]) => (
           <section key={cat} id={slug(cat)} className="scroll-mt-32 pt-8">
-            <h2 className="mb-3 font-display text-2xl font-bold">{cat}</h2>
+            <h2 className="mb-3 flex items-center gap-3 font-display text-2xl font-bold">{cat}<span className="h-px flex-1 bg-border" /></h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              {items.map((p) => <ProductCard key={p.id} p={p} scheduled={now !== null && catalogScheduleAvailable(p.category, s, now)} orderingDisabled={stockExhausted} qty={inCart(p.id)} onAdd={() => add(p)} />)}
+              {items.map((p, i) => <ProductCard key={p.id} index={i} p={p} scheduled={now !== null && catalogScheduleAvailable(p.category, s, now)} orderingDisabled={stockExhausted} qty={inCart(p.id)} onAdd={() => add(p)} />)}
             </div>
           </section>
         ))}
@@ -98,10 +101,10 @@ function CardapioPage() {
   );
 }
 
-function ProductCard({ p, scheduled, orderingDisabled, qty, onAdd }: { p: CatalogProduct; scheduled: boolean; orderingDisabled: boolean; qty: number; onAdd: () => void }) {
+function ProductCard({ p, index, scheduled, orderingDisabled, qty, onAdd }: { p: CatalogProduct; index: number; scheduled: boolean; orderingDisabled: boolean; qty: number; onAdd: () => void }) {
   return (
-    <article className={`flex gap-3 rounded-lg border border-border bg-card p-3 ${p.available && scheduled && !orderingDisabled ? '' : 'opacity-60'}`}>
-      <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-md bg-muted">
+    <article style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }} className={`menu-rise menu-card flex gap-3 rounded-2xl border border-border bg-card p-3 ${p.available && scheduled && !orderingDisabled ? '' : 'opacity-60'}`}>
+      <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-muted">
         {p.image
           ? <img src={p.image} alt={p.name} loading="lazy" width={112} height={112} className="h-full w-full object-cover" />
           : <div className="flex h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">Foto em breve</div>}
@@ -112,7 +115,7 @@ function ProductCard({ p, scheduled, orderingDisabled, qty, onAdd }: { p: Catalo
         <div className="mt-auto flex items-center justify-between pt-2">
           <span className="text-lg font-bold text-primary">{brl(p.price)}</span>
           {orderingDisabled ? <span className="rounded bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">Indisponível</span> : !scheduled ? <span className="text-xs font-bold text-muted-foreground">Indisponível neste horário</span> : !p.available ? <span className="rounded bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">Esgotado</span>
-            : <Button onClick={onAdd} aria-label={`Adicionar ${p.name}`} size="sm"><Plus className="h-4 w-4" />{qty ? qty : 'Adicionar'}</Button>}
+            : <Button onClick={onAdd} aria-label={`Adicionar ${p.name}`} size="sm" className="rounded-full"><Plus className="h-4 w-4" /><span key={qty} className={qty ? 'menu-pop' : ''}>{qty ? qty : 'Adicionar'}</span></Button>}
         </div>
       </div>
     </article>
