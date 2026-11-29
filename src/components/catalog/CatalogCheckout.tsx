@@ -126,11 +126,6 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
               ))}
             </ul>
 
-            {!orderingDisabled && <DrinkRecommendation products={drinks.filter(product => !cart.some(line => line.productId === product.id))} onAdd={product => {
-              keyRef.current = null;
-              setCart(current => [...current, { productId: product.id, name: product.name, price: product.price, qty: 1, note: '' }]);
-            }} />}
-
             <fieldset className="space-y-2">
               <legend className="mb-1 font-bold">Seus dados</legend>
               <input className="field" placeholder="Nome" autoComplete="name" value={form.customer} onChange={(e) => set('customer', e.target.value)} />
@@ -172,6 +167,11 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
               <div className="flex justify-between"><span>Taxa de entrega</span><span>{brl(0)}</span></div>
               <div className="flex justify-between text-lg font-bold"><span>Total</span><span className="text-primary">{brl(total)}</span></div>
             </div>
+
+            {!orderingDisabled && <DrinkRecommendation products={drinks.filter(product => !cart.some(line => line.productId === product.id))} onAdd={product => {
+              keyRef.current = null;
+              setCart(current => [...current, { productId: product.id, name: product.name, price: product.price, qty: 1, note: '' }]);
+            }} />}
           </>}
         </div>
         {cart.length > 0 && <div className="space-y-2 border-t border-border p-4">
