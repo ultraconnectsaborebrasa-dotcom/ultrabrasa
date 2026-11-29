@@ -918,6 +918,13 @@
       "when": 1795965199460,
       "tag": "0130_speed_up_inbox_polling",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1795967262657,
+      "tag": "0131_whatsapp_retention_15_days",
+      "breakpoints": true
     }
   ]
 }
