@@ -1,5 +1,6 @@
 import {useSyncExternalStore} from 'react';
 import {supabase} from '@/integrations/supabase/client';
+import {stableRefresh} from './stable-refresh';
 import {ORDER_ALARM_TONES,WHATSAPP_MESSAGE_TONES,playReceiptTone,scheduleNotificationTones} from '@/lib/notification-tones';
 export type AlertConversation={phone:string;name:string|null;unread:number;last_message:string|null;last_inbound_at:string|null;attendance_status:string;awaiting_since:string|null};
 export type OrderAlert={id:string;phone:string;name:string|null;code:string|null;total:number;items:{qty:number;productId:string;note:string|undefined}[];type:string|null;payment:string|null;createdAt:string};
@@ -46,33 +47,35 @@ export function setWhatsAppSound(on:boolean,v:number){enabled=on;volume=v;}
 function notify(title:string,body:string,tag:string,phone:string){if('Notification' in window&&Notification.permission==='granted'){try{const n=new Notification(title,{body,tag,requireInteraction:true});n.onclick=()=>{window.focus();window.dispatchEvent(new CustomEvent('whatsapp-open',{detail:phone}));n.close();};}catch{}}}
 export async function refreshWhatsAppConversations(){
  if(loading)return;loading=true;
- try{const r=await supabase.from('whatsapp_conversations').select('phone,name,unread,last_message,last_inbound_at,attendance_status,awaiting_since').order('last_message_at',{ascending:false}).limit(200);if(r.error)throw r.error;
+ try{const [r,pending,receipts]=await Promise.all([
+  supabase.from('whatsapp_conversations').select('phone,name,unread,last_message,last_inbound_at,attendance_status,awaiting_since').order('last_message_at',{ascending:false}).limit(200),
+  supabase.from('whatsapp_order_requests').select('id,phone,created_at,quoted_total,public_code,order_number,request').eq('status','awaiting_acceptance'),
+  supabase.from('payment_receipts').select('id,phone,received_at,evidence').is('reviewed_at',null).order('received_at',{ascending:false}).limit(20),
+ ]);if(r.error)throw r.error;
   const fresh=r.data;
   const nameOf=(phone:string)=>fresh.find(c=>c.phone===phone)?.name??null;
-  const pending=await supabase.from('whatsapp_order_requests').select('id,phone,created_at,quoted_total,public_code,order_number,request').eq('status','awaiting_acceptance');
   if(!pending.error){
    const rows=pending.data as RequestRow[];
    const alerts=rows.map(x=>orderAlertFromRequest(x,nameOf(x.phone))).filter(a=>!acked.has(a.id)).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
    const newAlerts=baseline?newOrderRequests(seenOrders,alerts):[];
    rows.forEach(row=>seenOrders.add(row.id));
-   orderAlerts=alerts;pendingOrders=rows.length;
+   orderAlerts=stableRefresh(orderAlerts,alerts);pendingOrders=rows.length;
    const first=newAlerts.at(-1);
    if(first){playWhatsAppSound('order');window.dispatchEvent(new CustomEvent('whatsapp-arrival',{detail:{phone:first.phone,name:first.name,kind:'order',last_message:'Pedido fechado pelo robô — aguardando aceite'}}));notify('🔔 Novo pedido confirmado: '+(first.name||`+${first.phone}`),`Total ${first.total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})} · aguardando aceite da loja`,`wa-order-${first.id}`,first.phone);}
   }
-  const receipts=await supabase.from('payment_receipts').select('id,phone,received_at,evidence').is('reviewed_at',null).order('received_at',{ascending:false}).limit(20);
 
   if(!receipts.error){
    const rows=receipts.data.map(r=>({...r,recognized:(r.evidence as {isPixReceipt?:boolean})?.isPixReceipt===true}));
    if(!baseline)seenReceipts=new Set(rows.map(x=>x.id));
    else{const freshOnes=newReceipts(seenReceipts,rows);for(const x of freshOnes){seenReceipts.add(x.id);playWhatsAppSound('receipt');const label=x.recognized?'Comprovante recebido — conferir':'Arquivo recebido — verificar';window.dispatchEvent(new CustomEvent('whatsapp-arrival',{detail:{phone:x.phone,name:nameOf(x.phone),kind:'receipt',last_message:label}}));notify(label+': '+(nameOf(x.phone)||`+${x.phone}`),'Confira o arquivo no Caixa',`wa-receipt-${x.id}`,x.phone);}}
-   receiptAlerts=rows.map(x=>({id:x.id,phone:x.phone,name:nameOf(x.phone),receivedAt:x.received_at,recognized:x.recognized}));
+   receiptAlerts=stableRefresh(receiptAlerts,rows.map(x=>({id:x.id,phone:x.phone,name:nameOf(x.phone),receivedAt:x.received_at,recognized:x.recognized})));
   }
   if(baseline){for(const c of fresh){const old=conversations.find(o=>o.phone===c.phone);if(c.last_inbound_at&&Date.parse(c.last_inbound_at)>(old?.last_inbound_at?Date.parse(old.last_inbound_at):0)&&Date.now()-Date.parse(c.last_inbound_at)<60000){
    const kind=c.attendance_status==='new'?'new':'message';if(Date.now()-(lastSound.get(c.phone)??0)>8000){playWhatsAppSound(kind);lastSound.set(c.phone,Date.now());}
    window.dispatchEvent(new CustomEvent('whatsapp-arrival',{detail:{...c,kind}}));
    if(document.hidden)notify((kind==='new'?'Novo atendimento: ':'')+(c.name||`+${c.phone}`),c.last_message??'Nova mensagem',`wa-${c.phone}`,c.phone);
   }}}
-  baseline=true;conversations=fresh;emit();
+  baseline=true;conversations=stableRefresh(conversations,fresh);emit();
   for(const c of fresh){if(c.attendance_status!=='waiting_customer'&&c.attendance_status!=='finished'&&c.awaiting_since&&Date.now()-Date.parse(c.awaiting_since)>reminderMinutes*60000){const key=c.phone+':'+c.awaiting_since;if(!reminded.has(key)){reminded.add(key);playReminderSound('message');window.dispatchEvent(new CustomEvent('whatsapp-arrival',{detail:{...c,last_message:'Cliente aguardando resposta'}}));}}}
  }catch(e){console.error('WhatsApp inbox refresh failed');}finally{loading=false;}
 }

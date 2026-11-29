@@ -12,11 +12,11 @@ let tail: Promise<void> = Promise.resolve();
 type SyncStatus = 'connecting'|'live'|'offline';
 let status:SyncStatus='connecting';
 const statusListeners=new Set<()=>void>();
-function setStatus(next:SyncStatus){status=next;statusListeners.forEach(l=>l());}
+function setStatus(next:SyncStatus){if(status===next)return;status=next;statusListeners.forEach(l=>l());}
 export function useSyncStatus(){return useSyncExternalStore(l=>{statusListeners.add(l);return()=>{statusListeners.delete(l);};},()=>status,()=>'connecting' as SyncStatus);}
 export function watchCloud(){
  loadOrderAlerts();
- let active=true;let pending:SharedSnapshot|null=null;
+ let active=true;let pending:SharedSnapshot|null=null;let refreshing=false;
  function receive(snapshot:SharedSnapshot){
   if(!active)return;
   if(isSaving()){if(!pending||pending.revision<snapshot.revision)pending=snapshot;return;}
@@ -25,7 +25,22 @@ export function watchCloud(){
   revision=snapshot.revision;replaceState(merged);
   if(printerPreferences.autoPrintEnabled)incoming.forEach(o=>{void printOrder(o,merged.settings.serviceFeePct,{target:'kitchen'}).catch((error:unknown)=>{const detail=error instanceof Error?error.message:'verifique a conexão e a impressora selecionada';toast.error(`Comanda #${o.number} recebida, mas não foi possível imprimir: ${detail}`);});});
  }
- async function refresh(){const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();if(!active)return;if(error){setStatus('offline');return;}if(data)receive(data);}
+ async function refresh(){
+  if(!active||refreshing)return;
+  refreshing=true;
+  try{
+   // Realtime remains immediate; fallback polling checks a tiny revision first.
+   const probe=await supabase.from('pdv_state').select('revision').eq('id',1).maybeSingle();
+   if(!active)return;
+   if(probe.error){setStatus('offline');return;}
+   const known=Math.max(revision,pending?.revision??0);
+   if(!probe.data||probe.data.revision<=known)return;
+   const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
+   if(!active)return;
+   if(error){setStatus('offline');return;}
+   if(data)receive(data);
+  }catch{if(active)setStatus('offline');}finally{refreshing=false;}
+ }
  const unsubscribe=subscribeState(()=>{if(pending&&!isSaving()){const next=pending;pending=null;receive(next);}});
  const channel=supabase.channel('pdv-live-devices').on('postgres_changes',{event:'*',schema:'public',table:'pdv_state',filter:'id=eq.1'},p=>{if('revision' in p.new)receive(p.new as SharedSnapshot);}).subscribe(s=>{if(!active)return;if(s==='SUBSCRIBED'){setStatus('live');void refresh();}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED')setStatus('offline');});
  const poll=setInterval(()=>void refresh(),3000);

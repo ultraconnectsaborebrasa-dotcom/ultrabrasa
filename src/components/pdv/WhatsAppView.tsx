@@ -28,6 +28,7 @@ import { needsStaffReply, sortQueue } from '@/lib/whatsapp-queue';
 import { autoPrintAcceptedOrder } from '@/lib/kitchen-print';
 import { WhatsAppManualOrderCard, blankManualOrder } from './WhatsAppManualOrderCard';
 import type { WhatsAppManualOrder } from '@/lib/whatsapp-manual-order';
+import { stableRefresh } from '@/lib/stable-refresh';
 
 type Conv = { phone: string; name: string | null; last_message: string | null; last_message_at: string; unread: number; last_inbound_at: string | null; attendance_status: string; assigned_name: string | null; automation_paused: boolean; awaiting_since: string | null };
 type Msg = { id: string; direction: string; source: string; kind: string; body: string | null; sent_by_name?: string | null; status: string; error: string | null; provider_at: string; order_id: string | null };
@@ -86,6 +87,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
   const [showDetails, setShowDetails] = useState(false);
   const [linkingMsg, setLinkingMsg] = useState<string | null>(null);
   const messagesEnd = useRef<HTMLDivElement>(null);
+  const requestsLoading = useRef(false);
 
   const statusFn = useServerFn(whatsappStatus);
   const sendFn = useServerFn(whatsappSend);
@@ -129,44 +131,50 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
     if (!r.error) setNotes(r.data);
   }
   async function loadRequests() {
-    const r = await supabase.from('whatsapp_order_requests').select('id,phone,quoted_total,request,created_at,public_code').eq('status', 'awaiting_acceptance').order('created_at');
-    if (!r.error) setRequests(r.data);
+    if (requestsLoading.current) return;
+    requestsLoading.current = true;
+    try {
     const start = storeDayStart();
-    const rq = await supabase.from('whatsapp_order_requests').select('phone,status,order_id').gte('created_at', start);
-    if (!rq.error) setRecent(rq.data);
-    const rc = await supabase.from('payment_receipts').select('phone').eq('state', 'confirmed').gte('received_at', start);
-    if (!rc.error) setPaidPhones(rc.data.map(x => x.phone));
-    const jobs = await supabase.from('whatsapp_jobs').select('id,phone,processing_error,state').in('state', ['failed', 'unknown']).order('created_at', { ascending: false }).limit(10);
-    if (!jobs.error) setJobErrors(jobs.data);
+    const [r, rq, rc, jobs] = await Promise.all([
+      supabase.from('whatsapp_order_requests').select('id,phone,quoted_total,request,created_at,public_code').eq('status', 'awaiting_acceptance').order('created_at'),
+      supabase.from('whatsapp_order_requests').select('phone,status,order_id').gte('created_at', start),
+      supabase.from('payment_receipts').select('phone').eq('state', 'confirmed').gte('received_at', start),
+      supabase.from('whatsapp_jobs').select('id,phone,processing_error,state').in('state', ['failed', 'unknown']).order('created_at', { ascending: false }).limit(10),
+    ]);
+    if (!r.error) setRequests(previous => stableRefresh(previous, r.data));
+    if (!rq.error) setRecent(previous => stableRefresh(previous, rq.data));
+    if (!rc.error) setPaidPhones(previous => stableRefresh(previous, rc.data.map(x => x.phone)));
+    if (!jobs.error) setJobErrors(previous => stableRefresh(previous, jobs.data));
+    } finally { requestsLoading.current = false; }
   }
   const checkStatus = () => statusFn().then(setStatus).catch((e: unknown) => setStatus({ connected: false, reason: String(e instanceof Error ? e.message : e) }));
   const loadConvs = async () => {
     let q = supabase.from('whatsapp_conversations').select('phone,name,last_message,last_message_at,unread,last_inbound_at,attendance_status,assigned_name,automation_paused,awaiting_since');
     if (period === 'today') q = q.gte('last_message_at', since());
     const r = await q.order('last_message_at', { ascending: false }).limit(500);
-    if (!r.error) setConvs(r.data);
+    if (!r.error) setConvs(previous => stableRefresh(previous, r.data));
     setLoadingConvs(false);
   };
   const loadMsgs = async (phone: string) => {
     let q = supabase.from('whatsapp_messages').select('id,direction,source,kind,body,status,error,provider_at,order_id,sent_by_name').eq('phone', phone);
     if (period === 'today') q = q.gte('provider_at', since());
     const r = await q.order('provider_at', { ascending: false }).limit(500);
-    if (!r.error) setMsgs([...r.data].reverse());
+    if (!r.error) setMsgs(previous => stableRefresh(previous, [...r.data].reverse()));
   };
   const loadCfg = async () => {
     const r = await supabase.from('whatsapp_settings').select('auto_reply_enabled,auto_reply_text,quick_replies,account_state,account_event,business').eq('id', 1).single();
-    if (!r.error) setCfg({ ...r.data, business: businessSchema.parse(r.data.business), quick_replies: Array.isArray(r.data.quick_replies) ? r.data.quick_replies as string[] : [] });
+    if (!r.error) setCfg(previous => stableRefresh(previous, { ...r.data, business: businessSchema.parse(r.data.business), quick_replies: Array.isArray(r.data.quick_replies) ? r.data.quick_replies as string[] : [] }));
   };
 
-  useEffect(() => { void checkStatus(); void loadConvs(); void loadCfg(); void loadRequests(); void staffFn().then(setStaff).catch(() => {}); const t = setInterval(() => { void loadRequests(); void loadCfg(); }, 5000); return () => clearInterval(t); }, []);
-  useEffect(() => { setLoadingConvs(true); void loadConvs(); const t = setInterval(() => { setDay(storeDayStart()); void loadConvs(); }, 5000); return () => clearInterval(t); }, [period, day, clearedAt]);
+  useEffect(() => { void checkStatus(); void loadCfg(); void loadRequests(); void staffFn().then(setStaff).catch(() => {}); const t = setInterval(() => { if (!document.hidden) void loadRequests(); }, 5000); const c = setInterval(() => { if (!document.hidden) void loadCfg(); }, 30000); const focus = () => { if (!document.hidden) { void loadRequests(); void loadCfg(); } }; document.addEventListener('visibilitychange', focus); return () => { clearInterval(t); clearInterval(c); document.removeEventListener('visibilitychange', focus); }; }, []);
+  useEffect(() => { setLoadingConvs(true); void loadConvs(); const refresh = () => { if (!document.hidden) { setDay(storeDayStart()); void loadConvs(); } }; const t = setInterval(refresh, 5000); document.addEventListener('visibilitychange', refresh); return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); }; }, [period, day, clearedAt]);
   useEffect(() => {
     if (!active) return;
     setMsgs([]);
     void loadMsgs(active);
     void loadNotes(active);
     void actionFn({ data: { phone: active, action: 'read' } }).then(() => void loadConvs()).catch(() => {});
-    const t = setInterval(() => void loadMsgs(active), 4000);
+    const t = setInterval(() => { if (!document.hidden) void loadMsgs(active); }, 4000);
     return () => clearInterval(t);
   }, [active, period, day, clearedAt]);
 

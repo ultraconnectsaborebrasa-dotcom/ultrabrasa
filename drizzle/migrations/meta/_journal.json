@@ -911,6 +911,13 @@
       "when": 1795654139580,
       "tag": "0129_preserve_preparation_when_releasing_shift_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1795965199460,
+      "tag": "0130_speed_up_inbox_polling",
+      "breakpoints": true
     }
   ]
 }

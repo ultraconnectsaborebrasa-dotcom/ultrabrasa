@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Lentidão do sistema
+- [x] PDV verifica revisão antes de baixar novamente os 317 KB de pedidos; consultas lentas não se sobrepõem e atualizações em tempo real permanecem ativas. WhatsApp mantém dados iguais sem redesenhar a tela, carrega consultas independentes em paralelo e suspende leituras visuais quando oculto; avisos continuam ativos.
+- [x] Índices de conversas recentes, comprovantes e falhas aplicados e uso confirmado pelo plano de execução, sem alterar registros ou permissões. Banco sem alertas de esgotamento; aumento de capacidade não solicitado.
+- [x] 21 testes aprovados e build OK; navegação autenticada Comandas → Cozinha → WhatsApp, busca (~0,21 s) e conversas reais verificadas em 890×674 sem erros. Em 12 segundos sem mudanças, quatro consultas somente à revisão e nenhum download completo. Publicação necessária para levar as correções das telas ao sistema oficial; desempenho em todos os aparelhos não verificado.
+
 ## Novos em destaque no quadro do WhatsApp
 - [x] Coluna Novos ocupando o lugar de destaque: primeira, mais larga, com título, avatar, nome, mensagem, etiquetas e botões maiores; Em atendimento vem depois, mais estreita; Já pediram, Pagos e Arquivadas seguem compactas.
 - [x] Tarjas “Hoje” e “Conversas anteriores” com espaço fixo entre texto e contador para não grudarem nas colunas estreitas.
