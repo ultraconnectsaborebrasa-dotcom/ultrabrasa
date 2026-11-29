@@ -1,5 +1,9 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Bebidas somente na finalização
+- [x] Retirar a sugestão da primeira página e oferecer latas de R$ 6 e refrigerantes de 1 litro no carrinho, respeitando os preços e a disponibilidade reais.
+- [x] Oito testes aprovados e build OK; página inicial sem sugestão e inclusão de bebida no carrinho conferidas em computador e celular, sem enviar pedidos reais.
+
 ## Edição e refrigerantes
 - [x] Administrador/Caixa editam nome, contato, endereço, pagamento previsto, itens e observações na mesma comanda aberta; identificador, etapa e entregador são preservados e os pagamentos já registrados continuam protegidos.
 - [x] Refrigerantes destacados nos detalhes e nas paradas do entregador; aviso de designação inclui bebidas e adição posterior cria aviso de atualização, sem repetir envios de resultado desconhecido. Recepção física no celular não testada.
