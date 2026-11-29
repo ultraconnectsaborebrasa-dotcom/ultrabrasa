@@ -4,6 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { brl } from '@/lib/pdv-store';
 import { buildOrderMessage, cartTotal, validateCheckout, whatsappLink, type CartLine, type CheckoutForm, type PaymentChoice } from '@/lib/catalog';
+import type { CatalogProduct } from '@/lib/catalog';
+import { DrinkRecommendation } from './DrinkRecommendation';
 
 const PIX_KEY = '73982423404';
 function PixBox() {
@@ -26,9 +28,10 @@ const PAYMENTS: PaymentChoice[] = ['Pix', 'Crédito', 'Débito', 'Dinheiro'];
 type Placed = { code: string; link: string };
 const PLACED_KEY = 'ub-catalog-last-order';
 
-export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catalog', orderingDisabled = false }: {
+export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catalog', orderingDisabled = false, drinks = [] }: {
   cart: CartLine[]; setCart: (f: (c: CartLine[]) => CartLine[]) => void; open: boolean; setOpen: (v: boolean) => void;
   channel?: 'catalog' | 'daily-menu'; orderingDisabled?: boolean;
+  drinks?: CatalogProduct[];
 }) {
   const [form, setForm] = useState<CheckoutForm>(emptyForm);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +125,11 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
                 </li>
               ))}
             </ul>
+
+            {!orderingDisabled && <DrinkRecommendation products={drinks.filter(product => !cart.some(line => line.productId === product.id))} onAdd={product => {
+              keyRef.current = null;
+              setCart(current => [...current, { productId: product.id, name: product.name, price: product.price, qty: 1, note: '' }]);
+            }} />}
 
             <fieldset className="space-y-2">
               <legend className="mb-1 font-bold">Seus dados</legend>

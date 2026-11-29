@@ -353,6 +353,7 @@ export type Database = {
           error: string | null
           id: string
           leased_at: string | null
+          notification_data: Json
           state: string
         }
         Insert: {
@@ -362,6 +363,7 @@ export type Database = {
           error?: string | null
           id?: string
           leased_at?: string | null
+          notification_data?: Json
           state?: string
         }
         Update: {
@@ -371,6 +373,7 @@ export type Database = {
           error?: string | null
           id?: string
           leased_at?: string | null
+          notification_data?: Json
           state?: string
         }
         Relationships: [
@@ -1956,6 +1959,15 @@ export type Database = {
       }
       update_pdv_open_order: {
         Args: { input_items: Json; order_id: string; order_note?: string }
+        Returns: Json
+      }
+      update_pdv_open_order_details: {
+        Args: {
+          details: Json
+          input_items: Json
+          order_id: string
+          order_note: string
+        }
         Returns: Json
       }
       valid_person_name: { Args: { _n: string }; Returns: boolean }

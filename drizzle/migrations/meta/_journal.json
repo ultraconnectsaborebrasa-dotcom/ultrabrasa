@@ -932,6 +932,20 @@
       "when": 1795967587755,
       "tag": "0132_fix_whatsapp_prune_reply_check",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1795969377978,
+      "tag": "0133_edit_order_customer_address_and_beverage_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1795969657496,
+      "tag": "0134_correct_order_edit_phone_binding",
+      "breakpoints": true
     }
   ]
 }

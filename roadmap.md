@@ -1,5 +1,11 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Edição e refrigerantes
+- [x] Administrador/Caixa editam nome, contato, endereço, pagamento previsto, itens e observações na mesma comanda aberta; identificador, etapa e entregador são preservados e os pagamentos já registrados continuam protegidos.
+- [x] Refrigerantes destacados nos detalhes e nas paradas do entregador; aviso de designação inclui bebidas e adição posterior cria aviso de atualização, sem repetir envios de resultado desconhecido. Recepção física no celular não testada.
+- [x] Cardápio e carrinho recomendam latas de R$ 6 com preço, publicação e disponibilidade reais do PDV, sem novos produtos ou estoque paralelo.
+- [x] 13 testes aprovados; edição salva e reaberta na mesma comanda temporária, endereço sincronizado em uma única entrega, estoque preservado e teste removido. Cardápio/carrinho e edição conferidos em 890 e 390 px sem erros. Publicação necessária para atualizar o site e o app.
+
 ## Lentidão do sistema
 - [x] PDV verifica revisão antes de baixar novamente os 317 KB de pedidos; consultas lentas não se sobrepõem e atualizações em tempo real permanecem ativas. WhatsApp mantém dados iguais sem redesenhar a tela, carrega consultas independentes em paralelo e suspende leituras visuais quando oculto; avisos continuam ativos.
 - [x] Índices de conversas recentes, comprovantes e falhas aplicados e uso confirmado pelo plano de execução, sem alterar registros ou permissões. Banco sem alertas de esgotamento; aumento de capacidade não solicitado.

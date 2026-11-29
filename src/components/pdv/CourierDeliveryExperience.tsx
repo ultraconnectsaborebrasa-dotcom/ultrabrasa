@@ -28,6 +28,7 @@ import { brl } from '@/lib/pdv-store';
 import { whatsappLink } from '@/lib/pdv-customers';
 import { courierRouteProgress, courierRouteStatus } from '@/lib/courier-route';
 import { CourierOperationsPanel } from './CourierOperationsPanel';
+import { softDrinkItems } from '@/lib/order-beverages';
 
 function openMaps(url: string) {
   window.open(url, '_blank', 'noopener,noreferrer');
@@ -160,6 +161,7 @@ export function CourierDeliveryExperience({
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{addressText(selectedStop.address)}</span>{selectedStop.address.reference && <span className="mt-1.5 block break-words text-xs text-muted-foreground">Referência: {selectedStop.address.reference}</span>}<span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">Abrir no mapa <ArrowRight size={13} /></span></span>
             </button>
 
+            {softDrinkItems(selectedStop.items).length > 0 && <div role="status" className="mt-4 border-l-4 border-warning bg-warning/10 p-3 text-warning"><b className="block">Tem refrigerante · não esqueça de levar</b><ul className="mt-1 text-sm">{softDrinkItems(selectedStop.items).map((item, index) => <li key={index}>{item.qty}× {item.name}</li>)}</ul></div>}
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PackageCheck size={14} /> Itens do pedido</p><ul className="mt-2 space-y-1 text-sm">{selectedStop.items.map((item, index) => <li key={index}><b>{item.qty}×</b> {item.name}{item.note && <span className="block text-xs text-muted-foreground">{item.note}</span>}</li>)}</ul></div>
               {selectedStop.total !== null && <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><CircleDollarSign size={14} /> Pagamento</p><p className="mt-2 text-sm font-semibold">{selectedStop.payment_method} · {selectedStop.payment_status === 'Pendente' ? 'receber na entrega' : selectedStop.payment_status ?? 'informado'}</p><p className="mt-1 text-lg font-black">{brl(selectedStop.due ?? 0)} <span className="text-xs font-normal text-muted-foreground">de {brl(selectedStop.total)}</span></p>{(selectedStop.change ?? 0) > 0 && <p className="text-xs text-muted-foreground">Troco: {brl(selectedStop.change ?? 0)}</p>}</div>}
@@ -193,6 +195,7 @@ export function CourierDeliveryExperience({
               <button type="button" aria-pressed={selected} disabled={Boolean(activeArrival && activeArrival.id !== stop.id)} title={activeArrival && activeArrival.id !== stop.id ? 'Conclua ou registre uma ocorrência na entrega já iniciada' : 'Escolher esta parada'} onClick={() => setStopId(stop.id)} className={`min-w-0 flex-1 rounded-lg border p-3 text-left transition-all disabled:opacity-50 ${selected ? 'border-primary bg-primary/5 shadow-sm' : 'bg-background hover:border-primary/50'}`}>
                 <span className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate text-sm">#{stop.number} · {stop.customer || 'Cliente'}</b><span className={`text-[10px] font-semibold ${done ? 'text-success' : 'text-muted-foreground'}`}>{stop.status === 'Em rota' ? 'Em rota' : stop.status}</span></span>
                 <span className="mt-1 block truncate text-xs text-muted-foreground">{stop.address.street}, {stop.address.number} · {stop.address.neighborhood}</span>
+                {softDrinkItems(stop.items).length > 0 && <span className="mt-1 block text-xs font-bold text-warning">Tem refrigerante</span>}
               </button>
             </li>;
           })}</ol>

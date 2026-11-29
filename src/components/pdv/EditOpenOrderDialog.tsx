@@ -5,6 +5,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { brl } from '@/lib/pdv-store';
 import { canEditOpenOrder, openOrderTotals } from '@/lib/open-order-edit';
 import { Button } from '@/components/ui/button';
+import { useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { emptyDelivery, validateDelivery, type DeliveryInput } from '@/lib/delivery';
+import { DeliveryFields } from './DeliveryFields';
+import { flushCourierPush } from '@/lib/courier-push.functions';
 
 export type EditableOpenOrderProduct = { id: string; name: string; category: string; price: number; stock: number | null; active: boolean };
 export type EditableOpenOrderItem = { uid?: string | undefined; productId?: string | undefined; name: string; qty: number; price: number; note?: string | undefined };
@@ -12,6 +17,10 @@ export type EditableOpenOrder = {
   id: string;
   number: number;
   status: string;
+  type?: string | undefined;
+  customer?: string | undefined;
+  customerPhone?: string | undefined;
+  delivery?: DeliveryInput | undefined;
   note?: string | undefined;
   paymentStatus?: string | undefined;
   hasPayment?: boolean | undefined;
@@ -30,6 +39,11 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const queryClient = useQueryClient();
+  const flushPush = useServerFn(flushCourierPush);
+  const [customer, setCustomer] = useState(order.customer ?? '');
+  const [phone, setPhone] = useState(order.customerPhone ?? '');
+  const [delivery, setDelivery] = useState<DeliveryInput>(() => order.delivery ?? emptyDelivery());
   const [items, setItems] = useState<DraftItem[]>(() => order.items.map((item, index) => ({
     key: item.uid ?? `legacy-${index}`,
     uid: item.uid,
@@ -82,6 +96,7 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
   async function save() {
     if (!canEditOpenOrder(order)) { toast.error('Esta comanda não está mais disponível para edição.'); return; }
     if (!items.length || items.some(item => !item.productId)) { toast.error('Mantenha ao menos um produto com cadastro válido.'); return; }
+    if (order.type === 'Delivery') { const problem = validateDelivery(delivery); if (problem) { toast.error(problem); return; } }
     setBusy(true);
     try {
       const payload = items.map(item => ({
@@ -90,9 +105,13 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
         qty: item.qty,
         note: item.note.trim(),
       }));
-      const { error } = await supabase.rpc('update_pdv_open_order' as never, { order_id: order.id, input_items: payload, order_note: note.trim() } as never);
+      const { error } = await supabase.rpc('update_pdv_open_order_details', { order_id: order.id, input_items: payload, order_note: note.trim(), details: { customer: customer.trim(), customerPhone: phone, ...(order.type === 'Delivery' ? { delivery: { ...delivery, address: { ...delivery.address } } } : {}) } });
       if (error) throw new Error(error.message);
       toast.success(`Comanda #${order.number} atualizada.`);
+      void queryClient.invalidateQueries({ queryKey: ['delivery-board'] });
+      void queryClient.invalidateQueries({ queryKey: ['courier-settlement'] });
+      void queryClient.invalidateQueries({ queryKey: ['delivery-receivables'] });
+      void flushPush().catch(() => {});
       onSaved();
       onClose();
     } catch (error) {
@@ -106,10 +125,18 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
     <div className="mx-auto max-w-6xl space-y-4 rounded-2xl border bg-card p-4 shadow-lg sm:p-5">
       <header className="flex items-start gap-3 border-b pb-4">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><PackagePlus size={22} /></span>
-        <div className="min-w-0 flex-1"><h2 className="text-xl font-bold">Editar comanda #{order.number}</h2><p className="text-sm text-muted-foreground">Adicione ou remova produtos e ajuste as observações. O pagamento e a etapa atual não mudam.</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-xl font-bold">Editar comanda #{order.number}</h2><p className="text-sm text-muted-foreground">{order.type} · {order.status === 'cozinha' ? 'Em preparo' : order.status === 'pronto' ? 'Pronto' : 'Aberta'}</p></div>
         <Button variant="ghost" size="icon" aria-label="Fechar edição" disabled={busy} onClick={onClose}><X size={20} /></Button>
       </header>
 
+      <section className="space-y-3 border-b pb-4">
+        <h3 className="font-semibold">Cliente e entrega</h3>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Nome do cliente<input className="field mt-1" maxLength={120} value={customer} onChange={event => setCustomer(event.target.value)} /></label><label className="text-sm">WhatsApp<input className="field mt-1" type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label></div>
+        {order.type === 'Delivery' && <DeliveryFields value={delivery} lookup={false} onChange={value => {
+          const moved = (['street', 'number', 'neighborhood', 'city', 'state'] as const).some(key => value.address[key] !== delivery.address[key]);
+          setDelivery(moved ? { ...value, address: { ...value.address, latitude: '', longitude: '' } } : value);
+        }} />}
+      </section>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="space-y-3">
           <div><h3 className="font-semibold">Adicionar produtos</h3><p className="text-xs text-muted-foreground">O estoque considera as unidades que já estavam na comanda.</p></div>

@@ -8,6 +8,8 @@ import { catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHL
 import { Button } from '@/components/ui/button';
 import { Brand } from '@/components/pdv/Brand';
 import { brl } from '@/lib/pdv-store';
+import { cannedDrinkRecommendations } from '@/lib/order-beverages';
+import { DrinkRecommendation } from '@/components/catalog/DrinkRecommendation';
 
 const catalogQuery = queryOptions({ queryKey: ['public-catalog'], queryFn: () => getPublicCatalog(), staleTime: 15_000, refetchInterval: 15_000 });
 
@@ -49,6 +51,7 @@ function CardapioPage() {
   useEffect(() => { if (stockExhausted) setOpen(false); }, [stockExhausted]);
   const add = (p: CatalogProduct) => { if (stockExhausted || !p.available || !catalogScheduleAvailable(p.category, s)) return; setCart((c) => c.some((l) => l.productId === p.id) ? c.map((l) => l.productId === p.id ? { ...l, qty: Math.min(99, l.qty + 1) } : l) : [...c, { productId: p.id, name: p.name, price: p.price, qty: 1, note: '' }]); };
   const inCart = (id: string) => cart.find((l) => l.productId === id)?.qty ?? 0;
+  const drinks = now && !stockExhausted ? cannedDrinkRecommendations(data.products).filter(product => catalogScheduleAvailable(product.category, s, now)) : [];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -82,6 +85,7 @@ function CardapioPage() {
           {s?.freeDeliveryEunapolis && <p className="flex items-center gap-2 text-success"><Truck className="h-4 w-4" />Entrega grátis para qualquer bairro de Eunápolis</p>}
         </section>
 
+        {drinks.length > 0 && <div className="mt-6"><DrinkRecommendation products={drinks} onAdd={add} /></div>}
         {groups.map(([cat, items]) => (
           <section key={cat} id={slug(cat)} className="scroll-mt-32 pt-8">
             <h2 className="mb-3 font-display text-2xl font-bold">{cat}</h2>
@@ -91,7 +95,7 @@ function CardapioPage() {
           </section>
         ))}
       </main>
-      <CatalogCheckout cart={cart} setCart={setCart} open={open} setOpen={setOpen} orderingDisabled={stockExhausted} />
+      <CatalogCheckout cart={cart} setCart={setCart} open={open} setOpen={setOpen} orderingDisabled={stockExhausted} drinks={drinks} />
     </div>
   );
 }

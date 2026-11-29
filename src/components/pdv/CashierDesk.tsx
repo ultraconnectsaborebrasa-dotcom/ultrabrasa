@@ -43,7 +43,7 @@ import { adjustmentTotal, moneyInput } from '@/lib/order-adjustments';
 
 type Product = {id:string;name:string;category:string;price:number;stock:number|null;active:boolean};
 type Item = {uid?:string;name:string;productId?:string;qty:number;price:number;note?:string};
-type Order = {id:string;number:number;type:string;tableNumber?:number;customer:string;status:string;total:number;createdAt?:number;note?:string;items:Item[];paymentStatus?:string;hasPayment?:boolean;discount?:number;fee?:number;extraFee?:number;serviceAmount?:number;serviceFee?:boolean};
+type Order = {id:string;number:number;type:string;tableNumber?:number;customer:string;customerPhone?:string;delivery?:import('@/lib/delivery').DeliveryInput;status:string;total:number;createdAt?:number;note?:string;items:Item[];paymentStatus?:string;hasPayment?:boolean;discount?:number;fee?:number;extraFee?:number;serviceAmount?:number;serviceFee?:boolean};
 type CashierData = {products:Product[];orders:Order[];paymentMethods:string[];deliveryFee?:number;serviceFeePct?:number;autoServiceOnTable?:boolean};
 type CartItem = {productId:string;qty:number;note:string};
 const empty:CashierData={products:[],orders:[],paymentMethods:[]};

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { getPublicCatalog } from '@/lib/catalog.functions';
 import { catalogScheduleAvailable, dailyOfferHasLowStock, dailyOfferState, type CartLine } from '@/lib/catalog';
 import { brl } from '@/lib/pdv-store';
+import { cannedDrinkRecommendations } from '@/lib/order-beverages';
 
 const dailyQuery = queryOptions({
   queryKey: ['public-catalog'], queryFn: () => getPublicCatalog(), staleTime: 15_000, refetchInterval: 15_000,
@@ -106,7 +107,7 @@ function DailyMenuPage() {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-4 backdrop-blur">
         <Button className="mx-auto flex h-14 w-full max-w-xl text-lg font-extrabold shadow-glow" disabled={state !== 'available'} onClick={order}>{BUTTON_LABEL[state]}</Button>
       </div>
-      <CatalogCheckout cart={cart} setCart={setCart} open={open} setOpen={setOpen} channel="daily-menu" orderingDisabled={data.stockExhausted} />
+      <CatalogCheckout cart={cart} setCart={setCart} open={open} setOpen={setOpen} channel="daily-menu" orderingDisabled={data.stockExhausted} drinks={now && !data.stockExhausted ? cannedDrinkRecommendations(data.products).filter(product => catalogScheduleAvailable(product.category, data.settings, now)) : []} />
     </div>
   );
 }
