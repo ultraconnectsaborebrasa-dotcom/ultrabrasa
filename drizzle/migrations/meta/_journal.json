@@ -925,6 +925,13 @@
       "when": 1795967262657,
       "tag": "0131_whatsapp_retention_15_days",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1795967587755,
+      "tag": "0132_fix_whatsapp_prune_reply_check",
+      "breakpoints": true
     }
   ]
 }
