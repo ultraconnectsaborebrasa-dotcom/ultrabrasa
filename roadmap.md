@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Planilha administrativa de acertos da equipe
+- [x] Lançamentos exclusivos do Admin por pessoa: consumo, outras pendências e valores a pagar; quitação acumulada parcial/total e cancelamento com motivo e histórico, sem alterar vendas ou estoque.
+- [x] Admin → Planilha de acertos integra turnos e pagamentos existentes sem duplicar valores; busca e filtro por pessoa, período, totais separados e tabela paginada, com atualização automática enquanto aberta.
+- [x] 16 testes aprovados e teste transacional confirmou permissões, idempotência, saldo, cancelamento e turnos. Interface autenticada registrou consumo fictício R$ 25,90, acertou R$ 6,00, releu saldo R$ 19,90 após recarregar e quitou; formulário celular conferido sem overflow. Dados fictícios removidos e ausência confirmada; nenhum acerto real alterado. Publicação necessária.
+
 ## Remoção de itens e nova designação
 - [x] Botão Remover visível; edição preserva a mesma comanda, devolve estoque da loja e libera reservas do entregador sem alterar sua carga física.
 - [x] Nova designação acrescenta a parada à rota ativa do destinatário ou cria “Entregas · nome”, mantendo aviso normal e auditoria interna da troca.

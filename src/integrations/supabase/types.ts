@@ -1153,6 +1153,72 @@ export type Database = {
         }
         Relationships: []
       }
+      team_settlement_entries: {
+        Row: {
+          amount: number
+          audit: Json
+          cancelled: boolean
+          courier_id: string | null
+          created_at: string
+          created_by: string
+          description: string
+          entry_date: string
+          id: string
+          kind: string
+          person_name: string
+          profile_id: string | null
+          settled_amount: number
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          audit?: Json
+          cancelled?: boolean
+          courier_id?: string | null
+          created_at?: string
+          created_by: string
+          description: string
+          entry_date: string
+          id: string
+          kind: string
+          person_name: string
+          profile_id?: string | null
+          settled_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          audit?: Json
+          cancelled?: boolean
+          courier_id?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          entry_date?: string
+          id?: string
+          kind?: string
+          person_name?: string
+          profile_id?: string | null
+          settled_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_settlement_entries_courier_id_fkey"
+            columns: ["courier_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_couriers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_settlement_entries_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -1565,6 +1631,17 @@ export type Database = {
         Args: { items: Json; order_id: string }
         Returns: undefined
       }
+      add_team_settlement_entry: {
+        Args: {
+          p_amount: number
+          p_date: string
+          p_description: string
+          p_id: string
+          p_kind: string
+          p_person: string
+        }
+        Returns: string
+      }
       adjust_pdv_order_values: {
         Args: { p_discount: number; p_extra: number; p_order: string }
         Returns: Json
@@ -1775,6 +1852,15 @@ export type Database = {
       read_pdv_cashier: { Args: never; Returns: Json }
       read_pdv_operator: { Args: never; Returns: Json }
       read_public_catalog: { Args: never; Returns: Json }
+      read_team_settlement: {
+        Args: {
+          p_from: string
+          p_offset?: number
+          p_person?: string
+          p_to: string
+        }
+        Returns: Json
+      }
       record_payment_receipt: {
         Args: {
           _compatible: boolean
@@ -1969,6 +2055,15 @@ export type Database = {
           order_note: string
         }
         Returns: Json
+      }
+      update_team_settlement_entry: {
+        Args: {
+          p_cancel?: boolean
+          p_id: string
+          p_reason?: string
+          p_settled: number
+        }
+        Returns: undefined
       }
       valid_person_name: { Args: { _n: string }; Returns: boolean }
       validate_delivery_input: { Args: { input: Json }; Returns: undefined }

@@ -13,6 +13,7 @@ import { CashierDesk } from './CashierDesk';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
 import { Trash2 } from 'lucide-react';
 import { DeletePersonDialog } from './DeletePersonDialog';
+import { TeamSettlementWorksheet } from './TeamSettlementWorksheet';
 export function AccountGate({children}:{children:(admin:boolean,name:string,signOut:()=>Promise<void>)=>ReactNode}) {
  const [access,setAccess]=useState<{admin:boolean;cashier:boolean;courier:boolean;name:string}|null>(null); const [error,setError]=useState('');const [busy,setBusy]=useState(true);const query=useQueryClient();const navigate=useNavigate();
  async function load(){setBusy(true);setError('');try{
@@ -33,6 +34,10 @@ export function AccountGate({children}:{children:(admin:boolean,name:string,sign
  return access.admin?<>{children(true,access.name,signOut)}</>:access.cashier?<CashierDesk name={access.name} signOut={signOut}/>:access.courier?<CourierDesk name={access.name} signOut={signOut}/>:<OperatorDesk name={access.name} signOut={signOut}/>;
 }
 export function AdminTeam(){
+ const [view,setView]=useState<'team'|'worksheet'>('team');
+ return <div className="space-y-5"><nav aria-label="Administração" className="flex flex-wrap gap-2"><Button variant={view==='team'?'default':'outline'} onClick={()=>setView('team')}>Equipe e acessos</Button><Button variant={view==='worksheet'?'default':'outline'} onClick={()=>setView('worksheet')}>Planilha de acertos</Button></nav>{view==='worksheet'?<TeamSettlementWorksheet/>:<AdminTeamPeople/>}</div>;
+}
+function AdminTeamPeople(){
  const [deleting,setDeleting]=useState<{id:string;display_name:string}|null>(null);
  const [removing,setRemoving]=useState<{id:string;display_name:string}|null>(null);
  const [people,setPeople]=useState<{id:string;display_name:string;role:string}[]>([]);const [error,setError]=useState('');const [busy,setBusy]=useState(false);
