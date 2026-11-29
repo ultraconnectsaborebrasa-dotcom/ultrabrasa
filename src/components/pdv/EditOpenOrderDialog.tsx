@@ -111,6 +111,7 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
       void queryClient.invalidateQueries({ queryKey: ['delivery-board'] });
       void queryClient.invalidateQueries({ queryKey: ['courier-settlement'] });
       void queryClient.invalidateQueries({ queryKey: ['delivery-receivables'] });
+      void queryClient.invalidateQueries({ queryKey: ['courier-operations'] });
       void flushPush().catch(() => {});
       onSaved();
       onClose();
@@ -163,7 +164,7 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
                   <Button type="button" variant="ghost" size="icon" aria-label={`Aumentar ${item.name}`} disabled={busy} onClick={() => changeQuantity(item.key, 1)}><Plus size={15} /></Button>
                 </div>
                 <b className="w-24 text-right font-mono text-sm">{brl(item.price * item.qty)}</b>
-                <Button type="button" variant="ghost" size="icon" aria-label={`Remover ${item.name}`} disabled={busy} onClick={() => setItems(current => current.filter(currentItem => currentItem.key !== item.key))}><Trash2 size={16} /></Button>
+                <Button type="button" variant="outline" size="sm" aria-label={`Remover ${item.name}`} disabled={busy} onClick={() => setItems(current => current.filter(currentItem => currentItem.key !== item.key))}><Trash2 size={16} />Remover</Button>
               </div>
               <input aria-label={`Observação de ${item.name}`} className="field text-sm" maxLength={200} placeholder="Observação deste item" value={item.note} onChange={event => setItems(current => current.map(currentItem => currentItem.key === item.key ? { ...currentItem, note: event.target.value } : currentItem))} />
             </article>)}

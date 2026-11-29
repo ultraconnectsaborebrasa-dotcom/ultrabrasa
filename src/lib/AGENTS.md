@@ -4,4 +4,4 @@
 - Courier push uses a private leased assignment outbox and device-scoped FCM tokens; immediate authorized dispatch and existing scheduled recovery share one sender, and ambiguous sends are not replayed.
 - Shift closure releases unfinished deliveries without payment or delivery completion; pinned payment associations retain original-shift accounting after reassignment.
 - PDV fallback polling probes revision before downloading the snapshot; inbox polling retains unchanged references and parallelizes independent reads to avoid redundant downloads and renders while keeping alerts live.
-- Open-order details reuse locked item editing and retain order identity; shared beverage detection keeps catalog recommendations and courier notices consistent with PDV products.
+- Open-order details reuse locked item editing and retain order identity; shared beverage detection keeps catalog recommendations and courier notices consistent with PDV products. Courier reassignment appends to the recipient's active route with ordinary assignment naming while retaining transfer audit events and moving reservations without changing physical stock.

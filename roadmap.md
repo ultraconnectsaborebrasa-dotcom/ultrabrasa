@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Remoção de itens e nova designação
+- [x] Botão Remover visível; edição preserva a mesma comanda, devolve estoque da loja e libera reservas do entregador sem alterar sua carga física.
+- [x] Nova designação acrescenta a parada à rota ativa do destinatário ou cria “Entregas · nome”, mantendo aviso normal e auditoria interna da troca.
+- [x] 18 testes aprovados, build OK e teste transacional de redução/remoção/troca confirmou estoques, mesma entrega, segunda parada e aviso individual normal; tudo revertido e limpeza conferida. Navegação autenticada sem erros; nenhuma comanda não paga disponível para salvar pela interface, e recepção física da notificação não testada.
+
 ## Bebidas somente na finalização
 - [x] Retirar a sugestão da primeira página e oferecer latas de R$ 6 e refrigerantes de 1 litro no carrinho, respeitando os preços e a disponibilidade reais.
 - [x] Oito testes aprovados e build OK; página inicial sem sugestão e inclusão de bebida no carrinho conferidas em computador e celular, sem enviar pedidos reais.

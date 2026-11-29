@@ -10,6 +10,15 @@ const delivery = (id: string, qty: number, status: Delivery['status'] = 'Pronto 
 });
 
 describe('estoque de marmitas dos entregadores', () => {
+  it('remover marmitas libera as reservas sem alterar a carga física', () => {
+    const edited = { ...delivery('mesma-comanda', 2), items: [{ name: 'Refrigerante', qty: 1 }] };
+    expect(courierMarmitaStock(courier, [edited])).toEqual({ initial: 20, remaining: 18, reserved: 0, available: 18 });
+  });
+  it('trocar o entregador move somente a reserva para o novo responsável', () => {
+    const moved = { ...delivery('mesma-comanda', 2), courier_id: 'driver-2' };
+    expect(courierMarmitaStock(courier, [moved])).toEqual({ initial: 20, remaining: 18, reserved: 0, available: 18 });
+    expect(courierMarmitaStock({ ...courier, id: 'driver-2', remaining_quantity: 10 }, [moved])).toEqual({ initial: 20, remaining: 10, reserved: 2, available: 8 });
+  });
   it('conta somente as marmitas, sem misturar outros produtos', () => {
     expect(deliveryMarmitaQuantity(delivery('1', 3))).toBe(3);
   });

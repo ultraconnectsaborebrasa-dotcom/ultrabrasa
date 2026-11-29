@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditOpenOrderDialog } from '@/components/pdv/EditOpenOrderDialog';
 import { emptyDelivery } from '@/lib/delivery';
 
@@ -10,6 +10,20 @@ vi.mock('@tanstack/react-start', () => ({ useServerFn: () => mocks.flush }));
 vi.mock('@/lib/courier-push.functions', () => ({ flushCourierPush: vi.fn() }));
 
 describe('dados da mesma comanda', () => {
+  afterEach(cleanup);
+  beforeEach(() => vi.clearAllMocks());
+  it('remove um item da mesma comanda e atualiza as consultas do entregador', async () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const onSaved = vi.fn();
+    render(<QueryClientProvider client={client}><EditOpenOrderDialog order={{ id: 'comanda-original', number: 1118, status: 'pronto', customer: 'Cliente', items: [{ uid: 'marmita', productId: 'marmita', name: 'Marmita completa', qty: 2, price: 19.9 }, { uid: 'coca', productId: 'coca', name: 'Coca-Cola 350 ml', qty: 1, price: 6 }] }} products={[]} serviceFeePct={0} onClose={vi.fn()} onSaved={onSaved} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Marmita completa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('update_pdv_open_order_details', { order_id: 'comanda-original', input_items: [{ uid: 'coca', productId: 'coca', qty: 1, note: '' }], order_note: '', details: { customer: 'Cliente', customerPhone: '' } });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['delivery-board'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['courier-operations'] });
+  });
   it('salva nome, contato e endereço com o identificador original, sem criar outro pedido', async () => {
     const delivery = { ...emptyDelivery(), address: { ...emptyDelivery().address, street: 'Rua antiga', number: '1', neighborhood: 'Centro', latitude: '-16.37', longitude: '-39.58' } };
     const onSaved = vi.fn();

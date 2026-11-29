@@ -946,6 +946,13 @@
       "when": 1795969657496,
       "tag": "0134_correct_order_edit_phone_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1795972173220,
+      "tag": "0135_normal_route_assignment_on_courier_change",
+      "breakpoints": true
     }
   ]
 }
