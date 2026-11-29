@@ -36,7 +36,7 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
  const refreshPDV=admin?openCloud:onPaymentChanged;
  const [showMarmitas,setShowMarmitas]=useState(true);
  useEffect(()=>{const update=()=>setShowMarmitas(showCourierMarmitaStock());update();const interval=window.setInterval(update,30000);return()=>window.clearInterval(interval);},[]);
- const query=useQuery({queryKey:['delivery-board'],queryFn:async()=>{const {data,error}=await supabase.rpc('read_delivery_board');if(error)throw new Error(error.message);return data as unknown as Board;},refetchInterval:5000});
+ const query=useQuery({queryKey:['delivery-board'],queryFn:async()=>{const {data,error}=await supabase.rpc('read_delivery_board');if(error)throw new Error(error.message);return data as unknown as Board;},refetchInterval:5000,refetchIntervalInBackground:false});
  const data=query.data??{deliveries:[],routes:[],couriers:[],marmita_products:[]};const [view,setView]=useState<'pending'|'routes'|'history'|'couriers'|'report'|'settlement'>('routes');
  const [zone,setZone]=useState('');const [filters,setFilters]=useState(false);const [catalog,setCatalog]=useState(false);
  const [q,setQ]=useState('');const [date,setDate]=useState(today);const [borough,setBorough]=useState('');const [status,setStatus]=useState('');const [driver,setDriver]=useState('');const [selected,setSelected]=useState<string[]>([]);const [busy,setBusy]=useState(false);const [late,setLate]=useState(45);
@@ -45,12 +45,12 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
  const [problem,setProblem]=useState<{id:string;text:string}|null>(null);
  const [paymentOrder,setPaymentOrder]=useState<string|null>(null);
  useEffect(()=>{setSelected(current=>current.filter(id=>query.data?.deliveries.some(d=>d.id===id&&canMountDeliveryRoute(d))));},[query.data]);
- async function action(fn:()=>PromiseLike<{error:{message:string}|null}>,success:string){setBusy(true);try{const r=await fn();if(r.error)throw new Error(r.error.message);toast.success(success);await query.refetch();if(canManage&&!courier)void flushPush().catch(()=>{});return true;}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar.');return false;}finally{setBusy(false);}}
+ async function action(fn:()=>PromiseLike<{error:{message:string}|null}>,success:string){setBusy(true);try{const r=await fn();if(r.error)throw new Error(r.error.message);toast.success(success);void query.refetch();if(canManage&&!courier)void flushPush().catch(()=>{});return true;}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar.');return false;}finally{setBusy(false);}}
  const retryNotice=useServerFn(retryDepartureNotice);
  const flushPush=useServerFn(flushCourierPush);
  useEffect(()=>{if(canManage&&!courier)void flushPush().catch(()=>{});},[canManage,courier,flushPush]);
  const[noticeErrors,setNoticeErrors]=useState<{id:string;payload:unknown;processing_error:string|null}[]>([]);
- useEffect(()=>{if(courier||view!=='pending'){setNoticeErrors([]);return;}const load=async()=>{const r=await supabase.from('whatsapp_jobs').select('id,payload,processing_error').like('dedup_key','departed:%').in('state',['failed','unknown']);if(!r.error)setNoticeErrors(r.data);};void load();const t=setInterval(()=>void load(),4000);return()=>clearInterval(t);},[courier,view]);
+ useEffect(()=>{if(courier||view!=='pending'){setNoticeErrors([]);return;}const load=async()=>{const r=await supabase.from('whatsapp_jobs').select('id,payload,processing_error').like('dedup_key','departed:%').in('state',['failed','unknown']);if(!r.error)setNoticeErrors(r.data);};void load();const t=setInterval(()=>{if(!document.hidden)void load();},15000);return()=>clearInterval(t);},[courier,view]);
  const pending=data.deliveries.filter(d=>!['Entregue','Cancelado'].includes(d.status));
  const openRoutes=currentKitchenRoutes(data.routes,data.deliveries);
  const base=view==='history'||view==='routes'||courier||status?data.deliveries:pending;
