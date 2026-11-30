@@ -12,7 +12,7 @@ import { TransferDeliveryControl } from './TransferDeliveryControl';
 
 type EditorRoute = { id: string; name: string; courier: string; origin: string; stops: string[] };
 
-export function DeliveryRoutesView({ admin, manager = false, courier, deliveries, routes, couriers, marmitaProducts = [], busy, onAssign, onEdit, onFinish, onStart, onDeliver, onProblem, onPrepare, onTransfer }: {
+export function DeliveryRoutesView({ admin, manager = false, courier, deliveries, routes, couriers, marmitaProducts = [], busy, onAssign, onEdit, onFinish, onStart, onDeliver, onDeliverUnassigned, onProblem, onPrepare, onTransfer }: {
   admin: boolean;
   manager?: boolean;
   courier: boolean;
@@ -26,6 +26,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   onFinish: (id: string, name: string, status: 'Entregue' | 'Cancelado') => void;
   onStart: (id: string) => void;
   onDeliver: (id: string) => void;
+  onDeliverUnassigned?: (id: string) => void;
   onProblem: (id: string, problem: string) => void;
   onPrepare: () => void;
   onTransfer?: (deliveryId: string, courierId: string) => Promise<boolean>;
@@ -69,7 +70,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
       <Button variant="outline" size="sm" onClick={() => setMapOpen(open => !open)}>{mapOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{mapOpen ? 'Recolher mapa' : 'Abrir mapa e equipe'}</Button>
     </div>
 
-    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} onAssign={onAssign} />}
+    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
     <div className="grid grid-cols-3 gap-2 sm:max-w-xl">
       <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Saídas de hoje</p><p className="mt-1 text-xl font-bold">{currentDeliveries.length}</p></div>

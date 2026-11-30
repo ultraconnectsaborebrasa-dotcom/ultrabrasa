@@ -4,12 +4,12 @@ import { useServerFn } from '@tanstack/react-start';
 import { ArrowRight, Check, Crosshair, Layers3, LoaderCircle, MapPin, Navigation, Package, Pencil, Search, UserRound, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { addressText, canReceiveCourierAssignments, deliveryCoordinates, deliveryMarmitaQuantity, type Courier, type Delivery } from '@/lib/delivery';
+import { addressText, canFinishDelivery, canReceiveCourierAssignments, deliveryCoordinates, deliveryMarmitaQuantity, type Courier, type Delivery } from '@/lib/delivery';
 import { formatCourierDistance, isCourierLocationStale, rankCourierLocations, type CourierLiveLocation } from '@/lib/courier-operations';
 import { groupDeliveriesByDistrict, rankDispatchCouriers, type CourierLocationQuality } from '@/lib/delivery-dispatch';
 import { estimateCourierDelivery, locateDeliveryOnMap } from '@/lib/delivery-route.functions';
 
-export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMarmitas = true, baseAddress, selectedDeliveryId, selectedDeliveryIds, onFocusDelivery, onSelectDeliveries, onLocated, onEditLocation, onAssign }: {
+export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMarmitas = true, baseAddress, selectedDeliveryId, selectedDeliveryIds, busy = false, onFocusDelivery, onSelectDeliveries, onLocated, onEditLocation, onAssign, onDeliverUnassigned }: {
   deliveries: Delivery[];
   couriers: Courier[];
   locations: CourierLiveLocation[];
@@ -17,11 +17,13 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
   baseAddress: string;
   selectedDeliveryId: string | null;
   selectedDeliveryIds?: string[];
+  busy?: boolean;
   onFocusDelivery: (delivery: Delivery) => void;
   onSelectDeliveries?: (deliveries: Delivery[]) => void;
   onLocated: (delivery: Delivery, position: { latitude: number; longitude: number }) => void;
   onEditLocation?: (delivery: Delivery) => void;
   onAssign: (courierId: string, baseAddress: string, deliveryIds?: string[]) => void;
+  onDeliverUnassigned?: ((deliveryId: string) => void) | undefined;
 }) {
   const client = useQueryClient();
   const locate = useServerFn(locateDeliveryOnMap);
@@ -132,10 +134,13 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
         const selectedCard = selectedIds.includes(delivery.id);
         const hasPoint = Boolean(deliveryCoordinates(delivery));
         const loading = locatingId === delivery.id;
-        return <button type="button" key={delivery.id} aria-pressed={selectedCard} disabled={Boolean(locatingId)} onClick={() => void chooseDelivery(delivery)} className={`group flex items-start gap-3 rounded-xl border bg-card p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary ${selectedCard ? 'border-primary shadow-glow ring-1 ring-primary' : ''}`}>
-          <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${selectedCard ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>{loading ? <LoaderCircle size={18} className="animate-spin" /> : <MapPin size={18} />}</span>
-          <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b>#{delivery.number} · {delivery.customer}</b><span className="rounded-full bg-muted px-2 py-0.5 text-xs">{showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}{delivery.status === 'Em rota' ? 'Na rua' : 'Pronta'}</span></span><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{addressText(delivery.address)}</span><span className={`mt-2 inline-flex items-center gap-1 text-xs font-medium ${hasPoint ? 'text-success' : 'text-primary'}`}>{loading ? 'Localizando endereço…' : hasPoint ? <><Check size={13} />No mapa · toque para destacar</> : <><Crosshair size={13} />Toque para localizar</>}</span></span>
-        </button>;
+        return <article key={delivery.id} className={`rounded-xl border bg-card transition-all duration-200 hover:border-primary ${selectedCard ? 'border-primary shadow-glow ring-1 ring-primary' : ''}`}>
+          <button type="button" aria-pressed={selectedCard} disabled={Boolean(locatingId)} onClick={() => void chooseDelivery(delivery)} className="group flex w-full items-start gap-3 rounded-t-xl p-3 text-left">
+            <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${selectedCard ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>{loading ? <LoaderCircle size={18} className="animate-spin" /> : <MapPin size={18} />}</span>
+            <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b>#{delivery.number} · {delivery.customer}</b><span className="rounded-full bg-muted px-2 py-0.5 text-xs">{showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}{delivery.status === 'Em rota' ? 'Na rua' : 'Pronta'}</span></span><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{addressText(delivery.address)}</span><span className={`mt-2 inline-flex items-center gap-1 text-xs font-medium ${hasPoint ? 'text-success' : 'text-primary'}`}>{loading ? 'Localizando endereço…' : hasPoint ? <><Check size={13} />No mapa · toque para destacar</> : <><Crosshair size={13} />Toque para localizar</>}</span></span>
+          </button>
+          {onDeliverUnassigned && !delivery.route_id && !delivery.courier_id && canFinishDelivery(delivery.status) && <div className="border-t p-2"><Button size="sm" variant="outline" className="w-full" disabled={busy} aria-label={`Marcar entrega #${delivery.number} como entregue`} onClick={() => onDeliverUnassigned(delivery.id)}><Check size={15} />Entregue sem motoboy</Button></div>}
+        </article>;
       })}
     </div>}
     {filtered.length > limit && <Button variant="ghost" size="sm" onClick={() => setLimit(current => current + 6)}>Mostrar mais saídas · restam {filtered.length - limit}</Button>}

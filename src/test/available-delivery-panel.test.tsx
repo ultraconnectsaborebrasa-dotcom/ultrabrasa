@@ -114,6 +114,16 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     expect(estimateMock).not.toHaveBeenCalled();
   });
 
+  it('conclui uma saída sem rota e sem designar um entregador', () => {
+    const deliver = vi.fn();
+    const assign = vi.fn();
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={null} onFocusDelivery={vi.fn()} onLocated={vi.fn()} onAssign={assign} onDeliverUnassigned={deliver} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar entrega #900 como entregue' }));
+    expect(deliver).toHaveBeenCalledWith('delivery-1');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it('abre a correção manual do ponto da entrega escolhida', () => {
     const edit = vi.fn();
     const client = new QueryClient();
