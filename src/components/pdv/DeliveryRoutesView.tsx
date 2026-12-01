@@ -12,7 +12,7 @@ import { TransferDeliveryControl } from './TransferDeliveryControl';
 
 type EditorRoute = { id: string; name: string; courier: string; origin: string; stops: string[] };
 
-export function DeliveryRoutesView({ admin, manager = false, courier, deliveries, routes, couriers, marmitaProducts = [], busy, onAssign, onEdit, onFinish, onStart, onDeliver, onDeliverUnassigned, onProblem, onPrepare, onTransfer }: {
+export function DeliveryRoutesView({ admin, manager = false, courier, deliveries, routes, couriers, marmitaProducts = [], busy, onAssign, onEdit, onFinish, onStart, onDeliver, onDeliverUnassigned, onProblem, onPrepare, onTransfer, onExchange }: {
   admin: boolean;
   manager?: boolean;
   courier: boolean;
@@ -30,6 +30,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   onProblem: (id: string, problem: string) => void;
   onPrepare: () => void;
   onTransfer?: (deliveryId: string, courierId: string) => Promise<boolean>;
+  onExchange?: ((first: Delivery, second: Delivery) => Promise<boolean>) | undefined;
 }) {
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null | undefined>(undefined);
@@ -70,7 +71,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
       <Button variant="outline" size="sm" onClick={() => setMapOpen(open => !open)}>{mapOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{mapOpen ? 'Recolher mapa' : 'Abrir mapa e equipe'}</Button>
     </div>
 
-    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
+    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} />}
 
     <div className="grid grid-cols-3 gap-2 sm:max-w-xl">
       <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Saídas de hoje</p><p className="mt-1 text-xl font-bold">{currentDeliveries.length}</p></div>
@@ -137,7 +138,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
             <Button size="sm" variant="outline" onClick={() => openMaps(googleMapsLink(stop.address))}><Navigation size={14} />Navegar</Button>
             {stop.phone && <><Button size="icon" variant="outline" aria-label={`Ligar para ${stop.customer}`} onClick={() => { window.location.href = `tel:+${stop.phone.replace(/\D/g, '')}`; }}><Phone size={15} /></Button><Button size="icon" variant="outline" aria-label={`WhatsApp de ${stop.customer}`} onClick={() => window.open(whatsappLink(stop.phone, ''), '_blank', 'noopener,noreferrer')}><MessageCircle size={15} /></Button></>}
             <Button size="icon" variant="outline" aria-label={`Imprimir entrega ${stop.number}`} onClick={() => void printDeliveryTicket(stop).then(() => toast.success(`Entrega #${stop.number} impressa.`)).catch(error => toast.error(error instanceof Error ? error.message : 'Falha ao imprimir.'))}><Printer size={15} /></Button>
-            {!courier && onTransfer && canFinishDelivery(stop.status) && <TransferDeliveryControl delivery={stop} deliveries={currentDeliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} />}
+            {!courier && onTransfer && canFinishDelivery(stop.status) && <TransferDeliveryControl delivery={stop} deliveries={currentDeliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} />}
             {canFinishDelivery(stop.status) && <><Button size="sm" variant="ghost" onClick={() => onProblem(stop.id, stop.problem ?? '')}>Problema</Button><Button size="sm" className="ml-auto" disabled={busy} onClick={() => onDeliver(stop.id)}><Check size={15} />Marcar entregue</Button></>}
           </div>
         </li>)}</ol>}

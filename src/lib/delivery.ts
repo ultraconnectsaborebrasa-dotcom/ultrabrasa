@@ -43,6 +43,15 @@ export function validateDelivery(input:DeliveryInput|undefined):string|null {
   if(input.cashFor&&(!Number.isFinite(Number(input.cashFor))||Number(input.cashFor)<0))return 'Informe um valor válido para troco.';
   return null;
 }
+export function deliveryExchangeError(first: Delivery, second: Delivery, couriers: Courier[], deliveries: Delivery[]): string | null {
+  if (first.id === second.id || !first.courier_id || !second.courier_id || first.courier_id === second.courier_id) return 'Escolha uma entrega de outro motoboy.';
+  if (![first, second].every(delivery => ['Pronto para entrega', 'Em rota'].includes(delivery.status))) return 'Uma das entregas não está mais disponível para troca.';
+  const firstCourier = couriers.find(courier => courier.id === first.courier_id);
+  const secondCourier = couriers.find(courier => courier.id === second.courier_id);
+  if (!firstCourier || !secondCourier || !canReceiveCourierAssignments(firstCourier) || !canReceiveCourierAssignments(secondCourier)) return 'Um dos entregadores está inativo.';
+  const others = deliveries.filter(delivery => delivery.id !== first.id && delivery.id !== second.id);
+  return marmitaSelectionError(secondCourier, others, [first]) ?? marmitaSelectionError(firstCourier, others, [second]);
+}
 export const addressText = (a:DeliveryAddress) => [a.street,a.number,a.complement,a.neighborhood,a.city,a.state,a.postalCode].filter(Boolean).join(', ');
 export const mapLocation = (a:DeliveryAddress) => a.latitude&&a.longitude?`${a.latitude},${a.longitude}`:addressText(a);
 export function deliveryCoordinates(delivery:Pick<Delivery,'address'>):{latitude:number;longitude:number}|null {

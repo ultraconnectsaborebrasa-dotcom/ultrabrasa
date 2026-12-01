@@ -15,10 +15,11 @@ import { LiveDeliveryMap, type DeliveryLocationDraft, type DeliveryMapFocus } fr
 import { AvailableDeliveryPanel } from './AvailableDeliveryPanel';
 import { DeliveryOperationsReport } from './DeliveryOperationsReport';
 import { DeliveryOperatingHours } from './DeliveryOperatingHours';
+import { TransferDeliveryControl } from './TransferDeliveryControl';
 
 const clockTime = (value: string | null) => value ? new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
 
-export function CourierOperationsPanel({ admin = false, manager = false, courier = false, deliveries, routes, couriers, marmitaProducts = [], busy = false, onAssign, onDeliverUnassigned }: {
+export function CourierOperationsPanel({ admin = false, manager = false, courier = false, deliveries, routes, couriers, marmitaProducts = [], busy = false, onAssign, onDeliverUnassigned, onTransfer, onExchange }: {
   admin?: boolean;
   manager?: boolean;
   courier?: boolean;
@@ -29,6 +30,8 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   busy?: boolean;
   onAssign: (courierId: string, baseAddress: string, deliveryIds?: string[]) => void;
   onDeliverUnassigned?: ((deliveryId: string) => void) | undefined;
+  onTransfer?: ((deliveryId: string, courierId: string) => Promise<boolean>) | undefined;
+  onExchange?: ((first: Delivery, second: Delivery) => Promise<boolean>) | undefined;
 }) {
   const canManage = admin || manager;
   const client = useQueryClient();
@@ -262,6 +265,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                       <span className="mt-0.5 block text-xs text-muted-foreground">{delivery.address.street}, {delivery.address.number} · toque para ver no mapa</span>
                     </button>
                     {canCorrectDeliveryMapPin(delivery) && <Button size="sm" variant="outline" className="w-full" aria-label={`Corrigir ponto do pedido #${delivery.number}`} onClick={() => beginLocationEdit(delivery)}><Pencil size={14} />Corrigir ponto no mapa</Button>}
+                    {onTransfer && <div className="flex flex-wrap gap-2"><TransferDeliveryControl delivery={delivery} deliveries={deliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} /></div>}
                   </li>;
                 })}</ul> : <p className="mt-2 text-xs text-muted-foreground">Nenhuma entrega atribuída no momento.</p>}
               </div>

@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Transferência e troca nos cartões dos motoboys
+- [x] “Transferir” e “Trocar entrega” diretamente em “Entregas com” e nas paradas das rotas; confirmação mostra os dois destinos.
+- [x] Troca atômica exclusiva Admin/Caixa com designações esperadas, reservas finais compatíveis e ponto aberto; preserva comandas, pagamentos, etapas e físico, com avisos normais e auditoria interna.
+- [x] 40 testes aprovados e teste transacional revertido confirmou última marmita, falta de saldo, designação antiga e autorização. Troca de duas entregas fictícias executada na tela autenticada, persistiu após recarregar e diálogo celular sem rolagem lateral; zero erros. Dados fictícios removidos e ausência confirmada. Publicação necessária para atualizar as telas.
+
 ## Conferência do pedido C1193
 - [x] Identificado resumo reenviado em 01/12 de pedido criado em 30/11, aceito como comanda 352, já pago e entregue; nenhuma venda duplicada ou pagamento alterado.
 - [x] Recuperação do resumo limitada ao mesmo dia de Eunápolis; registros antigos sem data são removidos, preservando dados de contato. 25 testes aprovados, build OK e página no celular conferida sem reapresentar C1193; publicação necessária.
