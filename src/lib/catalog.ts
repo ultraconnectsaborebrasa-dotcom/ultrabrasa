@@ -92,6 +92,20 @@ export const HIGHLIGHT: Record<Exclude<Period, 'closed'>, string[]> = {
 };
 
 export const STORE_WHATSAPP = '5573982423404';
+export type PlacedCatalogOrder = { code: string; link: string; createdAt: number };
+
+/** Previous-day receipts must not become today's checkout or resend shortcut. */
+export function restorePlacedCatalogOrder(raw: string | null, now = new Date()): PlacedCatalogOrder | null {
+  if (!raw) return null;
+  try {
+    const saved: unknown = JSON.parse(raw);
+    if (!saved || typeof saved !== 'object' || !('code' in saved) || !('link' in saved) || !('createdAt' in saved)) return null;
+    if (typeof saved.code !== 'string' || typeof saved.link !== 'string' || typeof saved.createdAt !== 'number' || !Number.isFinite(saved.createdAt)) return null;
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit' });
+    if (saved.createdAt > now.getTime() || day.format(new Date(saved.createdAt)) !== day.format(now)) return null;
+    return { code: saved.code, link: saved.link, createdAt: saved.createdAt };
+  } catch { return null; }
+}
 export type CartLine = { productId: string; name: string; price: number; qty: number; note: string };
 export type PaymentChoice = 'Pix' | 'Crédito' | 'Débito' | 'Dinheiro';
 export type CheckoutForm = {

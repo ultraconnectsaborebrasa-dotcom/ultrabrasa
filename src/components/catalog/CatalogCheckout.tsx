@@ -3,7 +3,7 @@ import { Minus, Plus, ShoppingBag, X, MessageCircle, CheckCircle2 } from 'lucide
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { brl } from '@/lib/pdv-store';
-import { buildOrderMessage, cartTotal, validateCheckout, whatsappLink, type CartLine, type CheckoutForm, type PaymentChoice } from '@/lib/catalog';
+import { buildOrderMessage, cartTotal, validateCheckout, whatsappLink, restorePlacedCatalogOrder, type PlacedCatalogOrder, type CartLine, type CheckoutForm, type PaymentChoice } from '@/lib/catalog';
 import type { CatalogProduct } from '@/lib/catalog';
 import { DrinkRecommendation } from './DrinkRecommendation';
 
@@ -25,7 +25,6 @@ const emptyForm: CheckoutForm = {
   requestedTime: '', payment: null, needChange: false, cashFor: '', note: '',
 };
 const PAYMENTS: PaymentChoice[] = ['Pix', 'Crédito', 'Débito', 'Dinheiro'];
-type Placed = { code: string; link: string };
 const PLACED_KEY = 'ub-catalog-last-order';
 
 export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catalog', orderingDisabled = false, drinks = [] }: {
@@ -36,13 +35,24 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   const [form, setForm] = useState<CheckoutForm>(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [placed, setPlaced] = useState<Placed | null>(null);
+  const [placed, setPlaced] = useState<PlacedCatalogOrder | null>(null);
   const keyRef = useRef<string | null>(null);
   const total = cartTotal(cart);
 
   useEffect(() => {
-    try { const s = localStorage.getItem(PLACED_KEY); if (s) setPlaced(JSON.parse(s) as Placed); } catch { /* ignore */ }
+    const restore = () => {
+      try {
+        const saved = restorePlacedCatalogOrder(localStorage.getItem(PLACED_KEY));
+        setPlaced(saved);
+        if (!saved) localStorage.removeItem(PLACED_KEY);
+      } catch { /* Storage may be unavailable. */ }
+    };
+    restore();
+    const visible = () => { if (!document.hidden) restore(); };
+    document.addEventListener('visibilitychange', visible);
+    const timer = window.setInterval(restore, 60000);
     try { const f = localStorage.getItem('ub-catalog-customer'); if (f) setForm((x) => ({ ...x, ...(JSON.parse(f) as Partial<CheckoutForm>) })); } catch { /* ignore */ }
+    return () => { document.removeEventListener('visibilitychange', visible); window.clearInterval(timer); };
   }, []);
 
   const set = <K extends keyof CheckoutForm>(k: K, v: CheckoutForm[K]) => { keyRef.current = null; setForm((f) => ({ ...f, [k]: v })); };
@@ -67,7 +77,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
     setSending(false);
     if (rpcError || !data) { setError(rpcError?.message || 'Não foi possível registrar o pedido. Tente novamente.'); return; }
     const code = (data as { code: string }).code;
-    const p = { code, link: whatsappLink(buildOrderMessage(code, form, cart, channel)) };
+    const p = { code, link: whatsappLink(buildOrderMessage(code, form, cart, channel)), createdAt: Date.now() };
     setPlaced(p);
     localStorage.setItem(PLACED_KEY, JSON.stringify(p));
     localStorage.setItem('ub-catalog-customer', JSON.stringify({ customer: form.customer, phone: form.phone, address: form.address }));

@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Conferência do pedido C1193
+- [x] Identificado resumo reenviado em 01/12 de pedido criado em 30/11, aceito como comanda 352, já pago e entregue; nenhuma venda duplicada ou pagamento alterado.
+- [x] Recuperação do resumo limitada ao mesmo dia de Eunápolis; registros antigos sem data são removidos, preservando dados de contato. 25 testes aprovados, build OK e página no celular conferida sem reapresentar C1193; publicação necessária.
+- [ ] Criar novo pedido somente se o responsável confirmar que a cliente deseja repetir a compra; aguardando resposta.
+
 ## Planilha administrativa de acertos da equipe
 - [x] Lançamentos exclusivos do Admin por pessoa: consumo, outras pendências e valores a pagar; quitação acumulada parcial/total e cancelamento com motivo e histórico, sem alterar vendas ou estoque.
 - [x] Admin → Planilha de acertos integra turnos e pagamentos existentes sem duplicar valores; busca e filtro por pessoa, período, totais separados e tabela paginada, com atualização automática enquanto aberta.
