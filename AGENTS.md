@@ -53,3 +53,5 @@ Subdirectories may have their own AGENTS.md (desktop rules: electron/AGENTS.md);
 - Permanent person deletion records order-ID tombstones and filters stale snapshot writes before terminal guards, so deleted sales cannot be restored by old terminals; unrelated people and products remain untouched.
 - Courier foreground GPS sharing mounts outside the optional map, requests OS consent, respects per-courier opt-out, and writes only during an open shift; map markers and focus controls distinguish live from last-known positions.
 - Shift triggers synchronize courier availability; board projections and assignment guards require open attendance, preventing stale terminals from dispatching off-duty couriers.
+
+- Payment screens reuse order editing to retain identity.

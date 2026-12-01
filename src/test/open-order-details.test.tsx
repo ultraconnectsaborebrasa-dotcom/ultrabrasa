@@ -12,6 +12,16 @@ vi.mock('@/lib/courier-push.functions', () => ({ flushCourierPush: vi.fn() }));
 describe('dados da mesma comanda', () => {
   afterEach(cleanup);
   beforeEach(() => vi.clearAllMocks());
+  it('edita a mesma comanda com endereço salvo sem latitude e longitude', async () => {
+    const address = { ...emptyDelivery().address, street: 'Rua A', number: '10', neighborhood: 'Centro' };
+    Reflect.deleteProperty(address, 'latitude');Reflect.deleteProperty(address, 'longitude');
+    const onSaved=vi.fn();
+    render(<QueryClientProvider client={new QueryClient()}><EditOpenOrderDialog order={{id:'sem-coordenadas',number:1194,status:'pronto',type:'Delivery',delivery:{...emptyDelivery(),address},items:[{productId:'marmita',name:'Marmita',qty:1,price:19.9}]}} products={[]} serviceFeePct={0} onClose={vi.fn()} onSaved={onSaved}/></QueryClientProvider>);
+    fireEvent.change(screen.getByLabelText('Nome do cliente', {exact:true}),{target:{value:'Nome corrigido'}});
+    fireEvent.click(screen.getByRole('button',{name:'Salvar alterações'}));
+    await waitFor(()=>expect(onSaved).toHaveBeenCalledOnce());
+    expect(mocks.rpc).toHaveBeenCalledWith('update_pdv_open_order_details',expect.objectContaining({order_id:'sem-coordenadas',details:expect.objectContaining({customer:'Nome corrigido',delivery:expect.objectContaining({address:expect.objectContaining({latitude:'',longitude:''})})})}));
+  });
   it('remove um item da mesma comanda e atualiza as consultas do entregador', async () => {
     const client = new QueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');

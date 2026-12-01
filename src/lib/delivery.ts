@@ -2,6 +2,10 @@ export type DeliveryAddress = { label: string; street: string; number: string; n
 export type DeliveryInput = { address: DeliveryAddress; paymentMethod: string; cashFor: string; chargeDeliveryFee?: boolean };
 export const emptyAddress = (): DeliveryAddress => ({label:'Casa',street:'',number:'',neighborhood:'',city:'Eunápolis',state:'BA',postalCode:'',complement:'',reference:'',latitude:'',longitude:''});
 export const emptyDelivery = (): DeliveryInput => ({address:emptyAddress(),paymentMethod:'Pix',cashFor:'',chargeDeliveryFee:false});
+export function normalizeDeliveryInput(input: DeliveryInput | undefined): DeliveryInput {
+  const defaults = emptyDelivery();
+  return { ...defaults, ...input, address: Object.fromEntries(Object.entries({ ...defaults.address, ...input?.address }).map(([key, value]) => [key, value == null ? defaults.address[key as keyof DeliveryAddress] : String(value)])) as DeliveryAddress, cashFor: String(input?.cashFor ?? '') };
+}
 export const deliveryFeeFor = (type:string,input:DeliveryInput|undefined,configured:number) => type==='Delivery'&&input?.chargeDeliveryFee===true?configured:0;
 export const canFinishDelivery = (status:DeliveryStatus) => !['Entregue','Cancelado'].includes(status);
 export const DELIVERY_STATUSES = ['Aguardando preparo','Pronto para entrega','Em rota','Entregue','Cancelado'] as const;
@@ -39,7 +43,8 @@ export function marmitaSelectionError(courier:Courier|null|undefined,deliveries:
 export function validateDelivery(input:DeliveryInput|undefined):string|null {
   if(!input?.address.neighborhood.trim()||!input.address.street.trim()||!input.address.number.trim())return 'Informe bairro, rua e número para entrega.';
   const a=input.address;
-  if((a.latitude!==''||a.longitude!=='')&&(!a.latitude||!a.longitude||!Number.isFinite(Number(a.latitude))||!Number.isFinite(Number(a.longitude))||Math.abs(Number(a.latitude))>90||Math.abs(Number(a.longitude))>180))return 'Informe latitude e longitude válidas.';
+  const latitude=String(a.latitude??'').trim();const longitude=String(a.longitude??'').trim();
+  if((latitude!==''||longitude!=='')&&(!latitude||!longitude||!Number.isFinite(Number(latitude))||!Number.isFinite(Number(longitude))||Math.abs(Number(latitude))>90||Math.abs(Number(longitude))>180))return 'Informe latitude e longitude válidas.';
   if(input.cashFor&&(!Number.isFinite(Number(input.cashFor))||Number(input.cashFor)<0))return 'Informe um valor válido para troco.';
   return null;
 }

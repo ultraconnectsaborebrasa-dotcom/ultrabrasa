@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Edição da comanda nos recebimentos
+- [x] Coordenadas opcionais ausentes/nulas normalizadas na edição sem exigir ponto no mapa; coordenadas preenchidas inválidas continuam protegidas.
+- [x] Edição nos cartões de recebimento do Caixa e no diálogo de baixa do Admin/Caixa, preservando a mesma comanda e as proteções de pagamento.
+- [x] Regressão validada; conta real abriu a edição pela baixa da comanda #368, salvou os mesmos dados sem coordenadas e releu a mesma comanda após recarregar, sem erros ou mudanças nos itens, cliente, endereço e pagamento. Publicação necessária para atualizar o sistema oficial.
+
 ## Transferência e troca nos cartões dos motoboys
 - [x] “Transferir” e “Trocar entrega” diretamente em “Entregas com” e nas paradas das rotas; confirmação mostra os dois destinos.
 - [x] Troca atômica exclusiva Admin/Caixa com designações esperadas, reservas finais compatíveis e ponto aberto; preserva comandas, pagamentos, etapas e físico, com avisos normais e auditoria interna.

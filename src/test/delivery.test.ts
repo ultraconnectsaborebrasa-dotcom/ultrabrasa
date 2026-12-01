@@ -1,7 +1,21 @@
 import { describe,it,expect } from 'vitest';
-import { emptyDelivery,validateDelivery,sortDeliveries,routeTotals,routeMapsLink,isLateDelivery,deliveryFeeFor,canFinishDelivery,partitionDeliveryRoutes,type Delivery,type DeliveryRoute } from '../lib/delivery';
+import { emptyDelivery,normalizeDeliveryInput,validateDelivery,sortDeliveries,routeTotals,routeMapsLink,isLateDelivery,deliveryFeeFor,canFinishDelivery,partitionDeliveryRoutes,type Delivery,type DeliveryRoute } from '../lib/delivery';
 const delivery=(patch:Partial<Delivery>={}):Delivery=>({id:'1',order_id:'o1',number:1,customer:'Cliente',phone:'',address:{...emptyDelivery().address,street:'Rua A',number:'2',neighborhood:'Centro'},created_at:'2026-10-23T12:00:00Z',delivered_at:null,status:'Pronto para entrega',route_id:null,position:0,courier_id:null,total:30,due:30,payment_method:'Pix',change:0,problem:null,items:[],...patch});
 describe('delivery rules',()=>{
+ it('accepts saved addresses with absent or null optional coordinates',()=>{
+  for(const coordinates of [{}, {latitude:null,longitude:null}]){
+   const address={...delivery().address,...coordinates};
+   if(!('latitude' in coordinates)){Reflect.deleteProperty(address,'latitude');Reflect.deleteProperty(address,'longitude');}
+   const input=JSON.parse(JSON.stringify({...emptyDelivery(),address}));
+   expect(validateDelivery(input)).toBeNull();
+   expect(normalizeDeliveryInput(input).address.latitude).toBe('');
+   expect(normalizeDeliveryInput(input).address.longitude).toBe('');
+  }
+ });
+ it('still rejects incomplete or out-of-range supplied coordinates',()=>{
+  for(const coordinates of [{latitude:'-16.37',longitude:''},{latitude:'91',longitude:'-39.58'},{latitude:'abc',longitude:'-39.58'}]) expect(validateDelivery({...emptyDelivery(),address:{...delivery().address,...coordinates}})).toBe('Informe latitude e longitude válidas.');
+ });
+
  it('delivery fee defaults to zero and is added only on explicit selection',()=>{expect(deliveryFeeFor('Delivery',emptyDelivery(),5)).toBe(0);expect(deliveryFeeFor('Delivery',{...emptyDelivery(),chargeDeliveryFee:true},5)).toBe(5);expect(deliveryFeeFor('Balcão',{...emptyDelivery(),chargeDeliveryFee:true},5)).toBe(0);});
  it('can finish a delivery before starting the route, but not reopen closed deliveries',()=>{expect(canFinishDelivery('Aguardando preparo')).toBe(true);expect(canFinishDelivery('Pronto para entrega')).toBe(true);expect(canFinishDelivery('Entregue')).toBe(false);expect(canFinishDelivery('Cancelado')).toBe(false);});
  for(const key of ['street','number','neighborhood'] as const)it(`requires ${key}`,()=>{const input={...emptyDelivery(),address:{...delivery().address,[key]:''}};expect(validateDelivery(input)).not.toBeNull();expect(validateDelivery({...input,address:delivery().address})).toBeNull();});

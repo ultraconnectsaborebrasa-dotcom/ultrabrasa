@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EditOpenOrderDialog, type EditableOpenOrder } from '@/components/pdv/EditOpenOrderDialog';
 
 const { rpcMock } = vi.hoisted(() => ({ rpcMock: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: rpcMock } }));
+vi.mock('@tanstack/react-start', () => ({useServerFn:()=>vi.fn().mockResolvedValue(undefined)}));
+vi.mock('@/lib/courier-push.functions', () => ({flushCourierPush:vi.fn()}));
 
 const order: EditableOpenOrder = {
   id: 'order-1', number: 42, status: 'cozinha', note: 'Chamar ao ficar pronto', payments: [], discount: 0, fee: 0, serviceFee: false,
@@ -15,12 +18,13 @@ const products = [
 ];
 
 describe('janela de edição da comanda', () => {
+  afterEach(cleanup);
   beforeEach(() => rpcMock.mockReset().mockResolvedValue({ error: null }));
 
   it('adiciona e remove produtos e salva as observações sem alterar a etapa', async () => {
     const saved = vi.fn();
     const closed = vi.fn();
-    render(<EditOpenOrderDialog order={order} products={products} serviceFeePct={0} onClose={closed} onSaved={saved} />);
+    render(<QueryClientProvider client={new QueryClient()}><EditOpenOrderDialog order={order} products={products} serviceFeePct={0} onClose={closed} onSaved={saved} /></QueryClientProvider>);
 
     fireEvent.click(screen.getByRole('button', { name: /Refrigerante\s+R\$\s*6/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Observação de Refrigerante' }), { target: { value: 'Bem gelado' } });
@@ -29,17 +33,18 @@ describe('janela de edição da comanda', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     await waitFor(() => expect(rpcMock).toHaveBeenCalledOnce());
-    expect(rpcMock).toHaveBeenCalledWith('update_pdv_open_order', {
+    expect(rpcMock).toHaveBeenCalledWith('update_pdv_open_order_details', {
       order_id: 'order-1',
       input_items: [{ productId: 'product-refri', qty: 1, note: 'Bem gelado' }],
       order_note: 'Cliente ligou',
+      details: {customer:'',customerPhone:''},
     });
     expect(saved).toHaveBeenCalledOnce();
     expect(closed).toHaveBeenCalledOnce();
   });
 
   it('não deixa salvar uma comanda sem nenhum item', () => {
-    render(<EditOpenOrderDialog order={order} products={products} serviceFeePct={0} onClose={vi.fn()} onSaved={vi.fn()} />);
+    render(<QueryClientProvider client={new QueryClient()}><EditOpenOrderDialog order={order} products={products} serviceFeePct={0} onClose={vi.fn()} onSaved={vi.fn()} /></QueryClientProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Remover Espeto' }));
     expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
     expect(rpcMock).not.toHaveBeenCalled();

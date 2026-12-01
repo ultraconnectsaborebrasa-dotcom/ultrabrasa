@@ -7,7 +7,7 @@ import { canEditOpenOrder, openOrderTotals } from '@/lib/open-order-edit';
 import { Button } from '@/components/ui/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { emptyDelivery, validateDelivery, type DeliveryInput } from '@/lib/delivery';
+import { normalizeDeliveryInput, validateDelivery, type DeliveryInput } from '@/lib/delivery';
 import { DeliveryFields } from './DeliveryFields';
 import { flushCourierPush } from '@/lib/courier-push.functions';
 
@@ -43,7 +43,7 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
   const flushPush = useServerFn(flushCourierPush);
   const [customer, setCustomer] = useState(order.customer ?? '');
   const [phone, setPhone] = useState(order.customerPhone ?? '');
-  const [delivery, setDelivery] = useState<DeliveryInput>(() => order.delivery ?? emptyDelivery());
+  const [delivery, setDelivery] = useState<DeliveryInput>(() => normalizeDeliveryInput(order.delivery));
   const [items, setItems] = useState<DraftItem[]>(() => order.items.map((item, index) => ({
     key: item.uid ?? `legacy-${index}`,
     uid: item.uid,

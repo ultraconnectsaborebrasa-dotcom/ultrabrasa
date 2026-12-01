@@ -21,6 +21,7 @@ import { openCloud } from '@/lib/pdv-cloud';
 import { runKitchenBulkAction } from '@/lib/kitchen-bulk';
 import { BulkDeliveryDeparture } from './BulkDeliveryDeparture';
 import { EditOpenOrderDialog } from './EditOpenOrderDialog';
+import { canEditOpenOrder } from '@/lib/open-order-edit';
 
 const mins = (t: number) => Math.floor((Date.now() - t) / 60000);
 function useTick() { const [, s] = useState(0); useEffect(() => { const i = setInterval(() => s((x) => x + 1), 15000); return () => clearInterval(i); }, []); }
@@ -65,7 +66,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {admin&&o.type==='Delivery'&&<DeliveryDeparture orderId={o.id}/>}
-                <button className="btn btn-ghost text-xs" onClick={() => setEditingOrder(o)}><Pencil size={13} />Editar comanda</button>
+                {admin&&canEditOpenOrder(o)&&<Button size="sm" variant="outline" onClick={() => setEditingOrder(o)}><Pencil size={13} />Editar comanda</Button>}
                 <button className="btn btn-ghost text-xs" onClick={() => printManual(o, settings.serviceFeePct)}><Printer size={13} />Imprimir</button>
                 {admin && <CancelOrderButton orderId={o.id} number={o.number} hadPayment={o.payments.length>0}/>}
                 {admin&&<Button size="sm" disabled={o.payments.length>0} onClick={() => cashOpen ? setPaying(o) : toast.error("Caixa fechado. Abra o caixa na aba Caixa antes de dar baixa.")}>Dar baixa</Button>}
@@ -77,7 +78,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
 
       <details><summary className="cursor-pointer text-sm font-semibold">Pagamentos recebidos e histórico</summary><SalesHistory /></details>
 
-      {paying&&<ManualPaymentDialog markReady order={{...paying,total:totals(paying,settings.serviceFeePct).total,serviceAmount:paying.serviceAmount??totals(paying,settings.serviceFeePct).service}} onClose={()=>setPaying(null)} methods={settings.paymentMethods} onPaid={openCloud}/>}
+      {paying&&<ManualPaymentDialog markReady order={{...paying,total:totals(paying,settings.serviceFeePct).total,serviceAmount:paying.serviceAmount??totals(paying,settings.serviceFeePct).service}} onEdit={admin&&canEditOpenOrder(paying)?()=>{setPaying(null);setEditingOrder(paying);}:undefined} onClose={()=>setPaying(null)} methods={settings.paymentMethods} onPaid={openCloud}/>}
       {editingOrder&&<EditOpenOrderDialog order={editingOrder} products={products} serviceFeePct={settings.serviceFeePct} onClose={()=>setEditingOrder(null)} onSaved={()=>void openCloud()}/>}
     </div>
   );
