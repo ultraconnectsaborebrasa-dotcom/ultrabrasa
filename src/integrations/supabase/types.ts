@@ -1963,6 +1963,16 @@ export type Database = {
         Args: { order_id: string; payment_method: string }
         Returns: undefined
       }
+      pay_pdv_split: {
+        Args: {
+          p_discount: number
+          p_extra: number
+          p_mark_ready?: boolean
+          p_order: string
+          p_payments: Json
+        }
+        Returns: undefined
+      }
       purge_person_history: {
         Args: {
           p_confirmation?: string
