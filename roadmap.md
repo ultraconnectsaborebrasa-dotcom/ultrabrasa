@@ -1,5 +1,9 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Número do WhatsApp na comanda montada pelo robô
+- [x] Campo “WhatsApp do cliente” visível e editável em Balcão, Mesa e Retirada, com o número da conversa já preenchido ao tocar em “Montar pedido”; Delivery mantém o campo existente, sem duplicar.
+- [x] Três testes aprovados e tela autenticada confirmou o número 557398597458 preenchido na comanda de balcão; caixa (papel de caixa) não conferido na tela porque a aba Caixa do administrador é a abertura de caixa. Publicação necessária para atualizar as telas oficiais.
+
 ## Endereços anteriores por WhatsApp
 - [x] Oferecer endereços salvos pelo telefone na montagem Delivery, sem sobrescrever campos sem seleção; manter salvamento automático existente. Busca normaliza WhatsApp e ordena os endereços salvos mais recentes primeiro.
 - [x] 19 testes aprovados; conta autorizada encontrou e selecionou endereço real, preencheu os campos e ocultou as opções ao limpar o telefone, sem criar vendas nem erros. Publicação necessária para atualizar as telas oficiais.

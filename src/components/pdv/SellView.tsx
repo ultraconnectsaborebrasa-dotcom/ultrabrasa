@@ -6,6 +6,7 @@ import {
 } from "@/lib/pdv-store";
 import { DeliveryFields } from "./DeliveryFields";
 import { emptyDelivery,deliveryFeeFor } from "@/lib/delivery";
+import { normalizePhone } from "@/lib/pdv-customers";
 import { Checkout } from "./Checkout";
 import { EditProduct } from "./EditProduct";
 import { TableSelector } from './TableSelector';
@@ -153,6 +154,9 @@ export function SellView({ admin = false, onDelivery }: { admin?: boolean; onDel
           {draft.type==='Mesa'&&<TableSelector value={draft.tableNumber} onChange={tableNumber=>updateDraft({tableNumber})}/>}
           <input className="field mt-2" placeholder="Nome do cliente (opcional)"
             value={draft.customer} onChange={(e) => updateDraft({ customer: e.target.value })} />
+          {draft.type !== 'Delivery' && <input className="field mt-2" inputMode="tel" placeholder="WhatsApp do cliente (opcional)"
+            value={draft.customerPhone ?? ''} onChange={(e) => updateDraft({ customerPhone: e.target.value })}
+            onBlur={() => { if (draft.customerPhone) updateDraft({ customerPhone: normalizePhone(draft.customerPhone) }); }} />}
           {draft.type==='Delivery'&&<DeliveryFields deliveryFee={settings.deliveryFee} value={draft.delivery??emptyDelivery()} phone={draft.customerPhone??''} onPhoneChange={customerPhone=>updateDraft({customerPhone})} onChange={delivery=>updateDraft({delivery,fee:deliveryFeeFor(draft.type,delivery,settings.deliveryFee)})} onCustomerChange={customer=>updateDraft({customer})}/>}
         </div>
 
