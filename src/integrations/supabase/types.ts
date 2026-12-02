@@ -1164,6 +1164,89 @@ export type Database = {
         }
         Relationships: []
       }
+      product_fiscal_history: {
+        Row: {
+          actor: string | null
+          actor_name: string | null
+          after: NonNullable<Json>
+          before: Json | null
+          created_at: string
+          id: string
+          product_id: string
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          actor_name?: string | null
+          after: NonNullable<Json>
+          before?: Json | null
+          created_at?: string
+          id?: string
+          product_id: string
+          reason?: string
+        }
+        Update: {
+          actor?: string | null
+          actor_name?: string | null
+          after?: NonNullable<Json>
+          before?: Json | null
+          created_at?: string
+          id?: string
+          product_id?: string
+          reason?: string
+        }
+        Relationships: []
+      }
+      product_fiscal_profiles: {
+        Row: {
+          cest: string | null
+          cfop: string | null
+          csosn: string | null
+          ncm: string | null
+          notes: string
+          origin: string
+          product_id: string
+          product_name: string
+          status: string
+          supply_type: string
+          updated_at: string
+          updated_by: string | null
+          updated_by_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cest?: string | null
+          cfop?: string | null
+          csosn?: string | null
+          ncm?: string | null
+          notes?: string
+          origin?: string
+          product_id: string
+          product_name: string
+          status?: string
+          supply_type?: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Update: {
+          cest?: string | null
+          cfop?: string | null
+          csosn?: string | null
+          ncm?: string | null
+          notes?: string
+          origin?: string
+          product_id?: string
+          product_name?: string
+          status?: string
+          supply_type?: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           display_name: string
@@ -2016,6 +2099,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_product_fiscal_profile: { Args: { input: Json }; Returns: Json }
       set_courier_availability: {
         Args: { p_status: string }
         Returns: undefined

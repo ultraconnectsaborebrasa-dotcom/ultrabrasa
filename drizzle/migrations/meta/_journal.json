@@ -995,6 +995,13 @@
       "when": 1796242486854,
       "tag": "0141_order_invoice_marker",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796247023146,
+      "tag": "0142_product_fiscal_registry",
+      "breakpoints": true
     }
   ]
 }
