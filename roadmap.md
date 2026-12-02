@@ -487,3 +487,7 @@
 - [x] Identificar o pedido, pausar o atendimento e cancelar lembretes automáticos pendentes sem bloquear aceite, Pix ou mensagens manuais.
 - [x] Impedir que saudações, dúvidas ou “quero outro pedido” retomem o robô no mesmo atendimento; somente novo atendimento após finalização pela equipe.
 - [x] 248 testes de WhatsApp, typecheck e build aprovados, sem criar pedidos nem enviar mensagens reais.
+
+## Novos horários de agendamento
+- [x] Marmitas às 08:00 e pedidos noturnos às 16:00 no cardápio, robô e validação; preparo e encerramento preservados.
+- [x] 48 testes aprovados, validação no banco confirmada e cardápio celular conferido às 08:00 e 16:00 sem erros; compra real não exercida porque o bloqueio existente de estoque esgotado está ativo, mantido sem alteração. Publicação necessária para atualizar as telas e o robô.

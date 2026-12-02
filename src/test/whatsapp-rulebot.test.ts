@@ -8,8 +8,8 @@ describe('bot tradicional', () => {
     expect(botWindow(at('09:00'))).toBe('lunch');
     expect(botWindow(at('13:59'))).toBe('lunch');
     expect(botWindow(at('14:00'))).toBe('lunch');
-    expect(botWindow(at('16:59'))).toBe('afterLunch');
-    expect(botWindow(at('17:00'))).toBe('night');
+    expect(botWindow(at('15:59'))).toBe('afterLunch');
+    expect(botWindow(at('16:00'))).toBe('night');
     expect(botWindow(at('18:00'))).toBe('night');
     expect(botWindow(at('22:09'))).toBe('night');
     expect(botWindow(at('22:10'))).toBe('closed');
@@ -18,6 +18,12 @@ describe('bot tradicional', () => {
   it('aceita pedidos antecipados a partir das 08h', () => {
     expect(botWindow(at('07:59'))).toBe('closed');
     expect(botWindow(at('08:00'))).toBe('lunch');
+  });
+  it('abre o agendamento noturno às 16h e mantém o mesmo período', () => {
+    expect(botWindow(at('15:59'))).toBe('afterLunch');
+    expect(botWindow(at('16:00'))).toBe('night');
+    expect(windowStart(at('16:00'))).toBe(at('16:00').toISOString());
+    expect(windowStart(at('17:30'))).toBe(at('16:00').toISOString());
   });
   it('seleciona promoção somente das 08h às 10h', () => {
     expect(isEarlyLunch(at('07:59'))).toBe(false);
@@ -83,15 +89,15 @@ describe('bot tradicional', () => {
     expect(faqReply('O que tem hoje?', defaultBusiness, 19.9, at('11:00'))).toContain(defaultBusiness.lunchMenu);
     expect(faqReply('A entrega é grátis?', defaultBusiness, 19.9, at('11:00'))).toContain('qualquer lugar de Eunápolis');
     expect(faqReply('Qual o prazo de entrega?', defaultBusiness, 19.9, at('11:00'))).toContain('30 a 45 minutos após o pedido sair');
-    expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('17:00'))).toContain('preparos começam às 18:00');
+    expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('16:00'))).toContain('preparos começam às 18:00');
     expect(faqReply('O que tem hoje?', defaultBusiness, 19.9, at('14:20'))).toBe(LUNCH_CLOSED_MESSAGE);
-    expect(NIGHT_MESSAGE).toContain('A partir das 17:00');
+    expect(NIGHT_MESSAGE).toContain('A partir das 16:00');
     expect(HANDOFF_MESSAGE).toContain('um atendente');
   });
   it('apresenta o atendimento da noite na primeira mensagem da tarde', () => {
     expect(AFTERNOON_MESSAGES).toHaveLength(2);
     expect(AFTERNOON_MESSAGES[0]).toContain('Boa tarde');
-    expect(AFTERNOON_MESSAGES[0]).toContain('atendimento da noite começa a partir das 17:00');
+    expect(AFTERNOON_MESSAGES[0]).toContain('atendimento da noite começa a partir das 16:00');
     expect(AFTERNOON_MESSAGES[0]).toContain('preparos começam às 18:00');
   });
   it('envia o cardápio digital na segunda mensagem e convida o cliente a pedir', () => {
@@ -103,14 +109,14 @@ describe('bot tradicional', () => {
     expect(nightOpeningMessage(at('17:59'))).toBe(NIGHT_MESSAGE);
     expect(nightOpeningMessage(at('18:00'))).toBe(NIGHT_MENU_MESSAGE);
     expect(NIGHT_MENU_MESSAGE).toContain('https://ultraconnectbrasa.com.br/cardapio');
-    expect(NIGHT_MENU_MESSAGE).not.toContain('17:00');
+    expect(NIGHT_MENU_MESSAGE).not.toContain('16:00');
     expect(faqReply('O que tem hoje?', defaultBusiness, 19.9, at('18:00'))).toContain('https://ultraconnectbrasa.com.br/cardapio');
   });
   it('depois das 18h responde dúvidas de horário com o cardápio digital, sem falar das 17h', () => {
     expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('18:00'))).toBe(NIGHT_SERVING_MENU_MESSAGE);
-    expect(faqReply('Que horas começa o preparo?', defaultBusiness, 19.9, at('19:22'))).not.toContain('17:00');
+    expect(faqReply('Que horas começa o preparo?', defaultBusiness, 19.9, at('19:22'))).not.toContain('16:00');
     expect(faqReply('Vocês ainda aceitam pedidos?', defaultBusiness, 19.9, at('19:22'))).toContain('22:10');
-    expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('17:30'))).toContain('A partir das 17:00');
+    expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('17:30'))).toContain('A partir das 16:00');
   });
   it('registra troco no dinheiro e não pede troco no cartão ou Pix', () => {
     const base = ruleParse('Quero 1 marmita, meu nome é Ana, Rua A, 12, bairro Centro', empty, 'm', missingOrderFields(empty));

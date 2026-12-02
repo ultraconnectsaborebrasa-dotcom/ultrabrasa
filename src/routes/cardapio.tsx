@@ -78,10 +78,10 @@ function CardapioPage() {
         <section className="menu-rise mt-4 overflow-hidden rounded-2xl bg-ember-gradient p-5 text-primary-foreground shadow-glow">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest opacity-90"><Flame className="h-4 w-4" />{period === 'closed' ? 'Loja fechada agora' : period === 'lunch' ? 'Almoço · marmitas em destaque' : period === 'night' ? 'Noite · hambúrgueres e espetinhos' : 'Cardápio'}</p>
           <h2 className="mt-1 font-display text-2xl font-bold leading-tight">Escolha, toque em adicionar e finalize.</h2>
-          {period === 'closed' && <p className="mt-1 text-sm font-semibold">Pedidos antecipados a partir das {s?.lunchStart ?? '09:00'}.</p>}
+          {period === 'closed' && <p className="mt-1 text-sm font-semibold">Pedidos antecipados a partir das 08:00.</p>}
           <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-            <span className="flex items-center gap-1 rounded-full bg-background/20 px-3 py-1"><Clock className="h-3.5 w-3.5" />Marmitas 09:00–14:00</span>
-            <span className="rounded-full bg-background/20 px-3 py-1">Lanches a partir das 17:00 · preparo 18:00</span>
+            <span className="flex items-center gap-1 rounded-full bg-background/20 px-3 py-1"><Clock className="h-3.5 w-3.5" />Marmitas 08:00–14:00</span>
+            <span className="rounded-full bg-background/20 px-3 py-1">Lanches a partir das 16:00 · preparo 18:00</span>
             <span className="rounded-full bg-background/20 px-3 py-1">Entregas saem às {s?.deliveryStart ?? '11:00'}</span>
             {s?.freeDeliveryEunapolis && <span className="flex items-center gap-1 rounded-full bg-background/20 px-3 py-1"><Truck className="h-3.5 w-3.5" />Entrega grátis em Eunápolis</span>}
           </div>

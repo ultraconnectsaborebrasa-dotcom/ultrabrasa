@@ -67,7 +67,7 @@ function DailyMenuPage() {
       <main className="mx-auto max-w-xl px-4 pb-32 pt-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-primary"><Flame className="h-4 w-4" />Marmita do dia</span>
-          <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-4 w-4" />09:00 às 14:00</span>
+          <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-4 w-4" />08:00 às 14:00</span>
         </div>
 
         {offer.image && <div className="relative mb-5 aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-muted shadow-glow">
@@ -99,7 +99,7 @@ function DailyMenuPage() {
         {data.stockExhausted && <p role="status" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-center font-bold text-destructive">Cardápio indisponível no momento. Não estamos recebendo novos pedidos.</p>}
         {lowStock && <p role="status" className="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-center text-sm font-bold text-warning">Poucas unidades disponíveis hoje.</p>}
         {state === 'sold-out' && <p role="status" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-center font-bold text-destructive">Esgotado por hoje</p>}
-        {state === 'closed' && <p className="mt-4 text-center text-sm text-muted-foreground">Pedidos da marmita disponíveis das 09:00 às 14:00.</p>}
+        {state === 'closed' && <p className="mt-4 text-center text-sm text-muted-foreground">Pedidos da marmita disponíveis das 08:00 às 14:00.</p>}
 
         <div className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"><ShoppingBag className="mt-0.5 h-4 w-4 shrink-0" /><p>Seu pedido entra direto no sistema da loja. A equipe confirma o pedido e o pagamento pelo WhatsApp.</p></div>
       </main>

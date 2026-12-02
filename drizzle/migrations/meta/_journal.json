@@ -974,6 +974,13 @@
       "when": 1796132223192,
       "tag": "0138_atomic_courier_delivery_exchange",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796205811053,
+      "tag": "0139_advance_catalog_order_opening_hours",
+      "breakpoints": true
     }
   ]
 }

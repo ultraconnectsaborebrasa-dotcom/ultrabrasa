@@ -4,15 +4,15 @@ import { validAddressField, validCustomerName } from './whatsapp-business';
 /** Bot tradicional (sem IA): textos fixos, janelas de horário e extração por regras. */
 export const GREETING_MESSAGE = 'Olá, tudo bem?';
 export const LUNCH_CLOSED_MESSAGE = 'Infelizmente, os pedidos de marmitas de hoje já foram encerrados!\n\nAgradecemos muito pela procura e pela preferência.\n\nAmanhã estaremos recebendo novos pedidos a partir das 08:00.\n\nSerá um prazer atender você!';
-export const NIGHT_MESSAGE = 'Olá, tudo bem?\n\nJá estamos nos preparando para atender você nesta noite!\n\nA partir das 17:00 temos salgados, acompanhamentos e hambúrgueres disponíveis. Os preparos começam às 18:00.\n\nMe conta o que você gostaria de pedir!';
+export const NIGHT_MESSAGE = 'Olá, tudo bem?\n\nJá estamos nos preparando para atender você nesta noite!\n\nA partir das 16:00 temos salgados, acompanhamentos e hambúrgueres disponíveis. Os preparos começam às 18:00.\n\nMe conta o que você gostaria de pedir!';
 export const NIGHT_MENU_MESSAGE = 'Boa noite, tudo bem? 😊\n\nJá estamos atendendo! Confira nosso cardápio digital: https://ultraconnectbrasa.com.br/cardapio\n\nDá uma olhadinha e me conta o que você gostaria de pedir.';
 /** Resposta curta "já estamos atendendo" com o link do cardápio, usada a partir das 18:00. */
 export const NIGHT_SERVING_MENU_MESSAGE = 'Já estamos atendendo! Confira nosso cardápio digital: https://ultraconnectbrasa.com.br/cardapio e me conta o que você gostaria de pedir.';
 export const nightOpeningMessage = (now = new Date()) => spHM(now) >= '18:00' ? NIGHT_MENU_MESSAGE : NIGHT_MESSAGE;
-/** A partir das 18:00 o cardápio digital substitui o aviso de "começa às 17:00". */
-const nightHoursReply = (now: Date) => spHM(now) >= '18:00' ? NIGHT_SERVING_MENU_MESSAGE : 'A partir das 17:00 temos salgados, acompanhamentos e hambúrgueres. Os preparos começam às 18:00.';
+/** A partir das 18:00 o cardápio digital substitui o aviso de "começa às 16:00". */
+const nightHoursReply = (now: Date) => spHM(now) >= '18:00' ? NIGHT_SERVING_MENU_MESSAGE : 'A partir das 16:00 temos salgados, acompanhamentos e hambúrgueres. Os preparos começam às 18:00.';
 export const AFTERNOON_MESSAGES = [
-  'Boa tarde, tudo bem? 😊 Nosso atendimento da noite começa a partir das 17:00, com hambúrgueres, espetinhos, salgados e acompanhamentos. Os preparos começam às 18:00.',
+  'Boa tarde, tudo bem? 😊 Nosso atendimento da noite começa a partir das 16:00, com hambúrgueres, espetinhos, salgados e acompanhamentos. Os preparos começam às 18:00.',
   'Você já pode escolher seu pedido no nosso cardápio digital: https://ultraconnectbrasa.com.br/cardapio\n\nDá uma olhadinha e me conta o que você gostaria de pedir. Se precisar de ajuda, estou por aqui!',
 ] as const;
 export const AFTERNOON_REMINDER_MESSAGE = 'E aí, conseguiu escolher? Se precisar de ajuda, posso montar seu pedido por aqui mesmo! 😊';
@@ -117,12 +117,12 @@ export const lunchMenuOpen = (now = new Date()): boolean => {
 
 export type BotWindow = 'lunch' | 'afterLunch' | 'night' | 'closed';
 const spHM = (now: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
-/** 08:00–14:20 pedidos de marmita · noite a partir das 17:00 · encerramento às 22:10. */
+/** 08:00–14:20 pedidos de marmita · noite a partir das 16:00 · encerramento às 22:10. */
 export function botWindow(now = new Date()): BotWindow {
   const t = spHM(now);
   if (t >= '08:00' && t < '14:20') return 'lunch';
-  if (t >= '14:20' && t < '17:00') return 'afterLunch';
-  if (t >= '17:00' && t < '22:10') return 'night';
+  if (t >= '14:20' && t < '16:00') return 'afterLunch';
+  if (t >= '16:00' && t < '22:10') return 'night';
   return 'closed';
 }
 /** Início (ISO) do período atual, para não repetir a mesma mensagem fixa no mesmo período. */
@@ -133,7 +133,7 @@ export function windowStart(now = new Date()): string {
   const at = (hm: string, offsetDays = 0) => new Date(base + offsetDays * 86400000 + (Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3))) * 60000).toISOString();
   if (w === 'lunch') return at('08:00');
   if (w === 'afterLunch') return at('14:20');
-  if (w === 'night') return at('17:00');
+  if (w === 'night') return at('16:00');
   return t >= '22:10' ? at('22:10') : at('22:10', -1);
 }
 
