@@ -7,10 +7,7 @@ export type OpenOrderEditState = {
 };
 
 export function canEditOpenOrder(order: OpenOrderEditState) {
-  return ['aberta', 'cozinha', 'pronto'].includes(order.status)
-    && order.paymentStatus !== 'pago'
-    && order.hasPayment !== true
-    && !(order.payments?.length);
+  return ['aberta', 'cozinha', 'pronto'].includes(order.status);
 }
 
 export function openOrderTotals(order: { items: OpenOrderEditItem[]; discount?: number | undefined; fee?: number | undefined; serviceFee?: boolean | undefined }, serviceFeePct: number) {

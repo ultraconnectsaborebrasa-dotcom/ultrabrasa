@@ -20,7 +20,7 @@ describe('dados da mesma comanda', () => {
     fireEvent.change(screen.getByLabelText('Nome do cliente', {exact:true}),{target:{value:'Nome corrigido'}});
     fireEvent.click(screen.getByRole('button',{name:'Salvar alterações'}));
     await waitFor(()=>expect(onSaved).toHaveBeenCalledOnce());
-    expect(mocks.rpc).toHaveBeenCalledWith('update_pdv_open_order_details',expect.objectContaining({order_id:'sem-coordenadas',details:expect.objectContaining({customer:'Nome corrigido',delivery:expect.objectContaining({address:expect.objectContaining({latitude:'',longitude:''})})})}));
+    expect(mocks.rpc).toHaveBeenCalledWith('edit_pdv_paid_order',expect.objectContaining({order_id:'sem-coordenadas',details:expect.objectContaining({customer:'Nome corrigido',delivery:expect.objectContaining({address:expect.objectContaining({latitude:'',longitude:''})})})}));
   });
   it('remove um item da mesma comanda e atualiza as consultas do entregador', async () => {
     const client = new QueryClient();
@@ -30,7 +30,7 @@ describe('dados da mesma comanda', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover Marmita completa' }));
     fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
-    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('update_pdv_open_order_details', { order_id: 'comanda-original', input_items: [{ uid: 'coca', productId: 'coca', qty: 1, note: '' }], order_note: '', details: { customer: 'Cliente', customerPhone: '' } });
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('edit_pdv_paid_order', { order_id: 'comanda-original', input_items: [{ uid: 'coca', productId: 'coca', qty: 1, note: '' }], order_note: '', details: { customer: 'Cliente', customerPhone: '' } });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['delivery-board'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['courier-operations'] });
   });
@@ -45,7 +45,7 @@ describe('dados da mesma comanda', () => {
     fireEvent.change(screen.getByLabelText('Número *', { exact: true }), { target: { value: '25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
-    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('update_pdv_open_order_details', {
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('edit_pdv_paid_order', {
       order_id: 'comanda-original-1118', input_items: [{ uid: 'item-original', productId: 'coca', qty: 1, note: '' }], order_note: '',
       details: { customer: 'Cliente corrigido', customerPhone: '73999990001', delivery: { ...delivery, address: { ...delivery.address, street: 'Rua correta', number: '25', latitude: '', longitude: '' } } },
     });

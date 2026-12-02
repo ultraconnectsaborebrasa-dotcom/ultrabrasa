@@ -8,9 +8,9 @@ describe('edição de comanda aberta', () => {
     expect(canEditOpenOrder({ status: 'pronto', payments: [] })).toBe(true);
   });
 
-  it('bloqueia comanda paga, cancelada ou em entrega', () => {
-    expect(canEditOpenOrder({ status: 'cozinha', paymentStatus: 'pago' })).toBe(false);
-    expect(canEditOpenOrder({ status: 'pronto', hasPayment: true })).toBe(false);
+  it('permite editar comanda paga e bloqueia cancelada ou em entrega', () => {
+    expect(canEditOpenOrder({ status: 'cozinha', paymentStatus: 'pago' })).toBe(true);
+    expect(canEditOpenOrder({ status: 'pronto', hasPayment: true })).toBe(true);
     expect(canEditOpenOrder({ status: 'cancelado', payments: [] })).toBe(false);
     expect(canEditOpenOrder({ status: 'entrega', payments: [] })).toBe(false);
   });

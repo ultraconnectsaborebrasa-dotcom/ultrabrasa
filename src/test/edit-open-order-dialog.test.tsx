@@ -33,7 +33,7 @@ describe('janela de edição da comanda', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     await waitFor(() => expect(rpcMock).toHaveBeenCalledOnce());
-    expect(rpcMock).toHaveBeenCalledWith('update_pdv_open_order_details', {
+    expect(rpcMock).toHaveBeenCalledWith('edit_pdv_paid_order', {
       order_id: 'order-1',
       input_items: [{ productId: 'product-refri', qty: 1, note: 'Bem gelado' }],
       order_note: 'Cliente ligou',

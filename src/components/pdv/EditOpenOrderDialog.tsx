@@ -105,9 +105,12 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
         qty: item.qty,
         note: item.note.trim(),
       }));
-      const { error } = await supabase.rpc('update_pdv_open_order_details', { order_id: order.id, input_items: payload, order_note: note.trim(), details: { customer: customer.trim(), customerPhone: phone, ...(order.type === 'Delivery' ? { delivery: { ...delivery, address: { ...delivery.address } } } : {}) } });
+      const { data: saved, error } = await supabase.rpc('edit_pdv_paid_order', { order_id: order.id, input_items: payload, order_note: note.trim(), details: { customer: customer.trim(), customerPhone: phone, ...(order.type === 'Delivery' ? { delivery: { ...delivery, address: { ...delivery.address } } } : {}) } });
       if (error) throw new Error(error.message);
-      toast.success(`Comanda #${order.number} atualizada.`);
+      const res = (saved ?? {}) as { balanceDue?: number; refundDue?: number };
+      if (Number(res.balanceDue) > 0) toast.warning(`Comanda #${order.number} atualizada. Falta receber ${brl(Number(res.balanceDue))} — use “Receber pagamento”.`, { duration: 10000 });
+      else if (Number(res.refundDue) > 0) toast.warning(`Comanda #${order.number} atualizada. Devolver ${brl(Number(res.refundDue))} ao cliente.`, { duration: 10000 });
+      else toast.success(`Comanda #${order.number} atualizada.`);
       void queryClient.invalidateQueries({ queryKey: ['delivery-board'] });
       void queryClient.invalidateQueries({ queryKey: ['courier-settlement'] });
       void queryClient.invalidateQueries({ queryKey: ['delivery-receivables'] });

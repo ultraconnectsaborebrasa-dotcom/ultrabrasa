@@ -37,6 +37,8 @@ export type Order = {
   delivery?: DeliveryInput | undefined;
   customerPhone?: string | undefined;
   invoice?: { requested?: boolean; document?: string; issued?: boolean; number?: string } | undefined;
+  balanceDue?: number | null | undefined;
+  refundDue?: number | null | undefined;
   sellerId?: string;
   sellerName?: string;
   serviceAmount?: number;

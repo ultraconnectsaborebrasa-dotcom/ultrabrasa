@@ -1009,6 +1009,20 @@
       "when": 1796247571140,
       "tag": "0143_split_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796247734986,
+      "tag": "0144_edit_paid_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796247757801,
+      "tag": "0145_cashier_reads_balance_due",
+      "breakpoints": true
     }
   ]
 }

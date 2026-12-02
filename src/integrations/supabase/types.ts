@@ -1881,6 +1881,15 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      edit_pdv_paid_order: {
+        Args: {
+          details: Json
+          input_items: Json
+          order_id: string
+          order_note: string
+        }
+        Returns: Json
+      }
       exchange_courier_deliveries: {
         Args: {
           p_first_courier: string
@@ -1953,6 +1962,10 @@ export type Database = {
           p_method: string
           p_order: string
         }
+        Returns: undefined
+      }
+      pay_pdv_balance: {
+        Args: { order_id: string; payment_method: string }
         Returns: undefined
       }
       pay_pdv_cashier: {

@@ -19,3 +19,10 @@ describe('Organização diária de Eunápolis', () => {
     expect(pendingPayment({status:'cancelado',total:19.9})).toBe(false);
   });
 });
+import { pendingPayment as pp } from '@/lib/daily-inbox';
+describe('diferença após editar comanda paga', () => {
+  it('volta a ficar pendente quando há diferença a receber', () => {
+    expect(pp({ status: 'cozinha', paymentStatus: 'pendente', hasPayment: true, total: 30, balanceDue: 10 })).toBe(true);
+    expect(pp({ status: 'cozinha', paymentStatus: 'pago', hasPayment: true, total: 30, balanceDue: 0 })).toBe(false);
+  });
+});

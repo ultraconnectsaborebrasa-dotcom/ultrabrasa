@@ -9,3 +9,4 @@
 - Normalize persisted delivery fields to form strings with absent coordinates blank; payment-screen editing retains eligibility checks and the original order ID.
 - Nota fiscal is a per-order marker set only via locked set_pdv_order_invoice (admin/cashier), never touching items, totals, payments or stock; fiscal emission needs an external provider.
 - Product fiscal codes live in admin-only product_fiscal_profiles keyed by PDV product id, written only via save_product_fiscal_profile which audits history; templates fill one product on explicit choice and only "validated" profiles may be issued, so provisional codes never reach Sefaz.
+- Paid open orders are editable via locked edit_pdv_paid_order, which keeps existing payments and records balanceDue (collected by pay_pdv_balance) or refundDue, so edits never erase or fabricate receipts. Split payments go through pay_pdv_split and must sum to the order total.
