@@ -54,4 +54,3 @@ Subdirectories may have their own AGENTS.md (desktop rules: electron/AGENTS.md);
 - Courier foreground GPS sharing mounts outside the optional map, requests OS consent, respects per-courier opt-out, and writes only during an open shift; map markers and focus controls distinguish live from last-known positions.
 - Shift triggers synchronize courier availability; board projections and assignment guards require open attendance, preventing stale terminals from dispatching off-duty couriers.
 
-- Payment screens reuse order editing to retain identity.

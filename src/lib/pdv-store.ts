@@ -36,6 +36,7 @@ export type Order = {
   paymentStatus?: 'pago'|'pendente';
   delivery?: DeliveryInput | undefined;
   customerPhone?: string | undefined;
+  invoice?: { requested?: boolean; document?: string; issued?: boolean; number?: string } | undefined;
   sellerId?: string;
   sellerName?: string;
   serviceAmount?: number;

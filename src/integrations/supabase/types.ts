@@ -2048,6 +2048,10 @@ export type Database = {
         Args: { p_action: string; p_courier_id: string }
         Returns: undefined
       }
+      set_pdv_order_invoice: {
+        Args: { invoice: Json; order_id: string }
+        Returns: Json
+      }
       set_pdv_role: {
         Args: {
           new_role: Database["public"]["Enums"]["app_role"]
