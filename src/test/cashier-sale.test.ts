@@ -21,6 +21,18 @@ describe('envio de venda pelo caixa', () => {
     expect(supabase.rpc).toHaveBeenCalledWith('submit_pdv_operator_with_contact', { request });
   });
 
+  it('cria e recebe Dinheiro e Pix juntos sem duas gravações independentes', async () => {
+    const payments = [{ method: 'Dinheiro', amount: 20 }, { method: 'Pix', amount: 19.8 }];
+    await submitCashierSale(request, 'Dinheiro', 'direct', payments);
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    expect(supabase.rpc).toHaveBeenCalledWith('submit_pdv_cashier_split', { request, p_payments: payments, p_direct: true });
+  });
+
+  it('rejeita duas parcelas com a mesma forma', async () => {
+    await expect(submitCashierSale(request, 'Dinheiro', 'direct', [{ method: 'Dinheiro', amount: 20 }, { method: 'Dinheiro', amount: 19.8 }])).rejects.toThrow('Confira as duas formas');
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
   it('usa uma única gravação para criar e quitar o pedido pago', async () => {
     await submitCashierSale(request, 'Pix');
     expect(supabase.rpc).toHaveBeenCalledWith('submit_pdv_cashier_paid', {

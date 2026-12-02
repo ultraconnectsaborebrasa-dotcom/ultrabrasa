@@ -1,12 +1,22 @@
 import { supabase } from '@/integrations/supabase/client';
 
 export type CashierSaleResult = { number: number; id?: string; status?: string };
+export type CashierPayment = { method: string; amount: number };
 
 export async function submitCashierSale(
   request: Record<string, unknown>,
   paymentMethod?: string,
   destination: 'kitchen' | 'direct' = 'kitchen',
+  payments?: CashierPayment[],
 ): Promise<CashierSaleResult> {
+  if (payments) {
+    if (payments.length !== 2 || payments[0]?.method === payments[1]?.method || payments.some(p => !p.method || !Number.isFinite(p.amount) || p.amount <= 0)) {
+      throw new Error('Confira as duas formas de pagamento e seus valores');
+    }
+    const { data, error } = await supabase.rpc('submit_pdv_cashier_split', { request: request as never, p_payments: payments, p_direct: destination === 'direct' });
+    if (error) throw error;
+    return data as unknown as CashierSaleResult;
+  }
   const paid = Boolean(paymentMethod);
   if (destination === 'direct' && !paid) throw new Error('Selecione a forma de pagamento');
   const functionName = destination === 'direct'

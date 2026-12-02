@@ -2184,6 +2184,10 @@ export type Database = {
         Args: { payment_method: string; request: Json }
         Returns: Json
       }
+      submit_pdv_cashier_split: {
+        Args: { p_direct?: boolean; p_payments: Json; request: Json }
+        Returns: Json
+      }
       submit_pdv_operator: { Args: { request: Json }; Returns: Json }
       submit_pdv_operator_with_contact: {
         Args: { request: Json }

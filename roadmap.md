@@ -1,5 +1,9 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Duas formas no botão Receber
+- [x] Oferecer duas formas com valor inicial e restante calculado, mantendo as parcelas no registro e na impressão.
+- [x] 13 testes aprovados; tela Receber conferida na apresentação de Caixa usando sessão autorizada do administrador: R$ 10,00 em Dinheiro e R$ 9,90 em Pix. Não foi enviada venda real nem confirmada impressão física; build OK.
+
 ## Número do WhatsApp na comanda montada pelo robô
 - [x] Campo “WhatsApp do cliente” visível e editável em Balcão, Mesa e Retirada, com o número da conversa já preenchido ao tocar em “Montar pedido”; Delivery mantém o campo existente, sem duplicar.
 - [x] Três testes aprovados e tela autenticada confirmou o número 557398597458 preenchido na comanda de balcão; caixa (papel de caixa) não conferido na tela porque a aba Caixa do administrador é a abertura de caixa. Publicação necessária para atualizar as telas oficiais.
