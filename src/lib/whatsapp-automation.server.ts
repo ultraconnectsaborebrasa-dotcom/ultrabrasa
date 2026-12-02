@@ -240,7 +240,9 @@ export async function processJobs(db:Admin,limit=2){
         const open=checkEmpty(await db.from('whatsapp_order_requests').select('id').eq('phone',j.phone).eq('status','awaiting_acceptance').limit(1));
         if(!open?.length){checkEmpty(await db.from('whatsapp_conversations').update({automation_paused:false}).eq('phone',j.phone));c.automation_paused=false;}
       }
-      if(p.automatic&&((c.automation_paused&&!handoffNotice&&!confirmedOrderIntake)||!cfg.auto_reply_enabled)){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled'}).eq('id',j.id));continue;}
+      // Comprovante enviado depois do pedido confirmado: o agradecimento único continua permitido.
+      const confirmedOrderAttachmentAck=j.dedup_key.startsWith('attachment-ack:')&&c.automation_pause_reason==='order_confirmed';
+      if(p.automatic&&((c.automation_paused&&!handoffNotice&&!confirmedOrderIntake&&!confirmedOrderAttachmentAck)||!cfg.auto_reply_enabled)){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled'}).eq('id',j.id));continue;}
       if(j.kind==='receipt'){const {processReceipt}=await import('./payment-receipts.server');await processReceipt(db,p.inboundId??'');}
       else if(j.kind==='interpret')await interpret(db,j);
       else{
