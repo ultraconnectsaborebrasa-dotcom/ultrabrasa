@@ -1,5 +1,9 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Endereços anteriores por WhatsApp
+- [x] Oferecer endereços salvos pelo telefone na montagem Delivery, sem sobrescrever campos sem seleção; manter salvamento automático existente. Busca normaliza WhatsApp e ordena os endereços salvos mais recentes primeiro.
+- [x] 19 testes aprovados; conta autorizada encontrou e selecionou endereço real, preencheu os campos e ocultou as opções ao limpar o telefone, sem criar vendas nem erros. Publicação necessária para atualizar as telas oficiais.
+
 ## Edição da comanda nos recebimentos
 - [x] Coordenadas opcionais ausentes/nulas normalizadas na edição sem exigir ponto no mapa; coordenadas preenchidas inválidas continuam protegidas.
 - [x] Edição nos cartões de recebimento do Caixa e no diálogo de baixa do Admin/Caixa, preservando a mesma comanda e as proteções de pagamento.
