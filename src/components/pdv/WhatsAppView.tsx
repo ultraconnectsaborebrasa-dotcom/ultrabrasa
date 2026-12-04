@@ -304,12 +304,13 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
       </span>
       {cfg?.account_state === 'blocked' && <span className="flex items-center gap-1 text-xs text-destructive"><AlertTriangle size={14} /> Conta bloqueada pela Meta</span>}
       <div className="ml-auto flex flex-wrap items-center gap-2">
-        {cfg && <WhatsAppRobotToggle enabled={cfg.auto_reply_enabled} stockExhausted={cfg.business.stockExhausted} circuitPaused={cfg.business.circuitPaused} circuitReason={cfg.business.circuitReason} onChange={({ enabled, stockExhausted, circuitPaused }) => setCfg(current => current ? { ...current, auto_reply_enabled: enabled, business: { ...current.business, stockExhausted, circuitPaused, circuitReason: circuitPaused ? current.business.circuitReason : '' } } : current)} />}
         <Button variant="outline" size="sm" onClick={() => { void checkStatus(); void loadConvs(); void loadCfg(); }}><RefreshCw /> Atualizar</Button>
         {isAdmin && status?.connected && <Button variant="outline" size="sm" disabled={busy} onClick={() => void syncHistory()}><History /> Importar</Button>}
         {isAdmin && <Button variant="outline" size="sm" onClick={() => setShowCfg(v => !v)}><Settings2 /> Configurações</Button>}
       </div>
     </header>
+
+    {cfg && <div className="border-b pb-3"><WhatsAppRobotToggle enabled={cfg.auto_reply_enabled} stockExhausted={cfg.business.stockExhausted} circuitPaused={cfg.business.circuitPaused} circuitReason={cfg.business.circuitReason} onChange={({ enabled, stockExhausted, circuitPaused }) => setCfg(current => current ? { ...current, auto_reply_enabled: enabled, business: { ...current.business, stockExhausted, circuitPaused, circuitReason: circuitPaused ? current.business.circuitReason : '' } } : current)} /></div>}
 
     {status && !status.connected && <p className="rounded-xl border-l-2 border-l-warning bg-warning/10 p-3 text-sm">O WhatsApp da loja não está conectado. A conexão é feita uma vez pela conta da Meta e fica salva. {status.reason}</p>}
     {isAdmin && showCfg && cfg && <WhatsAppBusinessSettings initial={cfg.business} enabled={cfg.auto_reply_enabled} quick={cfg.quick_replies} onSaved={() => { void loadCfg(); setShowCfg(false); }} />}

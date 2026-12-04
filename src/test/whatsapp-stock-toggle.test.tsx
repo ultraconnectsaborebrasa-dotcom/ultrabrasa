@@ -10,6 +10,29 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 describe('controles do robô e estoque esgotado', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
+  it.each([
+    { stockExhausted: false, circuitPaused: false },
+    { stockExhausted: true, circuitPaused: false },
+    { stockExhausted: false, circuitPaused: true },
+  ])('desliga o robô em qualquer modo: %j', async (mode) => {
+    const onChange = vi.fn();
+    autoReply.mockResolvedValue({ enabled: false });
+    render(<WhatsAppRobotToggle enabled {...mode} circuitReason="" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Desligar robô do WhatsApp' }));
+    await waitFor(() => expect(autoReply).toHaveBeenCalledWith({ data: { enabled: false } }));
+    expect(onChange).toHaveBeenCalledWith({ enabled: false, stockExhausted: false, circuitPaused: false });
+    expect(stockExhausted).not.toHaveBeenCalled();
+  });
+
+  it('religa o robô desligado', async () => {
+    const onChange = vi.fn();
+    autoReply.mockResolvedValue({ enabled: true });
+    render(<WhatsAppRobotToggle enabled={false} stockExhausted={false} circuitPaused={false} circuitReason="" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ligar robô do WhatsApp' }));
+    await waitFor(() => expect(autoReply).toHaveBeenCalledWith({ data: { enabled: true } }));
+    expect(onChange).toHaveBeenCalledWith({ enabled: true, stockExhausted: false, circuitPaused: false });
+  });
+
   it('ativa somente o aviso para novos contatos e mantém o robô ligado', async () => {
     const onChange = vi.fn();
     stockExhausted.mockResolvedValue({ stockExhausted: true });

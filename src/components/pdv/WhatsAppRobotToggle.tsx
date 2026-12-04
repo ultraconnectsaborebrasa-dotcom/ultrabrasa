@@ -15,8 +15,7 @@ export function WhatsAppRobotToggle({ enabled, stockExhausted, circuitPaused, ci
   const setStockExhausted = useServerFn(whatsappSetStockExhausted);
   const normalFlow = enabled && !stockExhausted && !circuitPaused;
 
-  async function toggleRobot() {
-    const next = !normalFlow;
+  async function toggleRobot(next: boolean) {
     setBusy('robot');
     try {
       const result = await setAutoReply({ data: { enabled: next } });
@@ -55,7 +54,7 @@ export function WhatsAppRobotToggle({ enabled, stockExhausted, circuitPaused, ci
 
   return (
     <div className="grid gap-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-background p-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className={cn('inline-flex items-center gap-1.5 px-1 text-xs font-semibold', normalFlow ? 'text-success' : stockExhausted || circuitPaused ? 'text-warning' : 'text-muted-foreground')}>
           {stockExhausted ? <PackageX size={16} /> : circuitPaused ? <AlertTriangle size={16} /> : <Bot size={16} />}
           {stockExhausted ? 'Estoque esgotado' : circuitPaused ? 'Envio bloqueado' : `Robô ${enabled ? 'ligado' : 'desligado'}`}
@@ -63,14 +62,15 @@ export function WhatsAppRobotToggle({ enabled, stockExhausted, circuitPaused, ci
         <Button
           type="button"
           size="sm"
-          variant={normalFlow ? 'outline' : 'default'}
-          aria-pressed={normalFlow}
-          aria-label={normalFlow ? 'Desativar robô do WhatsApp' : 'Ativar robô do WhatsApp'}
+          variant={enabled ? 'destructive' : 'default'}
+          aria-pressed={enabled}
+          aria-label={enabled ? 'Desligar robô do WhatsApp' : 'Ligar robô do WhatsApp'}
           disabled={busy !== null}
-          onClick={() => void toggleRobot()}
+          onClick={() => void toggleRobot(!enabled)}
         >
-          <Power /> {busy === 'robot' ? 'Salvando…' : normalFlow ? 'Desativar robô' : 'Ativar robô'}
+          <Power /> {busy === 'robot' ? 'Salvando…' : enabled ? 'Desligar robô' : 'Ligar robô'}
         </Button>
+        {enabled && (stockExhausted || circuitPaused) && <Button type="button" size="sm" variant="outline" aria-label="Ativar robô do WhatsApp" disabled={busy !== null} onClick={() => void toggleRobot(true)}><Bot /> Retomar atendimento normal</Button>}
         <Button
           type="button"
           size="sm"
