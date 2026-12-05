@@ -41,6 +41,7 @@ import { EditOpenOrderDialog } from './EditOpenOrderDialog';
 import { canEditOpenOrder } from '@/lib/open-order-edit';
 import { OrderAdjustmentFields } from './OrderAdjustmentFields';
 import { adjustmentTotal, moneyInput } from '@/lib/order-adjustments';
+import { startVisiblePolling } from '@/lib/visible-polling';
 
 type Product = {id:string;name:string;category:string;price:number;stock:number|null;active:boolean};
 type Item = {uid?:string;name:string;productId?:string;qty:number;price:number;note?:string};
@@ -59,7 +60,7 @@ export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void
  const [busy,setBusy]=useState(false);
  const [selected,setSelected]=useState<string|null>(null);
  const [receiptOrders,setReceiptOrders]=useState<string[]>([]);
- useEffect(()=>{const load=async()=>{const r=await supabase.from('payment_receipts').select('order_id').eq('state','review');if(!r.error)setReceiptOrders(r.data.flatMap(x=>x.order_id?[x.order_id]:[]));};void load();const timer=setInterval(()=>void load(),4000);return()=>clearInterval(timer);},[]);
+ useEffect(()=>{const load=async()=>{const r=await supabase.from('payment_receipts').select('order_id').eq('state','review');if(!r.error)setReceiptOrders(r.data.flatMap(x=>x.order_id?[x.order_id]:[]));};return startVisiblePolling(load,4000);},[]);
  const [edit,setEdit]=useState<Product|null>(null);
  const [orderEdit,setOrderEdit]=useState<Order|null>(null);
  const [form,setForm]=useState({name:'',category:'',price:'',stock:''});
@@ -78,7 +79,7 @@ export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void
  const addOrder=addTo?data.orders.find(o=>o.id===addTo):undefined;
  async function refresh():Promise<CashierData|null>{const {data:result,error}=await supabase.rpc('read_pdv_cashier' as never);if(error){toast.error(error.message);return null;}setData(result as unknown as CashierData);return result as unknown as CashierData;}
  async function autoPrintKitchen(fresh:CashierData|null,match:(o:Order)=>boolean){const o=fresh?.orders.find(match);if(o)await printTicket(o,undefined,'kitchen');}
- useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),5000);return()=>clearInterval(timer);},[]);
+ useEffect(()=>startVisiblePolling(refresh,5000),[]);
  const cartTotal=useMemo(()=>cart.reduce((sum,item)=>sum+(data.products.find(p=>p.id===item.productId)?.price??0)*item.qty,0),[cart,data.products]);
  const cartService=orderType==='Mesa'&&(data.autoServiceOnTable??true)?Math.round(cartTotal*(data.serviceFeePct??0))/100:0;
  let adjustedTotal=cartTotal;let validAdjustment=true;try{adjustedTotal=adjustmentTotal(cartTotal,deliveryFeeFor(orderType,delivery,data.deliveryFee??0),cartService,moneyInput(discount),moneyInput(extra));}catch{validAdjustment=false;}

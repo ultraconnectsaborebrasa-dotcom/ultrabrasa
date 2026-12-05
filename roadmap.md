@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Economia de créditos sem interromper atendimento
+- [x] Medir consumo de sete dias, saúde do banco, consultas repetidas e agendas existentes.
+- [x] Pausar somente consultas de apresentação do Caixa/comprovantes quando a tela estiver oculta, sem alterar alertas, GPS, robô ou cadência visível.
+- [x] Cinco testes aprovados; sessão administrativa confirmou zero leituras de comprovantes em nove segundos ocultos, dois ciclos de alertas preservados e uma leitura imediata no retorno, sem movimentar pagamentos; economia financeira depende de uso após publicação.
+
 ## Duas formas no botão Receber
 - [x] Oferecer duas formas com valor inicial e restante calculado, mantendo as parcelas no registro e na impressão.
 - [x] 13 testes aprovados; tela Receber conferida na apresentação de Caixa usando sessão autorizada do administrador: R$ 10,00 em Dinheiro e R$ 9,90 em Pix. Não foi enviada venda real nem confirmada impressão física; build OK.
