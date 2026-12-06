@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { conversationDraftSchema, defaultBusiness } from '@/lib/whatsapp-business';
-import { NIGHT_MESSAGE, NIGHT_MENU_MESSAGE, AFTERNOON_MESSAGES, CLOSING_MESSAGE, HANDOFF_MESSAGE, FIRST_CONTACT_MESSAGE, prefersManualOrder, STORE_LOCATION_MESSAGE, STORE_LOCATION, STORE_LOCATION_MAPS_MESSAGE } from '@/lib/whatsapp-rulebot';
+import { NIGHT_MESSAGE, NIGHT_MENU_MESSAGE, AFTERNOON_MESSAGES, CLOSING_MESSAGE, HANDOFF_MESSAGE, FIRST_CONTACT_MESSAGE, prefersManualOrder, STORE_LOCATION_MESSAGE, STORE_LOCATION, STORE_LOCATION_MAPS_MESSAGE, DELIVERY_TIME_MESSAGE } from '@/lib/whatsapp-rulebot';
 import { STOCK_EXHAUSTED_MESSAGE } from '@/lib/whatsapp-stock-exhausted';
 vi.mock('@/lib/whatsapp.server', () => ({ gateway: vi.fn(), sendText: vi.fn(), sendTyping: vi.fn(), digits: (s: string) => s }));
 vi.mock('@lovable.dev/ai-gateway', () => ({ generateResponse: vi.fn(), GatewayError: class GatewayError extends Error {} }));
@@ -17,7 +17,7 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
   let confirmedAt: string | null = null;
   let attendanceStartedAt: string | null = null;
   let finished = false;
-  const queued: { dedup_key: string; payload: { text?: string; summaryVersion?: number; summaryTotal?: number; location?: typeof STORE_LOCATION } }[] = [];
+  const queued: { dedup_key: string; next_attempt_at?: string; payload: { text?: string; summaryVersion?: number; summaryTotal?: number; location?: typeof STORE_LOCATION } }[] = [];
   const outbound: { body: string; created_at: string }[] = [];
   const requests: string[] = [];
   const cancelledAutomaticJobs: Record<string, unknown>[] = [];
@@ -282,9 +282,10 @@ describe('marmitas: atendimento por regras', () => {
     vi.useFakeTimers();
     const flow = attendance();
     await flow.receive('Qual é o prazo de entrega?', '11:00', 'faq-1');
-    expect(flow.queued).toHaveLength(1);
+    expect(flow.queued).toHaveLength(2);
     expect(flow.queued[0]?.payload.text).toContain('30 a 45 minutos após o pedido sair');
     expect(flow.queued[0]?.payload.text).not.toContain('Não tenho um prazo');
+    expect(flow.queued[1]?.payload.text).toContain('https://ultraconnectbrasa.com.br/marmita-do-dia');
   });
   it('não divulga quando não compreende e transfere pedidos humanos também à noite', async () => {
     vi.useFakeTimers();
@@ -322,6 +323,28 @@ describe('marmitas: atendimento por regras', () => {
     expect(flow.queued).toHaveLength(2);
     expect(flow.queued[0]?.payload.text).toBe(STORE_LOCATION_MESSAGE);
     expect(flow.requests).toEqual([]);
+  });
+  it('depois do prazo envia o cardápio e não repete nenhum dos dois no mesmo atendimento', async () => {
+    vi.useFakeTimers();
+    const flow = attendance();
+    await flow.receive('Qual o prazo para entrega?', '11:00', 'delivery-time-1');
+    expect(flow.queued).toHaveLength(2);
+    expect(flow.queued[0]?.payload.text).toBe(DELIVERY_TIME_MESSAGE);
+    expect(flow.queued[1]?.payload.text).toBe(FIRST_CONTACT_MESSAGE);
+    expect(Date.parse(flow.queued[1]?.next_attempt_at ?? '')).toBeGreaterThan(Date.parse(flow.queued[0]?.next_attempt_at ?? ''));
+    await flow.receive('E demora muito?', '11:01', 'delivery-time-2');
+    expect(flow.queued).toHaveLength(2);
+    expect(flow.requests).toEqual([]);
+    expect(flow.draft().items).toEqual([]);
+  });
+  it('não repete o cardápio depois do prazo quando ele já foi enviado no período', async () => {
+    vi.useFakeTimers();
+    const flow = attendance(null, false, false, true);
+    await flow.receive('Bom dia', '11:00', 'menu-seen-1');
+    expect(flow.queued[0]?.payload.text).toBe(FIRST_CONTACT_MESSAGE);
+    await flow.receive('Qual o prazo?', '11:01', 'menu-seen-2');
+    expect(flow.queued).toHaveLength(2);
+    expect(flow.queued[1]?.payload.text).toBe(DELIVERY_TIME_MESSAGE);
   });
   it('responde a possibilidade de retirada sem transformar a pergunta em pedido', async () => {
     vi.useFakeTimers();

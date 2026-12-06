@@ -66,7 +66,12 @@ async function interpret(db:Admin,j:Job){
     return;
   }
   if(win!=='closed'&&isDeliveryTimeQuestion(text)){
-    if(!already(DELIVERY_TIME_MESSAGE))await queueJob(db,`delivery-time:${payload.inboundId??j.id}`,j.phone,'text',{text:DELIVERY_TIME_MESSAGE,automatic:true,inboundId:payload.inboundId});
+    const inbound=payload.inboundId??j.id;
+    if(!already(DELIVERY_TIME_MESSAGE)){
+      await queueJob(db,`delivery-time:${inbound}`,j.phone,'text',{text:DELIVERY_TIME_MESSAGE,automatic:true,inboundId:payload.inboundId});
+      // Depois do prazo, o link do cardápio sai como segundo aviso — uma única vez por período.
+      if(!already(FIRST_CONTACT_MESSAGE))await queueJob(db,`delivery-time-menu:${inbound}`,j.phone,'text',{text:FIRST_CONTACT_MESSAGE,automatic:true,inboundId:payload.inboundId},{delayMs:1200});
+    }
     return;
   }
   if(b.stockExhausted){
