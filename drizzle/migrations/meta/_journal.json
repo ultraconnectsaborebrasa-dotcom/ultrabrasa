@@ -1079,6 +1079,20 @@
       "when": 1796597630742,
       "tag": "0153_fix_kitchen_numbering_result",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796598012122,
+      "tag": "0154_speed_up_pdv_state_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796598032830,
+      "tag": "0155_speed_up_seller_and_paid_guards",
+      "breakpoints": true
     }
   ]
 }
