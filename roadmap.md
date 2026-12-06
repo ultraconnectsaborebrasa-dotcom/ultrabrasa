@@ -512,3 +512,7 @@
 ## Novos horários de agendamento
 - [x] Marmitas às 08:00 e pedidos noturnos às 16:00 no cardápio, robô e validação; preparo e encerramento preservados.
 - [x] 48 testes aprovados, validação no banco confirmada e cardápio celular conferido às 08:00 e 16:00 sem erros; compra real não exercida porque o bloqueio existente de estoque esgotado está ativo, mantido sem alteração. Publicação necessária para atualizar as telas e o robô.
+
+## Acompanhamento do pedido C1299
+- [x] Preservar o resumo do pedido já registrado no cardápio completo e na Marmita do Dia quando novos pedidos forem bloqueados, sem alterar a comanda 575 nem criar outra.
+- [x] Nove testes aprovados, incluindo C1299 com o modo esgotado ativo e novos pedidos bloqueados; resumo e detalhes conferidos no celular nas duas páginas reais, sem erros. Publicação necessária para atualizar o site oficial.

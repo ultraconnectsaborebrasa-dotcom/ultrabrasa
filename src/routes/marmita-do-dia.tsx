@@ -42,7 +42,6 @@ function DailyMenuPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
   useEffect(() => { const update = () => setNow(new Date()); update(); const timer = setInterval(update, 30_000); return () => clearInterval(timer); }, []);
-  useEffect(() => { if (data.stockExhausted) setOpen(false); }, [data.stockExhausted]);
 
   if (!offer) return <main className="grid min-h-screen place-items-center bg-background p-6 text-center"><div><Brand /><h1 className="mt-4 text-2xl font-bold">Oferta não configurada</h1><p className="mt-2 text-muted-foreground">A loja ainda não publicou a marmita do dia.</p></div></main>;
 

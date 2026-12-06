@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { dailyOfferState, type CartLine, type DailyOffer } from '@/lib/catalog';
 
@@ -13,6 +13,8 @@ const offer: DailyOffer = {
 const cart: CartLine[] = [{ productId: offer.productId, name: offer.name, price: offer.price, qty: 1, note: '' }];
 
 describe('estoque esgotado no cardápio público', () => {
+  afterEach(() => localStorage.removeItem('ub-catalog-last-order'));
+
   it('deixa a oferta indisponível mesmo com estoque e horário válidos', () => {
     expect(dailyOfferState(offer, true, true)).toBe('unavailable');
     expect(dailyOfferState(offer, true, false)).toBe('available');
@@ -22,6 +24,14 @@ describe('estoque esgotado no cardápio público', () => {
     render(<CatalogCheckout cart={cart} setCart={vi.fn()} open setOpen={vi.fn()} orderingDisabled />);
     expect(screen.getByRole('alert')).toHaveTextContent('Cardápio indisponível no momento');
     expect(screen.getByRole('button', { name: 'Indisponível no momento' })).toBeDisabled();
+  });
+
+  it('mantém o C1299 acessível quando novos pedidos estão bloqueados', async () => {
+    localStorage.setItem('ub-catalog-last-order', JSON.stringify({
+      code: 'C1299', link: 'https://wa.me/5573982423404', createdAt: Date.now(),
+    }));
+    render(<CatalogCheckout cart={[]} setCart={vi.fn()} open={false} setOpen={vi.fn()} orderingDisabled />);
+    expect(await screen.findByRole('button', { name: /Pedido C1299 registrado · ver detalhes/ })).toBeVisible();
   });
 
   it('volta a permitir finalizar quando o bloqueio é encerrado', () => {

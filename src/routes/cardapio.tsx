@@ -47,7 +47,6 @@ function CardapioPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
   const stockExhausted = data.stockExhausted;
-  useEffect(() => { if (stockExhausted) setOpen(false); }, [stockExhausted]);
   const add = (p: CatalogProduct) => { if (stockExhausted || !p.available || !catalogScheduleAvailable(p.category, s)) return; setCart((c) => c.some((l) => l.productId === p.id) ? c.map((l) => l.productId === p.id ? { ...l, qty: Math.min(99, l.qty + 1) } : l) : [...c, { productId: p.id, name: p.name, price: p.price, qty: 1, note: '' }]); };
   const inCart = (id: string) => cart.find((l) => l.productId === id)?.qty ?? 0;
   const drinks = now && !stockExhausted ? checkoutDrinkRecommendations(data.products).filter(product => catalogScheduleAvailable(product.category, s, now)) : [];

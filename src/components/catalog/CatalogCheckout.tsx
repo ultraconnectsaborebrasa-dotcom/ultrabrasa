@@ -85,7 +85,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
     window.open(p.link, '_blank', 'noopener');
   }
 
-  if (!open) return orderingDisabled ? null : (
+  if (!open) return orderingDisabled && !placed ? null : (
     <>
       {cart.length > 0 && (
         <button onClick={() => setOpen(true)} className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-3xl items-center justify-between overflow-hidden rounded-2xl bg-ember-gradient px-5 py-4 font-bold text-primary-foreground shadow-glow menu-rise"><span aria-hidden className="menu-shine pointer-events-none absolute inset-0" />
