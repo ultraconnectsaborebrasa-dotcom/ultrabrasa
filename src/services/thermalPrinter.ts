@@ -1,5 +1,6 @@
 import type { Order } from '@/lib/pdv-store';
-import { totals } from '@/lib/pdv-store';
+import { totals, getState, isSaving } from '@/lib/pdv-store';
+import { kitchenPrintLines } from '@/lib/kitchen-number';
 import { addressText, type Delivery, type DeliveryAddress } from '@/lib/delivery';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { receiptOrderWithDelivery, isDeliveryOrder } from './deliveryReceipt';
@@ -79,7 +80,7 @@ export function formatReceipt(order: Order, serviceFeePct: number, columns: Prin
  const isPaid = order.status === 'pago' || order.paymentStatus === 'pago' || Boolean(order.paidAt);
  const paidAmount = order.payments.filter(payment => payment.verification !== 'unverified').reduce((total, payment) => total + payment.amount, 0);
  const sum = isPaid && paidAmount > 0 ? { ...calculated, total: paidAmount } : calculated;
- const lines = [center('ULTRACONNECT'), center('SABOR E BRASA'), line, center('PEDIDO #' + order.number), line,
+ const lines = [...kitchenPrintLines(order).map(center), ...(order.kitchen ? [line] : []), center('ULTRACONNECT'), center('SABOR E BRASA'), line, center('PEDIDO #' + order.number), line,
   'DATA: ' + date.toLocaleDateString('pt-BR'), 'HORA: ' + date.toLocaleTimeString('pt-BR'), line, ...wrap('TIPO: ' + String(order.type).toUpperCase())];
  if (order.tableNumber) lines.push('MESA: ' + order.tableNumber);
  if (order.customer) lines.push(...wrap('CLIENTE: ' + order.customer));
@@ -120,7 +121,7 @@ export function formatReceipt(order: Order, serviceFeePct: number, columns: Prin
 export function formatDeliveryTicket(delivery: Delivery, columns: PrintColumns = 28): string {
  const { line, center, pair, wrap } = receiptLayout(columns);
  const date = new Date(delivery.created_at);
- const lines = [center('ULTRACONNECT'), center('SABOR E BRASA'), line, center('DELIVERY #' + delivery.number), line,
+ const lines = [...kitchenPrintLines(delivery).map(center), ...(delivery.kitchen ? [line] : []), center('ULTRACONNECT'), center('SABOR E BRASA'), line, center('DELIVERY #' + delivery.number), line,
   'DATA: ' + date.toLocaleDateString('pt-BR'), 'HORA: ' + date.toLocaleTimeString('pt-BR'), line];
  if (delivery.customer) lines.push(...wrap('CLIENTE: ' + delivery.customer));
  if (delivery.phone) lines.push(...wrap('WHATSAPP: ' + delivery.phone));
@@ -147,6 +148,7 @@ export function formatRouteSheet(route: { name: string; courier?: string | null 
   'DATA: ' + now.toLocaleDateString('pt-BR'), 'HORA: ' + now.toLocaleTimeString('pt-BR'),
   ...wrap('ENTREGADOR: ' + (route.courier || 'Sem entregador')), line];
  stops.forEach((stop, index) => {
+  lines.push(...kitchenPrintLines(stop).flatMap(wrap));
   lines.push(...wrap(`${index + 1}. #${stop.number} ${stop.customer || 'Cliente'}`));
   lines.push(...wrap(districtLabel(stop.address)));
   lines.push(...wrap(addressText(stop.address)));
@@ -288,6 +290,14 @@ async function drain() {
     if (!job.manual && !job.force && wasAutomaticallyPrinted(job.order.id)) { job.resolve(); continue; }
     if (!job.text && (!job.order || !Array.isArray(job.order.items) || job.order.items.length === 0)) throw new Error('Pedido sem itens para imprimir.');
     if (!job.text && job.order.items.some(i => !i || typeof i.name !== 'string' || !Number.isFinite(Number(i.qty)))) throw new Error('Pedido com itens inválidos; não foi possível imprimir.');
+     // Local submissions print only after the database has assigned the operational identity.
+     if (!job.text) {
+       const deadline = Date.now() + 15000;
+       while (isSaving() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+       if (isSaving()) throw new Error('Aguarde salvar a comanda antes de imprimir.');
+       const saved = getState().orders.find(order => order.id === job.order.id);
+       if (saved?.kitchen) job.order = { ...job.order, kitchen: saved.kitchen };
+     }
      const receiptOrder = job.text ? job.order : await receiptOrderWithDelivery(job.order);
      await connectPrinter();
     const printerName = await ensurePrinter(job.target);

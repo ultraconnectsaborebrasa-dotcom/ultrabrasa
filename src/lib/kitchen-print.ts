@@ -5,6 +5,7 @@ import { printOrder, printerPreferences } from '@/services/thermalPrinter';
 
 type KitchenOrderProjection = {
   id: string;
+  kitchen?: Order['kitchen'];
   number: number;
   type: Order['type'];
   tableNumber?: number;
@@ -19,6 +20,7 @@ type KitchenOrderProjection = {
 export function printableKitchenOrder(order: KitchenOrderProjection): Order {
   return {
     id: order.id,
+    ...(order.kitchen ? { kitchen: order.kitchen } : {}),
     number: order.number,
     type: order.type,
     tableNumber: order.tableNumber,

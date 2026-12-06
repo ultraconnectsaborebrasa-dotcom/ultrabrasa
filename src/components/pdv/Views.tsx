@@ -22,6 +22,9 @@ import { runKitchenBulkAction } from '@/lib/kitchen-bulk';
 import { BulkDeliveryDeparture } from './BulkDeliveryDeparture';
 import { EditOpenOrderDialog } from './EditOpenOrderDialog';
 import { canEditOpenOrder } from '@/lib/open-order-edit';
+import { KitchenNumber } from './KitchenNumber';
+import { KitchenShiftControl } from './KitchenShiftControl';
+import { kitchenOrderCompare } from '@/lib/kitchen-number';
 
 const mins = (t: number) => Math.floor((Date.now() - t) / 60000);
 function useTick() { const [, s] = useState(0); useEffect(() => { const i = setInterval(() => s((x) => x + 1), 15000); return () => clearInterval(i); }, []); }
@@ -106,18 +109,20 @@ export function KitchenView() {
   return (
     <div className="space-y-4">
       <Header title="Cozinha · Preparação" sub={`${orders.filter(o=>o.status==='cozinha').length} preparando · ${orders.filter(o=>o.status==='pronto').length} prontos · ${new Date().toLocaleDateString("pt-BR")}`} />
+      <KitchenShiftControl />
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" disabled={bulkBusy || !orders.some(o=>o.status==='cozinha')} onClick={() => void markAllReady()}>{bulkBusy ? 'Salvando…' : `Marcar todos como prontos (${orders.filter(o=>o.status==='cozinha').length})`}</Button>
         <BulkDeliveryDeparture count={orders.filter(o=>o.status==='pronto' && o.type==='Delivery').length} disabled={bulkBusy} onSaved={openCloud} />
       </div>
       {!orders.length && <Empty text="Cozinha livre 🔥" />}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[...orders].reverse().map((o) => {
+        {[...orders].sort(kitchenOrderCompare).map((o) => {
           const m = mins(o.createdAt);
           const tone = o.status === "pronto" ? "border-success" : kitchenTone(m, settings);
           return (
             <div key={o.id} className={`kitchen-ticket pdv-item-enter rounded-lg border-2 bg-card p-4 ${tone}`}>
-              <div className="flex justify-between"><span className="font-display text-3xl font-bold">#{o.number}</span><span className="font-mono text-lg">{m}′</span></div>
+              <KitchenNumber order={o} />
+              <div className="flex justify-between"><span className="font-display text-lg font-bold">Pedido #{o.number}</span><span className="font-mono text-lg">{m}′</span></div>
               <div className="mt-2 text-2xl font-bold text-primary">{tableLabel(o)}</div>
               <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{o.customer}</span><span>{o.status==='cozinha'?'Em preparação':'Pronto para servir'}</span></div>
               {o.sellerName&&<div className="mt-2 text-xs text-muted-foreground">Atendente · {o.sellerName}</div>}

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { validateDelivery, type DeliveryInput } from "./delivery";
+import type { KitchenIdentity } from './kitchen-number';
 
 export type Product = {
   id: string;
@@ -20,6 +21,7 @@ export type Payment = { method: string; amount: number; receiptId?: string; orig
 export type OrderStatus = "aberta" | "cozinha" | "pronto" | "entrega" | "entregue" | "retirado" | "pago" | "cancelado";
 export type Order = {
   id: string;
+  kitchen?: KitchenIdentity | null;
   number: number;
   type: OrderType;
   customer: string;

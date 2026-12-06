@@ -913,6 +913,64 @@ export type Database = {
         }
         Relationships: []
       }
+      kitchen_order_numbers: {
+        Row: {
+          created_at: string
+          order_id: string
+          sequence_number: number
+          shift_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          order_id: string
+          sequence_number: number
+          shift_id: string
+        }
+        Update: {
+          created_at?: string
+          order_id?: string
+          sequence_number?: number
+          shift_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_order_numbers_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kitchen_shifts: {
+        Row: {
+          closed_at: string | null
+          code: string
+          id: string
+          last_number: number
+          opened_at: string
+          opened_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          code: string
+          id?: string
+          last_number?: number
+          opened_at?: string
+          opened_by?: string | null
+        }
+        Update: {
+          closed_at?: string | null
+          code?: string
+          id?: string
+          last_number?: number
+          opened_at?: string
+          opened_by?: string | null
+        }
+        Relationships: []
+      }
       payment_receipt_events: {
         Row: {
           action: string
@@ -1962,6 +2020,10 @@ export type Database = {
         Returns: undefined
       }
       normalize_phone: { Args: { _raw: string }; Returns: string }
+      open_kitchen_shift: {
+        Args: { p_code: string; p_expected?: string }
+        Returns: Json
+      }
       open_pdv_cash: { Args: { _initial?: number }; Returns: undefined }
       pay_pdv_adjusted: {
         Args: {

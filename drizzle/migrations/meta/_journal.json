@@ -1051,6 +1051,20 @@
       "when": 1796567361120,
       "tag": "0149_fix_external_delivery_outbox_lease",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796596247386,
+      "tag": "0150_kitchen_shift_numbering",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796596357683,
+      "tag": "0151_kitchen_numbering_linear_snapshot_lookup",
+      "breakpoints": true
     }
   ]
 }

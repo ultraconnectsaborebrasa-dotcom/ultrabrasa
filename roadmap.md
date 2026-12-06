@@ -2,8 +2,9 @@
 
 ## Numeração e prioridade das comandas por turno
 - [x] Conferir identificação atual: os pedidos usam uma sequência compartilhada; abertura do caixa não identifica separadamente os turnos da cozinha.
-- [ ] Implementar sequência automática 01, 02, 03… para todos os pedidos da cozinha, independente por turno e sem reinício por horário ou meia-noite. Bloqueio: mensagem cortada em “Se o sistema for fechado e”; aguardando o restante para definir continuidade/reabertura e prioridade sem renumerar comandas existentes.
-- [ ] Validar criação simultânea, persistência após reabrir e apresentação na cozinha após receber as regras restantes.
+- [ ] Implementar identificação operacional independente do pedido e da nota fiscal, com sequência atômica por turno persistido, continuidade ao reabrir o sistema e histórico preservado.
+- [ ] Destacar número e turno na cozinha e vias aplicáveis, sem alterar configuração de impressão, permissões ou dados comerciais.
+- [ ] Testar manhã/noite 01–03, concorrência, edição/reimpressão, reabertura, novo turno e preservação dos antigos.
 
 ## Separação da origem dos recebimentos
 - [x] Somente pagamentos com atribuição ao próprio entregador entram no repasse/maquininha; baixas da loja ficam separadas, inclusive após saída e com categorias antigas em turnos encerrados, preservando vínculos e pagamentos.
