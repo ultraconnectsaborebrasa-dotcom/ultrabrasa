@@ -1864,6 +1864,15 @@ export type Database = {
         Args: { p_courier_id: string }
         Returns: boolean
       }
+      courier_receipt_category: {
+        Args: {
+          p_departed_at: string
+          p_paid_at: number
+          p_payment: Json
+          p_saved_category?: string
+        }
+        Returns: string
+      }
       create_courier_device_pair: {
         Args: { p_code_hash: string }
         Returns: undefined

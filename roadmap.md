@@ -1,5 +1,9 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Separação da origem dos recebimentos
+- [x] Somente pagamentos com atribuição ao próprio entregador entram no repasse/maquininha; baixas da loja ficam separadas, inclusive após saída e com categorias antigas em turnos encerrados, preservando vínculos e pagamentos.
+- [x] Dez testes web e nove cenários do banco aprovados; acerto real de Daniel conferido: Pix de R$ 19,90 da comanda #556 em Baixa pela loja, sem repasse, detalhes abertos e nenhum erro ou pagamento alterado. Build OK; publicação das telas pendente.
+
 ## Economia de créditos sem interromper atendimento
 - [x] Medir consumo de sete dias, saúde do banco, consultas repetidas e agendas existentes.
 - [x] Pausar somente consultas de apresentação do Caixa/comprovantes quando a tela estiver oculta, sem alterar alertas, GPS, robô ou cadência visível.

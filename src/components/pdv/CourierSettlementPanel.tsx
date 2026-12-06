@@ -12,9 +12,9 @@ import { openCloud } from '@/lib/pdv-cloud';
 
 const SECTIONS: { category: CourierSettlementRow['category']; title: string }[] = [
   { category: 'cash', title: 'Dinheiro a repassar' },
-  { category: 'card', title: 'Notas da maquininha / Pix' },
-  { category: 'prepaid', title: 'Pagos antes da saída' },
-  { category: 'store', title: 'Pagos na loja' },
+  { category: 'card', title: 'Recebidos pelo entregador · Maquininha / Pix' },
+  { category: 'prepaid', title: 'Baixa pela loja · Antes da saída' },
+  { category: 'store', title: 'Baixa pela loja · Sem repasse' },
   { category: 'pending', title: 'Ainda a receber' },
   { category: 'unverified', title: 'Comprovantes a confirmar' },
 ];
@@ -82,11 +82,11 @@ export function CourierSettlementPanel({ admin = false, courier = false, onPaid 
         <nav aria-label={`Turnos de ${name}`} className="flex flex-wrap gap-2">{shifts.map(shift => <Button key={shift.id} size="sm" variant={activeShift?.id === shift.id ? 'default' : 'outline'} onClick={() => setSelectedShift(shift.id)}>{shift.label}{shift.closed ? ' · Encerrado' : shift.id !== 'unassigned' ? ' · Aberto' : ''}</Button>)}</nav>
         <div className="flex flex-wrap items-center gap-3 rounded-lg border-l-4 border-success bg-success/10 p-4">
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success/15 text-success"><Banknote size={24} /></span>
-          <div className="min-w-0 flex-1"><span className="text-sm font-medium">{courier ? 'Você precisa repassar em dinheiro' : `${name} precisa repassar em dinheiro`}</span><strong className="block text-3xl text-success">{brl(courierTotals.cash)}</strong><span className="text-xs text-muted-foreground">{cashCount} pedido(s) recebido(s) em espécie</span></div>
+          <div className="min-w-0 flex-1"><span className="text-sm font-medium">{courier ? 'Você precisa repassar em dinheiro' : `${name} precisa repassar em dinheiro`}</span><strong className="block text-3xl text-success">{brl(courierTotals.cash)}</strong><span className="text-xs text-muted-foreground">{cashCount} recebimento(s) confirmado(s) pelo entregador</span></div>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <CategoryCard icon={<CreditCard size={18} />} label="Maquininha / Pix" detail={`${cardCount} nota(s) · sem repasse em dinheiro`} value={courierTotals.card} />
-          <CategoryCard icon={<CheckCircle2 size={18} />} label="Já pagos pela loja" detail={`${paidCount} pedido(s) · sem repasse`} value={courierTotals.prepaid + courierTotals.store} />
+          <CategoryCard icon={<CreditCard size={18} />} label="Maquininha / Pix" detail={`${cardCount} baixa(s) pelo entregador`} value={courierTotals.card} />
+          <CategoryCard icon={<CheckCircle2 size={18} />} label="Baixa pela loja" detail={`${paidCount} registro(s) · sem repasse do entregador`} value={courierTotals.prepaid + courierTotals.store} />
           <CategoryCard icon={<Clock3 size={18} />} label="Ainda a receber" detail={`${pendingCount} pedido(s)`} value={courierTotals.pending} warning />
         </div>
         {courierTotals.unverified > 0 && <p className="rounded-lg bg-warning/10 p-3 text-sm text-warning">Há {brl(courierTotals.unverified)} em comprovantes ainda não confirmados pelo Caixa.</p>}

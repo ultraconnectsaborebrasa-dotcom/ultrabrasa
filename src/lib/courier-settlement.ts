@@ -23,8 +23,8 @@ export function settlementTotals(rows: CourierSettlementRow[]) {
 }
 
 export const SETTLEMENT_LABELS = {
-  cash: 'Dinheiro a repassar', card: 'Recebido na maquininha', prepaid: 'Pago antes da saída',
-  store: 'Pago na loja / origem não identificada', pending: 'Ainda a receber', unverified: 'Comprovante não confirmado',
+  cash: 'Recebido pelo entregador · dinheiro a repassar', card: 'Recebido pelo entregador · maquininha / Pix', prepaid: 'Baixa pela loja · antes da saída',
+  store: 'Baixa pela loja · sem repasse do entregador', pending: 'Ainda a receber', unverified: 'Comprovante não confirmado',
 };
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
