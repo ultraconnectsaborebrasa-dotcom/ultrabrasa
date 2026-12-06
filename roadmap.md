@@ -2,9 +2,10 @@
 
 ## Numeração e prioridade das comandas por turno
 - [x] Conferir identificação atual: os pedidos usam uma sequência compartilhada; abertura do caixa não identifica separadamente os turnos da cozinha.
-- [ ] Implementar identificação operacional independente do pedido e da nota fiscal, com sequência atômica por turno persistido, continuidade ao reabrir o sistema e histórico preservado.
-- [ ] Destacar número e turno na cozinha e vias aplicáveis, sem alterar configuração de impressão, permissões ou dados comerciais.
-- [ ] Testar manhã/noite 01–03, concorrência, edição/reimpressão, reabertura, novo turno e preservação dos antigos.
+- [x] Identificação operacional independente do pedido e da nota fiscal, com sequência atômica por turno salvo, continuidade ao reabrir e histórico preservado.
+- [x] Número e turno em destaque na cozinha do Admin, Caixa e Atendente e no topo das vias, sem alterar configuração de impressão, permissões ou dados comerciais.
+- [x] Teste no banco desfeito ao final: manhã e noite 01–03, continuidade, edição/etapa sem troca, novo turno em 01, histórico, pedidos antigos e dados comerciais intactos, duplicidade bloqueada; 30 testes de impressão aprovados e build OK.
+- [ ] Conferir na tela real e na Epson física após publicar; dois caixas simultâneos foram cobertos pela trava única do banco, mas não por dois aparelhos reais.
 
 ## Separação da origem dos recebimentos
 - [x] Somente pagamentos com atribuição ao próprio entregador entram no repasse/maquininha; baixas da loja ficam separadas, inclusive após saída e com categorias antigas em turnos encerrados, preservando vínculos e pagamentos.
