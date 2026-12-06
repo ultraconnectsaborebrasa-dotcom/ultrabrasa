@@ -7,7 +7,9 @@ export const isDeliveryOrder = (order: Pick<Order, 'type'>) => String(order.type
 export async function receiptOrderWithDelivery(order: Order): Promise<Order> {
   if (!isDeliveryOrder(order)) return order;
   if (order.delivery?.address?.street?.trim()) return order;
-  const { data, error } = await supabase.rpc('read_delivery_board' as never);
+  let { data, error } = await supabase.rpc('read_delivery_board' as never);
+  // One retry absorbs a transient database timeout before failing the print.
+  if (error) ({ data, error } = await supabase.rpc('read_delivery_board' as never));
   if (error) throw new Error('Não foi possível carregar o endereço da entrega. Tente novamente.');
   const board = data as unknown as { deliveries?: Delivery[] } | null;
   const delivery = board?.deliveries?.find(d => d.order_id === order.id);
