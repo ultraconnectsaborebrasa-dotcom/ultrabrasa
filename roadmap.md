@@ -523,3 +523,9 @@
 ## Acompanhamento do pedido C1299
 - [x] Preservar o resumo do pedido já registrado no cardápio completo e na Marmita do Dia quando novos pedidos forem bloqueados, sem alterar a comanda 575 nem criar outra.
 - [x] Nove testes aprovados, incluindo C1299 com o modo esgotado ativo e novos pedidos bloqueados; resumo e detalhes conferidos no celular nas duas páginas reais, sem erros. Publicação necessária para atualizar o site oficial.
+
+## Entregas desaparecendo dos motoboys
+- [x] Conferir lista do entregador, pagamentos, encerramento individual/em lote, sincronização e liberação de turno: nenhuma conclusão em lote ou callback externo encontrado nos últimos sete dias; causa ainda não comprovada.
+- [x] Registrar automaticamente autor, estado e rota antes/depois de cada alteração, sem modificar registros anteriores.
+- [x] Exigir confirmação também nas baixas individuais pela loja.
+- [x] 30 testes aprovados; auditoria validada em transação desfeita; confirmação e cancelamento conferidos com sessão administrativa na tela real, sem dar baixa. Causa histórica não comprovada; confirmação nas telas requer publicação.
