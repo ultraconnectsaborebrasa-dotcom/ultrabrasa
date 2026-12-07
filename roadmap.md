@@ -529,3 +529,7 @@
 - [x] Registrar automaticamente autor, estado e rota antes/depois de cada alteração, sem modificar registros anteriores.
 - [x] Exigir confirmação também nas baixas individuais pela loja.
 - [x] 30 testes aprovados; auditoria validada em transação desfeita; confirmação e cancelamento conferidos com sessão administrativa na tela real, sem dar baixa. Causa histórica não comprovada; confirmação nas telas requer publicação.
+
+## Histórico das entregas concluídas pelo motoboy
+- [x] Mostrar cada entrega concluída na própria conta, com data e horário da finalização, busca, filtro por dia e detalhes de endereço e itens.
+- [x] Preservar a autorização atual do banco, sem expor outros entregadores, valores históricos ou novas baixas; 10 testes aprovados e fluxo móvel verificado com dados fictícios isolados, sem erros, rolagem lateral ou alteração de entregas reais. Publicação necessária para atualizar o site e o aplicativo.

@@ -65,4 +65,19 @@ describe('aplicativo de entregas do motoboy', () => {
     expect(screen.getByRole('button', { name: /#102 · Cliente b/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /#101 · Cliente a/ })).toBeEnabled();
   });
+
+  it('mostra cada entrega finalizada com horário e detalhes, mesmo em uma rota ainda aberta', () => {
+    const completed = { ...delivery('a', 1, 'Entregue'), delivered_at: '2026-12-07T16:50:48Z', created_at: '2026-12-07T16:00:00Z' };
+    const open = { ...delivery('b', 2, 'Em rota'), delivered_at: null };
+    render(<CourierDeliveryExperience deliveries={[completed, open]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onDeliver={vi.fn()} onProblem={vi.fn(async () => true)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Concluídas · 1' }));
+    expect(screen.getByRole('heading', { name: 'Histórico de entregas' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Todos', exact: true }));
+    expect(screen.getByText('#101 · Cliente a')).toBeInTheDocument();
+    expect(screen.getByText(/Finalizada em .*13:50/)).toBeInTheDocument();
+    expect(screen.queryByText('#102 · Cliente b')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('#101 · Cliente a'));
+    expect(screen.getByText(/Rua a, 1/)).toBeInTheDocument();
+    expect(screen.getByText('1× Marmita completa')).toBeInTheDocument();
+  });
 });

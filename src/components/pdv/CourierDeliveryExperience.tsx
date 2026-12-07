@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
-  CheckCircle2,
   ChevronDown,
   CircleDollarSign,
   Clock3,
@@ -28,6 +27,7 @@ import { brl } from '@/lib/pdv-store';
 import { whatsappLink } from '@/lib/pdv-customers';
 import { courierRouteProgress, courierRouteStatus } from '@/lib/courier-route';
 import { CourierOperationsPanel } from './CourierOperationsPanel';
+import { CourierDeliveryHistory } from './CourierDeliveryHistory';
 import { softDrinkItems } from '@/lib/order-beverages';
 
 function openMaps(url: string) {
@@ -86,6 +86,7 @@ export function CourierDeliveryExperience({
   const activeArrival = progress.ordered.find(stop => stop.arrived_at && canFinishDelivery(stop.status)) ?? null;
   const selectedStop = activeArrival ?? progress.ordered.find(stop => stop.id === stopId) ?? progress.nextStop ?? progress.ordered[0] ?? null;
   const ownStock = courierMarmitaStock(couriers[0], deliveries);
+  const completedCount = deliveries.filter(delivery => delivery.status === 'Entregue').length;
 
   async function confirmDelivery(delivery: Delivery) {
     if (!await confirmAction(`Confirmar que o pedido #${delivery.number} foi entregue a ${delivery.customer || 'o cliente'}?`)) return;
@@ -120,20 +121,10 @@ export function CourierDeliveryExperience({
     {loading ? <div role="status" className="grid min-h-56 place-items-center rounded-lg border bg-card p-6 text-center"><div><RefreshCw className="mx-auto mb-3 animate-spin text-primary" /><p className="text-sm text-muted-foreground">Buscando seus pedidos designados…</p></div></div> : <>
       <nav aria-label="Visualização das entregas" className="grid grid-cols-2 rounded-lg bg-muted p-1.5">
         <Button variant={mode === 'current' ? 'default' : 'ghost'} className="rounded-lg" onClick={() => setMode('current')}>Em andamento · {partitioned.active.length}</Button>
-        <Button variant={mode === 'history' ? 'default' : 'ghost'} className="rounded-lg" onClick={() => setMode('history')}>Concluídas · {partitioned.completed.length}</Button>
+        <Button variant={mode === 'history' ? 'default' : 'ghost'} className="rounded-lg" onClick={() => setMode('history')}>Concluídas · {completedCount}</Button>
       </nav>
 
-      {mode === 'history' ? <div className="space-y-3">
-        {!partitioned.completed.length && <EmptyState title="Nenhuma entrega concluída" description="Seu histórico de rotas finalizadas aparecerá aqui." />}
-        {partitioned.completed.map(item => {
-          const routeStops = deliveries.filter(delivery => delivery.route_id === item.id);
-          const delivered = routeStops.filter(delivery => delivery.status === 'Entregue').length;
-          return <article key={item.id} className="flex items-center gap-3 rounded-lg border bg-card p-4">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-success/10 text-success"><CheckCircle2 size={20} /></span>
-            <div className="min-w-0 flex-1"><h3 className="font-bold">{item.name}</h3><p className="mt-1 text-xs text-muted-foreground">{delivered} de {routeStops.length} entregue(s) · {new Date(item.created_at).toLocaleDateString('pt-BR')}</p></div>
-          </article>;
-        })}
-      </div> : !route ? <EmptyState title="Nenhum pedido designado" description="Quando a loja designar uma entrega, ela aparecerá aqui com o endereço e as paradas." /> : <>
+      {mode === 'history' ? <CourierDeliveryHistory deliveries={deliveries} routes={routes} /> : !route ? <EmptyState title="Nenhum pedido designado" description="Quando a loja designar uma entrega, ela aparecerá aqui com o endereço e as paradas." /> : <>
         {partitioned.active.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1">{partitioned.active.map((item, index) => <Button key={item.id} size="sm" variant={item.id === route.id ? 'default' : 'outline'} className="shrink-0" onClick={() => { setRouteId(item.id); setStopId(null); }}><RouteIcon size={14} />Rota {index + 1} · {item.name}</Button>)}</div>}
 
         <article className="overflow-hidden rounded-lg border bg-card shadow-lg">
