@@ -72,7 +72,7 @@ describe('aplicativo de entregas do motoboy', () => {
     render(<CourierDeliveryExperience deliveries={[completed, open]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onDeliver={vi.fn()} onProblem={vi.fn(async () => true)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Concluídas · 1' }));
     expect(screen.getByRole('heading', { name: 'Histórico de entregas' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Todos', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
     expect(screen.getByText('#101 · Cliente a')).toBeInTheDocument();
     expect(screen.getByText(/Finalizada em .*13:50/)).toBeInTheDocument();
     expect(screen.queryByText('#102 · Cliente b')).not.toBeInTheDocument();
