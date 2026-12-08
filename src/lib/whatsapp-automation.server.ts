@@ -229,7 +229,11 @@ export async function processJobs(db:Admin,limit=2){
           if(other?.last_inbound_at){checkEmpty(await db.from('whatsapp_jobs').update({phone:alias}).eq('id',j.id));j.phone=alias;}
         }
       }
-      const c=check(await db.from('whatsapp_conversations').select('automation_paused,automation_pause_reason,last_inbound_at,attendance_status,assigned_to,order_confirmed_at,draft,draft_version').eq('phone',j.phone).single());
+      const c=check(await db.from('whatsapp_conversations').select('automation_paused,automation_pause_reason,last_inbound_at,attendance_status,attendance_started_at,assigned_to,order_confirmed_at,draft,draft_version').eq('phone',j.phone).single());
+      // A abertura pertence ao atendimento: outra saudação não a cancela nem cria um segundo envio.
+      if(isFirstContactJob(j.dedup_key)&&p.attendanceStartedAt&&c.attendance_started_at!==p.attendanceStartedAt){
+        checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
+      }
       if(isOrderConfirmationReminderJob(j.dedup_key)){
         const currentDraft=conversationDraftSchema.safeParse(c.draft);
         if(c.order_confirmed_at||c.draft_version!==p.summaryVersion||!currentDraft.success||!currentDraft.data.summarySent){
@@ -279,7 +283,11 @@ export async function processJobs(db:Admin,limit=2){
           const text=confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
           if(p.automatic&&(j.dedup_key.startsWith('campaign:')||isFirstContactJob(j.dedup_key)||isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key))&&p.inboundId){
             const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
-            if(latest[0]?.wa_message_id!==p.inboundId){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
+            if(latest[0]?.wa_message_id!==p.inboundId){
+              if(isFirstContactJob(j.dedup_key)&&p.attendanceStartedAt&&latest[0]?.wa_message_id){
+                p.inboundId=latest[0].wa_message_id;
+              }else{checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
+            }
           }
           if(p.automatic){
             const recent=checkEmpty(await db.from('whatsapp_messages').select('body,created_at,status').eq('phone',j.phone).eq('direction','out').gte('created_at',new Date(Date.now()-ATTACHMENT_GROUP_MS).toISOString()))??[];

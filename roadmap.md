@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Robô sem resposta após saudações seguidas
+- [x] Identificado cancelamento da abertura de Sandes após Oi/Bom dia; fila sem falhas recentes, conta e robô ativos; resposta manual posterior preservada sem reenvio.
+- [x] Abertura vinculada ao atendimento, não à primeira mensagem; nova mensagem atualiza a referência do lembrete, mantendo cancelamento de lembretes e proteção de atendimentos anteriores.
+- [x] 68 testes aprovados e build OK; resposta automática real de Paulinha entregue/lida durante a análise, fila sem erros recentes; Sandes já recebeu resposta pelo celular, preservada sem duplicar. Correção de saudações seguidas validada por teste simulado, não por envio real; publicação necessária para atualizar o robô em uso.
+
 ## Numeração e prioridade das comandas por turno
 - [x] Conferir identificação atual: os pedidos usam uma sequência compartilhada; abertura do caixa não identifica separadamente os turnos da cozinha.
 - [x] Identificação operacional independente do pedido e da nota fiscal, com sequência atômica por turno salvo, continuidade ao reabrir e histórico preservado.

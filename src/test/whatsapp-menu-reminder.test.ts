@@ -65,6 +65,7 @@ function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', orderCo
                 automation_paused: paused,
                 automation_pause_reason: orderConfirmed ? 'order_confirmed' : paused ? 'human' : null,
                 attendance_status: paused ? 'in_service' : 'new',
+                attendance_started_at: attendanceStartedAt,
                 assigned_to: paused ? 'staff' : null,
                 last_inbound_at: new Date().toISOString(),
                 order_confirmed_at: orderConfirmed ? new Date().toISOString() : null,
@@ -116,7 +117,9 @@ describe('Primeiro atendimento e lembrete de três minutos', () => {
       payload: { text: FIRST_CONTACT_REMINDER_MESSAGE, automatic: true, inboundId: 'wamid.old', attendanceStartedAt },
     });
     expect(menuAcceptedAt).toBeGreaterThan(0);
-    expect(Date.parse(queued[0]!.next_attempt_at) - menuAcceptedAt).toBe(180000);
+    const reminder = queued[0];
+    if (!reminder) throw new Error('Lembrete não agendado');
+    expect(Date.parse(reminder.next_attempt_at) - menuAcceptedAt).toBe(180000);
   });
 
   it('envia somente o lembrete, sem repetir a abertura ou o link', async () => {
