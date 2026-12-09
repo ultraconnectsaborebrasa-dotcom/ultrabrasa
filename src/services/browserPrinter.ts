@@ -12,7 +12,9 @@ export async function printBrowserReceipt(text: string, paperWidth: 58 | 80): Pr
   const printDocument = frame.contentDocument;
   if (!printWindow || !printDocument) { frame.remove(); throw new Error('Não foi possível abrir a impressão.'); }
   printDocument.open();
-  printDocument.write(`<!doctype html><html lang="pt-BR"><head><title>Cupom Ultraconnect</title><style>@page{size:auto;margin:0}html,body{margin:0;padding:0;background:white;color:black}body{width:${paperWidth}mm;box-sizing:border-box;padding:0 ${paperWidth === 80 ? 6 : 3}mm 0 3mm}pre{margin:0;font-family:'Courier New',monospace;font-size:8pt;font-weight:bold;line-height:1.25;white-space:pre}</style></head><body><pre></pre></body></html>`);
+  const leftMargin = paperWidth === 80 ? 6 : 4;
+  const rightMargin = paperWidth === 80 ? 5 : 3;
+  printDocument.write(`<!doctype html><html lang="pt-BR"><head><title>Cupom Ultraconnect</title><style>@page{size:auto;margin:0}html,body{margin:0;padding:0;background:white;color:black}body{width:${paperWidth}mm;box-sizing:border-box;padding:0 ${rightMargin}mm 0 ${leftMargin}mm}pre{margin:0;font-family:'Courier New',monospace;font-size:7.5pt;font-weight:bold;line-height:1.25;white-space:pre}</style></head><body><pre></pre></body></html>`);
   printDocument.close();
   const receipt = printDocument.querySelector('pre');
   if (!receipt) { frame.remove(); throw new Error('Não foi possível preparar o cupom.'); }
