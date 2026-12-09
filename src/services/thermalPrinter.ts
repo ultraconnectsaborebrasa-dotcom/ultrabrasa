@@ -4,20 +4,11 @@ import { kitchenPrintLines } from '@/lib/kitchen-number';
 import { addressText, type Delivery, type DeliveryAddress } from '@/lib/delivery';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { receiptOrderWithDelivery, isDeliveryOrder } from './deliveryReceipt';
-import { paperWidthForPrinter, parsePrinterModel, preferredPhysicalPrinter, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
-import privateKeyPem from '@/assets/qz-private-key.txt?raw';
-import certificatePem from '@/assets/qz-certificate.txt?raw';
+import { paperWidthForPrinter, parsePrinterModel, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
+import { printBrowserReceipt } from './browserPrinter';
 
 const districtLabel = (address: DeliveryAddress) => `DISTRITO: ${(deliveryZone(address)?.name ?? 'A confirmar').replace('·', '-')}`;
 
-type QZ = {
- websocket: { connect: (options?: { retries?: number; delay?: number }) => Promise<void>; disconnect: () => Promise<void>; isActive: () => boolean };
- printers: { find: () => Promise<string[]> };
- configs: { create: (name: string, options?: Record<string, unknown>) => unknown };
- print: (config: unknown, data: unknown[]) => Promise<void>;
- security: { setCertificatePromise: (fn: () => Promise<string>) => void; setSignaturePromise: (fn: (data: string) => Promise<string>) => void; setSignatureAlgorithm?: (alg: string) => void };
-};
-declare global { interface Window { qz?: QZ } }
 const PREFIX = 'ultrabrasa-printer-';
 const get = (key: string) => { try { return localStorage.getItem(PREFIX + key); } catch { return null; } };
 const put = (key: string, value: string) => { try { localStorage.setItem(PREFIX + key, value); } catch { /* storage unavailable */ } };
@@ -27,14 +18,10 @@ export const printerPreferences = {
  set selectedPrinter(value: string) { put('selectedPrinter', value); },
  get autoPrintEnabled() { return get('autoPrintEnabled') !== 'false'; },
  set autoPrintEnabled(value: boolean) { put('autoPrintEnabled', String(value)); },
- // 'driver' imprime pelo driver do Windows (funciona com qualquer impressora instalada);
- // 'raw' envia comandos ESC/POS direto (só funciona se o driver aceitar dados brutos).
  get kitchenPrinter() { return get('kitchenPrinter') || ''; },
  set kitchenPrinter(value: string) { put('kitchenPrinter', value); },
  get cashierPrinter() { return get('cashierPrinter') || ''; },
  set cashierPrinter(value: string) { put('cashierPrinter', value); },
- get printMode(): 'driver' | 'raw' { return get('printMode') === 'raw' ? 'raw' : 'driver'; },
- set printMode(value: 'driver' | 'raw') { put('printMode', value); },
  get printerModel(): PrinterModel { return parsePrinterModel(get('printerModel')); },
  set printerModel(value: PrinterModel) { put('printerModel', value); },
 };
@@ -170,111 +157,24 @@ export function printRouteSheet(route: { name: string; courier?: string | null }
   void drain();
  });
 }
-// Assinatura digital das requisições QZ Tray: com certificado + assinatura,
-// o QZ Tray não abre a janela de autorização a cada impressão.
-let signingKey: Promise<CryptoKey> | null = null;
-function importSigningKey(): Promise<CryptoKey> {
- if (!signingKey) {
-  const body = privateKeyPem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
-  const bytes = Uint8Array.from(atob(body), c => c.charCodeAt(0));
-  // QZ Tray valida a assinatura em SHA1 por padrão; assinar com outro algoritmo invalida a impressão.
-  signingKey = crypto.subtle.importKey('pkcs8', bytes.buffer as ArrayBuffer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-1' }, false, ['sign']);
- }
- return signingKey;
-}
-let securityApplied = false;
-async function applySecurity(qz: QZ): Promise<void> {
- if (securityApplied) return;
- // O QZ Tray decide como chamar estas funções pelo nome do construtor ("AsyncFunction").
- // Funções comuns são tratadas como resolver (resolve, reject); por isso usamos exatamente esse formato,
- // que não depende de como o build transforma funções async.
- const setCert = qz.security.setCertificatePromise as unknown as (fn: (resolve: (v: string) => void, reject: (e: unknown) => void) => void) => void;
- setCert((resolve) => resolve(certificatePem));
- const setSign = qz.security.setSignaturePromise as unknown as (fn: (toSign: string) => (resolve: (v: string) => void, reject: (e: unknown) => void) => void) => void;
- setSign((toSign: string) => (resolve, reject) => {
-  importSigningKey()
-   .then(key => crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(toSign)))
-   .then(buffer => { let binary = ''; for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte); resolve(btoa(binary)); })
-   .catch(reject);
- });
- securityApplied = true;
-}
-let qzLoader: Promise<QZ> | null = null;
-async function api(): Promise<QZ> {
- if (typeof window === 'undefined') throw new Error('Impressão disponível apenas no computador.');
- if (window.qz) { await applySecurity(window.qz); return window.qz; }
- if (!qzLoader) qzLoader = new Promise<QZ>((resolve, reject) => {
-  const script = document.createElement('script');
-  script.src = 'https://cdn.jsdelivr.net/npm/qz-tray@2.2.5/qz-tray.js';
-  script.onload = () => window.qz ? resolve(window.qz) : reject(new Error('Biblioteca QZ indisponível.'));
-  script.onerror = () => reject(new Error('Não foi possível carregar a biblioteca QZ Tray.'));
-  document.head.appendChild(script);
- }).catch(error => { qzLoader = null; throw error; });
- const qz = await qzLoader;
- await applySecurity(qz);
- return qz;
-}
+// Browsers cannot enumerate or silently select installed printers. The OS dialog
+// owns the physical destination; saved names preserve receipt formatting only.
 export async function connectPrinter() {
- log('Connecting QZ');
- const qz = await api();
- if (!qz.websocket.isActive()) {
-  try {
-   // Uma segunda tentativa cobre o QZ Tray ainda iniciando junto com o Windows.
-   await qz.websocket.connect({ retries: 1, delay: 1 });
-  } catch (error) {
-   if (error instanceof Error && /Unable to establish connection with QZ/i.test(error.message)) {
-    throw new Error('O PDV não encontrou o QZ Tray aberto. Abra o QZ Tray no Windows, confira se o ícone aparece perto do relógio e tente novamente. Se ainda não estiver instalado, instale o QZ Tray neste computador.');
-   }
-   throw error;
-  }
- }
- log('Connected');
+ if (typeof window === 'undefined') throw new Error('Impressão disponível apenas no computador.');
 }
-export async function disconnectPrinter() { const qz = await api(); if (qz.websocket.isActive()) await qz.websocket.disconnect(); }
-export const isPrinterConnected = () => Boolean(typeof window !== 'undefined' && window.qz?.websocket.isActive());
+export async function disconnectPrinter() { /* No persistent printer connection. */ }
+export const isPrinterConnected = () => typeof window !== 'undefined';
 export async function listPrinters() {
  await connectPrinter();
- const found: unknown = await (await api()).printers.find();
- const names = Array.isArray(found) ? found.filter((n): n is string => typeof n === 'string' && n.length > 0) : typeof found === 'string' && found ? [found] : [];
- return sortPrinters(names);
+ return sortPrinters([...new Set([printerPreferences.selectedPrinter, printerPreferences.kitchenPrinter, printerPreferences.cashierPrinter].filter(Boolean))]);
 }
-// Escolhe automaticamente a impressora, priorizando a Epson TM-T20 e outras térmicas.
 export type PrintTarget = 'kitchen' | 'cashier';
 async function ensurePrinter(target?: PrintTarget) {
- const names = await listPrinters();
  const specific = target === 'kitchen' ? printerPreferences.kitchenPrinter : target === 'cashier' ? printerPreferences.cashierPrinter : '';
- if (specific) { if (names.includes(specific)) return specific; throw new Error(`Impressora "${specific}" não encontrada. Verifique se está ligada e conectada.`); }
- const saved = printerPreferences.selectedPrinter;
- if (saved) {
-  if (names.includes(saved)) return saved;
-  throw new Error(`A impressora selecionada "${saved}" não foi encontrada. Ligue a Epson e selecione-a novamente; nenhum cupom foi enviado a outra impressora.`);
- }
- const preferred = preferredPhysicalPrinter(names);
- if (!preferred) throw new Error('Nenhuma impressora física encontrada. Conecte e ligue a Epson, depois selecione-a no PDV.');
- printerPreferences.selectedPrinter = preferred;
- return preferred;
+ return specific || printerPreferences.selectedPrinter || 'EPSON TM-T20';
 }
-// Evita que uma impressão travada (ex.: janela de permissão do QZ ignorada) bloqueie a fila.
-function withTimeout<T>(promise: Promise<T>, ms = 20000) {
- return Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error('A impressora não respondeu. Verifique o QZ Tray e permita a impressão.')), ms))]);
-}
-const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-// Envia o texto do cupom. No modo 'driver' o Windows desenha o cupom pelo driver da impressora,
-// o que evita o problema de "imprime sem erro mas não sai nada" em impressoras Bluetooth.
-async function sendText(qz: QZ, printerName: string, text: string) {
- if (!printerName) throw new Error('Nenhuma impressora configurada. Abra Ajustes → Impressora térmica.');
- if (!qz.websocket.isActive()) throw new Error('QZ Tray não está conectado neste computador. Abra o QZ Tray e tente novamente.');
- if (!text.trim()) throw new Error('Não há conteúdo para imprimir.');
- const paperWidth = paperWidthForPrinter(printerName, printerPreferences.printerModel);
- if (printerPreferences.printMode === 'raw') {
-  const config = qz.configs.create(printerName, { encoding: 'CP437' });
-  const printableDots = paperWidth === 80 ? 576 : 384;
-  const setPrintableWidth = '\x1dW' + String.fromCharCode(printableDots % 256, Math.floor(printableDots / 256));
-  return qz.print(config, [{ type: 'raw', format: 'command', flavor: 'plain', data: '\x1b@' + '\x1bM\x00' + '\x1b!\x00' + '\x1d!\x00' + '\x1dL\x00\x00' + setPrintableWidth + '\x1b$\x00\x00' + '\x1ba\x00' + text + '\n\n\n' }]);
- }
- const config = qz.configs.create(printerName, { units: 'mm', size: { width: paperWidth }, orientation: 'portrait', interpolation: 'nearest-neighbor', margins: { top: 0, right: paperWidth === 80 ? 6 : 3, bottom: 0, left: 3 }, scaleContent: true, rasterize: true, colorType: 'blackwhite' });
- const html = '<html><body style="margin:0;padding:0"><pre style="margin:0;font-family:\'Courier New\',monospace;font-size:8pt;font-weight:bold;line-height:1.25;white-space:pre;color:#000">' + escapeHtml(text) + '</pre></body></html>';
- return qz.print(config, [{ type: 'pixel', format: 'html', flavor: 'plain', data: html }]);
+async function sendText(printerName: string, text: string) {
+ return printBrowserReceipt(text, paperWidthForPrinter(printerName, printerPreferences.printerModel));
 }
 type Job = { target: PrintTarget | undefined; order: Order; pct: number; manual: boolean; force: boolean; text?: (columns: PrintColumns) => string; resolve: () => void; reject: (error: unknown) => void };
 const queue: Job[] = [];
@@ -303,8 +203,8 @@ async function drain() {
     const printerName = await ensurePrinter(job.target);
     const columns = receiptColumnsForPrinter(printerName, printerPreferences.printerModel);
     const text = job.text ? job.text(columns) : formatReceipt(receiptOrder, job.pct, columns);
-    log('Printing:', job.order.number, printerName, printerPreferences.printMode, columns);
-     await withTimeout(sendText(await api(), printerName, text));
+    log('Opening print dialog:', job.order.number, printerName, columns);
+     await sendText(printerName, text);
     if (!job.manual) {
      const ids = printed(); ids.add(job.order.id); saveSet('printedOrderIds', ids);
      const waiting = pending(); waiting.delete(job.order.id); saveSet('pendingOrderIds', waiting);
@@ -337,10 +237,9 @@ export function printDeliveryTicket(delivery: Delivery) {
 export async function testPrinter(target?: PrintTarget) {
  await connectPrinter();
  const printerName = await ensurePrinter(target);
- const qz = await api();
  const date = new Date();
  const columns = receiptColumnsForPrinter(printerName, printerPreferences.printerModel);
  const paperWidth = paperWidthForPrinter(printerName, printerPreferences.printerModel);
  const { line, center, wrap } = receiptLayout(columns);
- await withTimeout(sendText(qz, printerName, [center('TESTE DE ALINHAMENTO'), line, center(`PAPEL ${paperWidth} MM / ${columns} COLUNAS`), 'INICIO DA LINHA', 'PEDIDO COMPLETO', 'SUBTOTAL', 'TOTAL', '1234567890', 'R$ 123,45', 'ABCDEFGHIJKLMNOPQRSTUVWX', '-'.repeat(columns), 'FIM DA LINHA', line, ...wrap('Impressora: ' + printerName), date.toLocaleString('pt-BR'), '', '', '', ''].join('\n')));
+ await sendText(printerName, [center('TESTE DE ALINHAMENTO'), line, center(`PAPEL ${paperWidth} MM / ${columns} COLUNAS`), 'INICIO DA LINHA', 'PEDIDO COMPLETO', 'SUBTOTAL', 'TOTAL', '1234567890', 'R$ 123,45', 'ABCDEFGHIJKLMNOPQRSTUVWX', '-'.repeat(columns), 'FIM DA LINHA', line, ...wrap('Impressora: ' + printerName), date.toLocaleString('pt-BR'), '', '', '', ''].join('\n'));
 }

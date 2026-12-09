@@ -1,0 +1,2 @@
+- Thermal receipts use the shared browser driver-dialog adapter for every print target; printer names only select receipt formatting, since browsers cannot discover USB printers, choose physical destinations or confirm paper output.
+- Keep print jobs serialized through afterprint, preserve existing receipt widths and operational identities, and keep failures pending without changing sale/payment state.

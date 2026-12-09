@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Epson sem QZ Tray
+- [x] Retirada dependência do QZ, incluindo biblioteca e assinatura; todos os cupons usam janela de impressão do navegador, preservando formato e papel.
+- [x] Configurações e Caixa atualizados; seleção da Epson acontece na janela do sistema, sem prometer descoberta USB ou impressão silenciosa pelo navegador.
+- [x] 37 testes aprovados; build OK. Sessão administrativa real conferiu botão de teste, conteúdo 80 mm/42 colunas e liberação da fila após afterprint simulado. Nenhum pedido alterado. Impressão física não verificada; site oficial requer publicação.
+
 ## Remover atendentes com atividades abertas
 - [x] Responsável escolheu apagar também pedidos e histórico vinculados, mesmo em andamento; manter confirmação explícita e contas administradoras protegidas.
 - [x] Liberar exclusão completa de atendentes, com aviso sobre atividades abertas e limpeza dos vínculos, sem mudar a exclusão de clientes/entregadores; função instalada e conferida no banco.

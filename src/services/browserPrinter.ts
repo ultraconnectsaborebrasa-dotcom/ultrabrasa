@@ -1,0 +1,30 @@
+// Browser printing uses the installed operating-system driver, never a local bridge.
+// The browser owns printer selection; closing its dialog does not prove paper was printed.
+export async function printBrowserReceipt(text: string, paperWidth: 58 | 80): Promise<void> {
+  if (!text.trim()) throw new Error('Não há conteúdo para imprimir.');
+  if (typeof document === 'undefined') throw new Error('Impressão disponível apenas no computador.');
+  const frame = document.createElement('iframe');
+  frame.title = 'Cupom para impressão';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0';
+  document.body.appendChild(frame);
+  const printWindow = frame.contentWindow;
+  const printDocument = frame.contentDocument;
+  if (!printWindow || !printDocument) { frame.remove(); throw new Error('Não foi possível abrir a impressão.'); }
+  printDocument.open();
+  printDocument.write(`<!doctype html><html lang="pt-BR"><head><title>Cupom Ultraconnect</title><style>@page{size:auto;margin:0}html,body{margin:0;padding:0;background:white;color:black}body{width:${paperWidth}mm;box-sizing:border-box;padding:0 ${paperWidth === 80 ? 6 : 3}mm 0 3mm}pre{margin:0;font-family:'Courier New',monospace;font-size:8pt;font-weight:bold;line-height:1.25;white-space:pre}</style></head><body><pre></pre></body></html>`);
+  printDocument.close();
+  const receipt = printDocument.querySelector('pre');
+  if (!receipt) { frame.remove(); throw new Error('Não foi possível preparar o cupom.'); }
+  receipt.textContent = text;
+  await new Promise<void>((resolve, reject) => {
+    const cleanup = () => { window.clearTimeout(timer); frame.remove(); };
+    const timer = window.setTimeout(() => { cleanup(); reject(new Error('A janela de impressão não foi concluída. Tente imprimir novamente.')); }, 120000);
+    printWindow.addEventListener('afterprint', () => { cleanup(); resolve(); }, { once: true });
+    // The document must finish layout before the browser opens its print preview.
+    window.setTimeout(() => {
+      try { printWindow.focus(); printWindow.print(); }
+      catch { cleanup(); reject(new Error('Não foi possível abrir a janela de impressão do navegador.')); }
+    }, 100);
+  });
+}

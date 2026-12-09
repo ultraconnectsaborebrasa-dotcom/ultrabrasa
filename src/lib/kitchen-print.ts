@@ -59,7 +59,7 @@ export async function autoPrintKitchenOrderById(orderId: string): Promise<boolea
     await printOrder(printableKitchenOrder(found), 0, { target: 'kitchen' });
     return true;
   } catch (error) {
-    const detail = error instanceof Error ? error.message : 'verifique o QZ Tray e a impressora selecionada';
+    const detail = error instanceof Error ? error.message : 'verifique a janela de impressão e a Epson';
     toast.error(`Pedido${number} aceito, mas a comanda não foi impressa: ${detail}`);
     return false;
   }

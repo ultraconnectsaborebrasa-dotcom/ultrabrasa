@@ -19,10 +19,10 @@ export async function autoPrintPaidReceipt(order: Order, serviceFeePct = 0): Pro
   try {
     toast.info(`Imprimindo ${label} do pedido #${order.number}...`);
     await printOrder(order, serviceFeePct, { manual: true, force: true, target: 'cashier' });
-    toast.success(`${label.charAt(0).toUpperCase()}${label.slice(1)} do pedido #${order.number} impresso`);
+    toast.info(`Impressão do pedido #${order.number} encerrada; confira o cupom na Epson`);
     return true;
   } catch (error) {
-    const detail = error instanceof Error ? error.message : 'verifique o QZ Tray e a impressora selecionada';
+    const detail = error instanceof Error ? error.message : 'verifique a janela de impressão e a Epson';
     toast.error(`Pedido #${order.number} pago${pix ? ' no Pix' : ''}, mas o cupom não foi impresso: ${detail}`);
     return false;
   }
