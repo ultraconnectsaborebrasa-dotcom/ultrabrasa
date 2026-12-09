@@ -2,8 +2,8 @@
 
 ## Remover atendentes com atividades abertas
 - [x] Responsável escolheu apagar também pedidos e histórico vinculados, mesmo em andamento; manter confirmação explícita e contas administradoras protegidas.
-- [ ] Liberar exclusão completa de atendentes, com aviso sobre atividades abertas e limpeza dos vínculos, sem mudar a exclusão de clientes/entregadores.
-- [ ] Validar testes e a opção na tela; nenhum atendente real será removido sem identificação.
+- [x] Liberar exclusão completa de atendentes, com aviso sobre atividades abertas e limpeza dos vínculos, sem mudar a exclusão de clientes/entregadores; função instalada e conferida no banco.
+- [x] Cinco testes da tela aprovados; teste transacional desfeito validou pedido aberto, entrega em rota, confirmação, administrador protegido, tombstone e preservação do restante do PDV. Conta fictícia com entrega em rota excluída pela tela, ausência confirmada após reabrir e no banco; resíduos removidos. Build OK. Nenhuma pessoa real excluída; publicação necessária para atualizar o aviso nas telas oficiais.
 
 ## Robô sem resposta após saudações seguidas
 - [x] Identificado cancelamento da abertura de Sandes após Oi/Bom dia; fila sem falhas recentes, conta e robô ativos; resposta manual posterior preservada sem reenvio.
