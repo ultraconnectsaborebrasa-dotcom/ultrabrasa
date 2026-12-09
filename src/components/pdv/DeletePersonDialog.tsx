@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { deletePersonPermanently, completePersonPurge } from '@/lib/person-purge.functions';
 
-type Preview = { name: string; orders: number; deliveries: number; receipts: number; messages: number; blocked: boolean };
+type Preview = { name: string; orders: number; deliveries: number; receipts: number; messages: number; blocked: boolean; active_work?: boolean };
 export function DeletePersonDialog({ kind, id, name, onClose, onDeleted }: { kind: 'customer' | 'courier' | 'staff'; id: string; name: string; onClose: () => void; onDeleted: () => void }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState('');
@@ -37,6 +37,7 @@ export function DeletePersonDialog({ kind, id, name, onClose, onDeleted }: { kin
   return <Dialog open onOpenChange={open => { if (!open && !busy && !cleanupId) onClose(); }}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle>Excluir cadastro e histórico?</DialogTitle><DialogDescription><b>{name}</b> será removido definitivamente. Os pedidos vinculados também sairão dos relatórios de vendas. Não há desfazer.</DialogDescription></DialogHeader>
     {!preview && !error && <p role="status">Conferindo registros vinculados…</p>}
     {preview && <dl className="grid grid-cols-2 gap-3 border-y py-3 text-sm"><div><dt>Pedidos</dt><dd className="font-bold">{preview.orders}</dd></div><div><dt>Entregas</dt><dd className="font-bold">{preview.deliveries}</dd></div><div><dt>Comprovantes</dt><dd className="font-bold">{preview.receipts}</dd></div><div><dt>Mensagens vinculadas</dt><dd className="font-bold">{preview.messages}</dd></div></dl>}
+    {kind === 'staff' && preview?.active_work && <p role="alert" className="text-sm text-warning">Esta pessoa tem atividades em andamento. Ao confirmar, os pedidos e as entregas vinculados serão apagados também, inclusive dos entregadores e dos relatórios. Ponto e cargas vinculados à conta também serão excluídos. Não há desfazer.</p>}
     {preview?.blocked && <p role="alert" className="text-sm text-warning">Encerre pedidos, entregas, ponto e cargas em andamento antes de excluir.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!cleanupId && <label className="text-sm font-semibold">Digite EXCLUIR para confirmar<input aria-label="Confirmação de exclusão definitiva" className="field mt-1 w-full" autoComplete="off" disabled={busy || !preview || preview.blocked} value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label>}

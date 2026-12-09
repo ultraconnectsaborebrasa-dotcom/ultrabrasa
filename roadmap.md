@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Remover atendentes com atividades abertas
+- [x] Responsável escolheu apagar também pedidos e histórico vinculados, mesmo em andamento; manter confirmação explícita e contas administradoras protegidas.
+- [ ] Liberar exclusão completa de atendentes, com aviso sobre atividades abertas e limpeza dos vínculos, sem mudar a exclusão de clientes/entregadores.
+- [ ] Validar testes e a opção na tela; nenhum atendente real será removido sem identificação.
+
 ## Robô sem resposta após saudações seguidas
 - [x] Identificado cancelamento da abertura de Sandes após Oi/Bom dia; fila sem falhas recentes, conta e robô ativos; resposta manual posterior preservada sem reenvio.
 - [x] Abertura vinculada ao atendimento, não à primeira mensagem; nova mensagem atualiza a referência do lembrete, mantendo cancelamento de lembretes e proteção de atendimentos anteriores.

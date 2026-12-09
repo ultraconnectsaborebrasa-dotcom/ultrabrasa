@@ -32,4 +32,27 @@ describe('Exclusão definitiva protegida', () => {
     await screen.findByRole('alert');
     expect(screen.getByLabelText('Confirmação de exclusão definitiva')).toBeDisabled();expect(remove).not.toHaveBeenCalled();
   });
+  it('exclui também os pedidos do atendente em andamento, mediante confirmação', async () => {
+    rpc.mockResolvedValueOnce({ data: { ...preview, active_work: true }, error: null });
+    remove.mockResolvedValueOnce({ completed: true, cleanupId: 'job' });
+    const onDeleted = vi.fn();
+    render(<DeletePersonDialog kind="staff" id="seller" name="Atendente" onClose={vi.fn()} onDeleted={onDeleted} />);
+    await screen.findByRole('alert');
+    const action = screen.getByRole('button', { name: 'Excluir definitivamente' });
+    fireEvent.click(action);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText('Confirmação de exclusão definitiva'), { target: { value: 'EXCLUIR' } });
+    fireEvent.click(action);
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ data: { kind: 'staff', id: 'seller', confirmation: 'EXCLUIR' } });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+  it('não anuncia remoção quando o banco protege a conta', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'Contas administradoras são protegidas' } });
+    const onDeleted = vi.fn();
+    render(<DeletePersonDialog kind="staff" id="admin" name="Administrador" onClose={vi.fn()} onDeleted={onDeleted} />);
+    await screen.findByText('Contas administradoras são protegidas');
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
 });
