@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectPrinter, disconnectPrinter, formatReceipt, isPrinterConnected, listPrinters, printOrder, testPrinter } from '@/services/thermalPrinter';
 import type { Order } from '@/lib/pdv-store';
+// These tests cover the unsigned path: QZ Tray itself asks for authorization.
+vi.mock('@/lib/qz-signing.functions', () => ({
+  qzSigningStatus: vi.fn(async () => ({ available: false })),
+  signQzPrintRequest: vi.fn(),
+}));
 const print = vi.fn().mockResolvedValue(undefined);
 const create = vi.fn((name: string, options: Record<string, unknown>) => ({ name, options }));
 const find = vi.fn().mockResolvedValue(['Microsoft Print to PDF', 'EPSON TM-T20 Receipt', 'Atomo MO-5812']);
@@ -16,7 +21,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   active.mockReturnValue(true);
-  window.qz = { websocket: { connect, disconnect, isActive: active }, printers: { find }, configs: { create }, print };
+  window.qz = { websocket: { connect, disconnect, isActive: active }, printers: { find }, configs: { create }, print, security: { setCertificatePromise: vi.fn(), setSignatureAlgorithm: vi.fn(), setSignaturePromise: vi.fn() } };
   localStorage.setItem('ultrabrasa-printer-selectedPrinter', 'EPSON TM-T20 Receipt');
   localStorage.setItem('ultrabrasa-printer-printerModel', 'epson-tm-t20');
 });

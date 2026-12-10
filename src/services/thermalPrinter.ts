@@ -5,7 +5,7 @@ import { addressText, type Delivery, type DeliveryAddress } from '@/lib/delivery
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { receiptOrderWithDelivery, isDeliveryOrder } from './deliveryReceipt';
 import { paperWidthForPrinter, parsePrinterModel, preferredPhysicalPrinter, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
-import { connectQz, printQzReceipt, qzApi, qzConnected } from './qzPrinter';
+import { connectQz, printQzReceipt, qzApi, qzConnected, qzSecurityMode, refreshQzSecurity } from './qzPrinter';
 
 const districtLabel = (address: DeliveryAddress) => `DISTRITO: ${(deliveryZone(address)?.name ?? 'A confirmar').replace('·', '-')}`;
 
@@ -158,6 +158,8 @@ export function printRouteSheet(route: { name: string; courier?: string | null }
  });
 }
 export const connectPrinter = connectQz;
+export const printerSecurityMode = qzSecurityMode;
+export const refreshPrinterSecurity = refreshQzSecurity;
 export async function disconnectPrinter() { const qz = await qzApi(); if (qz.websocket.isActive()) await qz.websocket.disconnect(); }
 export const isPrinterConnected = qzConnected;
 export async function listPrinters() {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleAlert, LoaderCircle, Printer, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { connectPrinter, disconnectPrinter, isPrinterConnected, listPrinters, pendingPrintIds, printerPreferences, testPrinter, type PrintTarget } from '@/services/thermalPrinter';
+import { connectPrinter, disconnectPrinter, isPrinterConnected, listPrinters, pendingPrintIds, printerPreferences, printerSecurityMode, refreshPrinterSecurity, testPrinter, type PrintTarget } from '@/services/thermalPrinter';
 import type { PrinterModel } from '@/lib/printer-models';
 
 export function ThermalPrinterPanel() {
@@ -15,9 +15,11 @@ export function ThermalPrinterPanel() {
   const [selected, setSelected] = useState(printerPreferences.selectedPrinter);
   const [kitchen, setKitchen] = useState(printerPreferences.kitchenPrinter);
   const [cashier, setCashier] = useState(printerPreferences.cashierPrinter);
+  const [security, setSecurity] = useState(printerSecurityMode());
   useEffect(() => {
-    const update = () => { setPending(pendingPrintIds()); setConnected(isPrinterConnected()); };
+    const update = () => { setPending(pendingPrintIds()); setConnected(isPrinterConnected()); setSecurity(printerSecurityMode()); };
     update();
+    void refreshPrinterSecurity().then(setSecurity).catch(() => {});
     const timer = window.setInterval(update, 2000);
     return () => window.clearInterval(timer);
   }, []);
@@ -35,6 +37,9 @@ export function ThermalPrinterPanel() {
   }
   return <div className="space-y-4">
     <div className={`flex items-center gap-2 text-sm font-medium ${connected ? 'text-success' : 'text-warning'}`}>{connected ? <Wifi size={18}/> : <WifiOff size={18}/>} {connected ? 'QZ Tray conectado' : 'QZ Tray desconectado'}</div>
+    <p className={`text-xs ${security === 'verified' ? 'text-success' : 'text-muted-foreground'}`}>
+      {security === 'verified' ? 'PDV certificado: o QZ Tray imprime sem pedir autorização.' : security === 'anonymous' ? 'PDV sem certificado neste computador: o QZ Tray pode pedir Allow a cada sessão.' : 'Conferindo a certificação do PDV...'}
+    </p>
     {pending.length > 0 && <p className="text-xs text-warning">{pending.length} pedido(s) aguardando impressão</p>}
     <div className="flex flex-wrap gap-2">
       <Button disabled={!!busy} onClick={() => void connectAndFind()}>{busy === 'connect' ? <LoaderCircle className="animate-spin"/> : <RefreshCw/>}{connected ? 'Buscar impressoras' : 'Conectar QZ Tray'}</Button>
@@ -72,7 +77,7 @@ export function ThermalPrinterPanel() {
     </div>
     <div className="flex items-start gap-2 border-t pt-3 text-xs text-muted-foreground">
       <CircleAlert size={16} className="mt-0.5 shrink-0"/>
-      <p>Deixe o QZ Tray aberto neste computador e a Epson ligada. Autorize o PDV quando o QZ solicitar. Não abre a janela de impressão do navegador; o QZ Tray ainda pode pedir autorização.</p>
+      <p>Deixe o QZ Tray aberto neste computador e a Epson ligada. Com o certificado instalado, o PDV imprime direto; sem ele, autorize o PDV quando o QZ solicitar. Não abre a janela de impressão do navegador.</p>
     </div>
   </div>;
 }
