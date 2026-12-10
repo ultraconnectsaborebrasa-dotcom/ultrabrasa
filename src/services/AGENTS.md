@@ -1,2 +1,3 @@
-- Thermal receipts use the shared browser driver-dialog adapter for every print target; printer names only select receipt formatting, since browsers cannot discover USB printers, choose physical destinations or confirm paper output.
-- Keep print jobs serialized through afterprint, preserve existing receipt widths and operational identities, and keep failures pending without changing sale/payment state.
+- All thermal print targets use the browser-only QZ adapter and installed driver; validate saved destinations and never silently replace an unavailable printer.
+- Serialize jobs through QZ acknowledgments, preserve receipt widths, safe margins and operational identities, and keep failures pending without changing sale/payment state or automatically retrying ambiguous sends.
+- Never bundle QZ private signing keys; unsigned local requests require QZ authorization until secure server-side signing is configured.

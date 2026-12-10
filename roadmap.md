@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Retorno ao QZ Tray
+- [x] Reativar conexão, seleção física e impressão pelo driver via QZ para todos os cupons, mantendo margens, números e fila existentes; sem chave privada no navegador.
+- [x] 20 testes aprovados e build OK; tela autenticada conectou ao QZ simulado, listou e selecionou Epson e enviou um teste 80 mm/42 colunas com margem esquerda de 6 mm, sem erros ou pedidos reais alterados.
+- [ ] Publicar e conferir impressão física no computador com QZ Tray aberto e Epson ligada; autorizações do próprio QZ podem aparecer, sem janela de impressão do navegador.
+
 ## Epson sem QZ Tray
 - [x] Retirada dependência do QZ, incluindo biblioteca e assinatura; todos os cupons usam janela de impressão do navegador, preservando formato e papel.
 - [x] Configurações e Caixa atualizados; seleção da Epson acontece na janela do sistema, sem prometer descoberta USB ou impressão silenciosa pelo navegador.
