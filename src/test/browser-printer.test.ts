@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { printBrowserReceipt } from '@/services/browserPrinter';
+import { connectPrinter } from '@/services/thermalPrinter';
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.body.innerHTML = ''; });
 describe('impressão pelo sistema sem QZ Tray', () => {
+  it('não faz conexão de rede nem carrega ponte para conectar', async () => {
+    const fetch = vi.spyOn(window, 'fetch');
+    await connectPrinter();
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it('usa print do navegador e libera a fila ao encerrar o diálogo', async () => {
     vi.useFakeTimers();
     const result = printBrowserReceipt('COMANDA Nº 01\nTOTAL: R$ 19,90', 80);

@@ -4,8 +4,8 @@ import { kitchenPrintLines } from '@/lib/kitchen-number';
 import { addressText, type Delivery, type DeliveryAddress } from '@/lib/delivery';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { receiptOrderWithDelivery, isDeliveryOrder } from './deliveryReceipt';
-import { paperWidthForPrinter, parsePrinterModel, preferredPhysicalPrinter, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
-import { connectQz, printQzReceipt, qzApi, qzConnected, qzSecurityMode, refreshQzSecurity } from './qzPrinter';
+import { paperWidthForPrinter, parsePrinterModel, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
+import { printBrowserReceipt } from './browserPrinter';
 
 const districtLabel = (address: DeliveryAddress) => `DISTRITO: ${(deliveryZone(address)?.name ?? 'A confirmar').replace('·', '-')}`;
 
@@ -157,32 +157,24 @@ export function printRouteSheet(route: { name: string; courier?: string | null }
   void drain();
  });
 }
-export const connectPrinter = connectQz;
-export const printerSecurityMode = qzSecurityMode;
-export const refreshPrinterSecurity = refreshQzSecurity;
-export async function disconnectPrinter() { const qz = await qzApi(); if (qz.websocket.isActive()) await qz.websocket.disconnect(); }
-export const isPrinterConnected = qzConnected;
+// Browsers cannot enumerate or silently select installed printers. The OS dialog
+// owns the physical destination; saved names preserve receipt formatting only.
+export async function connectPrinter() {
+ if (typeof window === 'undefined') throw new Error('Impressão disponível apenas no computador.');
+}
+export async function disconnectPrinter() { /* No persistent printer connection. */ }
+export const isPrinterConnected = () => typeof window !== 'undefined';
 export async function listPrinters() {
  await connectPrinter();
- const found = await (await qzApi()).printers.find();
- return sortPrinters(Array.isArray(found) ? found.filter(name => typeof name === 'string' && name.length > 0) : found ? [found] : []);
+ return sortPrinters([...new Set([printerPreferences.selectedPrinter, printerPreferences.kitchenPrinter, printerPreferences.cashierPrinter].filter(Boolean))]);
 }
 export type PrintTarget = 'kitchen' | 'cashier';
 async function ensurePrinter(target?: PrintTarget) {
- const names = await listPrinters();
  const specific = target === 'kitchen' ? printerPreferences.kitchenPrinter : target === 'cashier' ? printerPreferences.cashierPrinter : '';
- const saved = specific || printerPreferences.selectedPrinter;
- if (saved) {
-  if (names.includes(saved)) return saved;
-  throw new Error(`Impressora "${saved}" não encontrada. Nenhum cupom foi enviado a outra impressora.`);
- }
- const preferred = preferredPhysicalPrinter(names);
- if (!preferred) throw new Error('Nenhuma impressora física encontrada. Ligue a Epson e busque novamente.');
- printerPreferences.selectedPrinter = preferred;
- return preferred;
+ return specific || printerPreferences.selectedPrinter || 'EPSON TM-T20';
 }
 async function sendText(printerName: string, text: string) {
- return printQzReceipt(printerName, text, paperWidthForPrinter(printerName, printerPreferences.printerModel));
+ return printBrowserReceipt(text, paperWidthForPrinter(printerName, printerPreferences.printerModel));
 }
 type Job = { target: PrintTarget | undefined; order: Order; pct: number; manual: boolean; force: boolean; text?: (columns: PrintColumns) => string; resolve: () => void; reject: (error: unknown) => void };
 const queue: Job[] = [];
@@ -211,7 +203,7 @@ async function drain() {
     const printerName = await ensurePrinter(job.target);
     const columns = receiptColumnsForPrinter(printerName, printerPreferences.printerModel);
     const text = job.text ? job.text(columns) : formatReceipt(receiptOrder, job.pct, columns);
-    log('Printing via QZ Tray:', job.order.number, printerName, columns);
+    log('Opening print dialog:', job.order.number, printerName, columns);
      await sendText(printerName, text);
     if (!job.manual) {
      const ids = printed(); ids.add(job.order.id); saveSet('printedOrderIds', ids);
