@@ -25,7 +25,7 @@ async function rsaKeyPair() {
   const pair = await webcrypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
   const pkcs8 = new Uint8Array(await webcrypto.subtle.exportKey('pkcs8', pair.privateKey));
   const body = Buffer.from(pkcs8).toString('base64');
-  const wrapped = `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----\n`;
+  const wrapped = `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)?.join('\n') ?? body}\n-----END PRIVATE KEY-----\n`;
   // The secure storage keeps the value as a single line, without any newline.
   const singleLine = `-----BEGIN PRIVATE KEY-----${body}-----END PRIVATE KEY-----`;
   return { pair, wrapped, singleLine, publicPem: createPublicKey({ key: wrapped, format: 'pem' }).export({ type: 'spki', format: 'pem' }).toString() };
@@ -96,7 +96,7 @@ describe('impressão certificada no navegador', () => {
     const module = await connectWithStubbedBackend(qz);
 
     expect(qz.websocket.connect).toHaveBeenCalled();
-    expect(security.setSignatureAlgorithm).toHaveBeenCalledWith('SHA256withRSA');
+    expect(security.setSignatureAlgorithm).toHaveBeenCalledWith('SHA256');
     expect(module.qzSecurityMode()).toBe('verified');
 
     const certificateCallback = firstArgument(security.setCertificatePromise) as (resolve: (value: string) => void, reject: (error: unknown) => void) => void;
@@ -135,5 +135,16 @@ describe('impressão certificada no navegador', () => {
     const module = await import('@/services/qzPrinter');
     expect(await module.refreshQzSecurity()).toBe('verified');
     expect(mocks.status).toHaveBeenCalledTimes(1);
+  });
+
+  it('recupera a assinatura ao reconectar após indisponibilidade temporária', async () => {
+    mocks.status.mockResolvedValueOnce({ available: false }).mockResolvedValue({ available: true });
+    const { qz, security } = fakeQz();
+    const module = await connectWithStubbedBackend(qz);
+    expect(security.setSignaturePromise).not.toHaveBeenCalled();
+    await module.connectQz();
+    expect(security.setSignatureAlgorithm).toHaveBeenCalledWith('SHA256');
+    expect(security.setSignaturePromise).toHaveBeenCalledTimes(1);
+    expect(module.qzSecurityMode()).toBe('verified');
   });
 });

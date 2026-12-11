@@ -38,7 +38,7 @@ export function ThermalPrinterPanel() {
   return <div className="space-y-4">
     <div className={`flex items-center gap-2 text-sm font-medium ${connected ? 'text-success' : 'text-warning'}`}>{connected ? <Wifi size={18}/> : <WifiOff size={18}/>} {connected ? 'QZ Tray conectado' : 'QZ Tray desconectado'}</div>
     <p className={`text-xs ${security === 'verified' ? 'text-success' : 'text-muted-foreground'}`}>
-      {security === 'verified' ? 'PDV certificado: o QZ Tray imprime sem pedir autorização.' : security === 'anonymous' ? 'PDV sem certificado neste computador: o QZ Tray pode pedir Allow a cada sessão.' : 'Conferindo a certificação do PDV...'}
+      {security === 'verified' ? 'Assinatura do PDV ativa. O certificado também precisa estar autorizado no QZ Tray deste computador.' : security === 'anonymous' ? 'Assinatura do PDV indisponível: o QZ Tray pode pedir autorização a cada impressão.' : 'Conferindo a assinatura do PDV...'}
     </p>
     {pending.length > 0 && <p className="text-xs text-warning">{pending.length} pedido(s) aguardando impressão</p>}
     <div className="flex flex-wrap gap-2">

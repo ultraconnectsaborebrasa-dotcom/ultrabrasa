@@ -1,5 +1,11 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Autorizações repetidas na impressão QZ
+- [x] Corrigir nome do algoritmo para SHA256, compatível com a assinatura do servidor, sem expor a chave privada ou alterar cupons.
+- [x] Permitir recuperar a assinatura na reconexão e distinguir assinatura disponível de confiança local no certificado.
+- [x] 50 testes aprovados e build OK; tela autenticada enviou um teste com a biblioteca QZ oficial e conexão local simulada, certificado presente e assinatura SHA256 no envio. Sem pedidos reais alterados.
+- [ ] Conferir impressão física e confiança do certificado no computador da Epson após publicação; depende do aparelho do usuário.
+
 ## Retorno ao QZ Tray
 - [x] Reativar conexão, seleção física e impressão pelo driver via QZ para todos os cupons, mantendo margens, números e fila existentes; sem chave privada no navegador.
 - [x] 20 testes aprovados e build OK; tela autenticada conectou ao QZ simulado, listou e selecionou Epson e enviou um teste 80 mm/42 colunas com margem esquerda de 6 mm, sem erros ou pedidos reais alterados.

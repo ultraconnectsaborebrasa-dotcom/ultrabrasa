@@ -19,7 +19,7 @@ declare global { interface Window { qz?: QzPrinterApi } }
 let loading: Promise<QzPrinterApi> | null = null;
 let connecting: Promise<void> | null = null;
 
-// 'verified' = print requests are signed, so QZ Tray no longer asks for permission.
+// 'verified' means signing is available; local QZ certificate trust is separate.
 export type QzSecurityMode = 'verified' | 'anonymous' | 'unknown';
 let signingAvailable: boolean | null = null;
 let signingProbe: Promise<boolean> | null = null;
@@ -27,8 +27,12 @@ let signingProbe: Promise<boolean> | null = null;
 function probeSigning(): Promise<boolean> {
   if (!signingProbe) {
     signingProbe = qzSigningStatus()
-      .then(result => { signingAvailable = result.available; return result.available; })
-      .catch(() => { signingProbe = null; return false; });
+      .then(result => {
+        signingAvailable = result.available;
+        if (!result.available) signingProbe = null;
+        return result.available;
+      })
+      .catch(() => { signingAvailable = null; signingProbe = null; return false; });
   }
   return signingProbe;
 }
@@ -46,9 +50,11 @@ let securityReady: Promise<void> | null = null;
 function configureQzSecurity(qz: QzPrinterApi) {
   if (!securityReady) {
     securityReady = (async () => {
-      if (!(await probeSigning())) return;
+      if (!(await probeSigning())) { securityReady = null; return; }
       const certificate = QZ_DIGITAL_CERTIFICATE.trim();
-      qz.security.setSignatureAlgorithm('SHA256withRSA');
+      // QZ accepts digest names, not the Java RSA algorithm name. An invalid
+      // value leaves QZ on SHA1 while our server signs with SHA-256.
+      qz.security.setSignatureAlgorithm('SHA256');
       qz.security.setCertificatePromise((resolve, reject) => {
         if (certificate) resolve(certificate);
         else reject(new Error('O certificado do QZ não está disponível neste PDV.'));
