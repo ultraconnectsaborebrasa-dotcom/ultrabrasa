@@ -13,6 +13,8 @@
 
 - Delivery visibility transitions are audited by a change-only database trigger in existing operational events; store individual completion requires explicit confirmation, preserving settled records and payment stages.
 - Courier completion uses complete_courier_delivery with a validated receipt answer; a status trigger blocks legacy bypasses, while replies never create payments.
+- Courier completion opens the shared payment dialog first for a pending balance and requires a separate completion confirmation after its successful payment or explicit receipt answer, preventing fabricated receipts.
+- Session recovery resumes SDK refresh on visible focus or network return with serialized checks; transient failures never trigger sign-out or manually restore tokens, preserving revocation.
 - Promotion permission is appended only to an eligible bot opening in an inbound service window; service-only RPCs retain invitation/choice evidence, normalize phones, and synchronize customer consent. Explicit commands bypass order interpretation even when automation is paused, preventing accidental order confirmation.
 
 - Manual courier unassignment uses release_delivery_assignment with the expected courier ID and admin/cashier authorization; it returns only the selected open stop to assignment, pins existing payment associations and audits the action without cancelling the sale or changing physical stock.

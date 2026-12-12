@@ -8,7 +8,7 @@ import { saoPauloDay } from '@/lib/courier-operations';
 import { deliveryReceivablesQuery, refreshDeliveryPayments, reportCustomerPaid, rejectCustomerPaid } from '@/lib/delivery-payment';
 import { submitManualPayment } from '@/lib/manual-payment';
 
-export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier = false, onClose, onPaid }: { orderId: string; date?: string; courier?: boolean; onClose: () => void; onPaid?: () => Promise<void> }) {
+export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier = false, onClose, onPaid, onResolved }: { orderId: string; date?: string; courier?: boolean; onClose: () => void; onPaid?: () => Promise<void>; onResolved?: (answer: string) => void }) {
   const query = useQuery(deliveryReceivablesQuery(date));
   const client = useQueryClient();
   const [method, setMethod] = useState('');
@@ -35,7 +35,7 @@ export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier =
       await reportCustomerPaid(order.id);
       toast.success('Aviso enviado. A loja vai conferir o pagamento.');
       await refreshDeliveryPayments(client);
-      onClose();
+      if (onResolved) onResolved('customer_paid'); else onClose();
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível enviar o aviso.'); }
     finally { lock.current = false; setBusy(false); }
   }
@@ -45,10 +45,11 @@ export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier =
     try {
       await submitManualPayment(order.id, selectedMethod);
       toast.success(`Pagamento do pedido #${order.number} registrado no PDV.`);
-      onClose();
+      if (!onResolved) onClose();
       try {
         await refreshDeliveryPayments(client);
         await onPaid?.();
+        onResolved?.('payment_recorded');
       } catch { toast.warning('Pagamento salvo. Atualize a tela para conferir o saldo.'); }
     } catch (error) { toast.error(error instanceof Error ? error.message : (error as { message?: string })?.message ?? 'Não foi possível registrar o pagamento.'); }
     finally { lock.current = false; setBusy(false); }
@@ -66,6 +67,11 @@ export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier =
       {courier && !awaitingStore && <Button variant="outline" className="h-auto min-h-12 whitespace-normal" disabled={busy} onClick={() => void report()}>Cliente informou que já pagou · solicitar conferência</Button>}
       {!courier && order.customer_paid_reported_at && <Button variant="outline" className="h-auto min-h-12 whitespace-normal" disabled={busy} onClick={() => void reject()}>Não localizei o pagamento · manter a receber</Button>}
       <p className="text-xs text-muted-foreground">{awaitingStore ? 'Sem baixa de pagamento até a conferência da loja.' : 'A baixa será registrada somente ao confirmar o recebimento.'} A entrega não será concluída.</p></>}
+    {courier && onResolved && order && <div className="space-y-2 border-t pt-3">
+      {awaitingStore && <Button className="h-auto min-h-12 w-full whitespace-normal" disabled={busy} onClick={() => onResolved('customer_paid')}>Confirmar relato do cliente e continuar</Button>}
+      {!awaitingStore && <Button variant="outline" className="h-auto min-h-12 w-full whitespace-normal" disabled={busy} onClick={() => onResolved('not_received')}>Não recebi · confirmar pagamento pendente</Button>}
+      <p className="text-xs text-muted-foreground">Depois de confirmar o recebimento ou sua resposta, você confirma a entrega em uma segunda etapa.</p>
+    </div>}
     <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={busy} onClick={onClose}>Voltar</Button>{order && !awaitingStore && <Button className="h-auto min-h-12 whitespace-normal" disabled={busy || !selectedMethod} onClick={() => void confirm()}>{busy ? 'Salvando…' : 'Confirmar que recebi e dar baixa'}</Button>}</div>
   </DialogContent></Dialog>;
 }

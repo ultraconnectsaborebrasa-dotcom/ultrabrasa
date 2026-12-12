@@ -1,3 +1,9 @@
+## Recebimento na finalização e retomada da conta
+- [x] Abrir conferência de recebimento diretamente ao confirmar entrega pendente; selecionar forma ou relato e só depois confirmar a entrega.
+- [x] Retomar renovação de sessão ao voltar da tela bloqueada ou reconectar; falha de rede não deve pedir novo login como se a conta tivesse saído.
+- [x] 25 testes aprovados; computador/celular com solicitações simuladas confirmaram forma Dinheiro, relato sem pagamento e segunda confirmação. Falha temporária e retomada automática testadas; conta preservada após eventos de retomada e recarga, sem alterar dados reais.
+- [ ] Publicar e conferir inatividade/bloqueio em aparelho físico; depende da publicação e do celular.
+
 ## Localização obrigatória e Ponto/GPS moderno
 - [x] Impedir pausa pelo navegador, APK e funções protegidas enquanto houver turno aberto; saída desativa e apaga a posição ao vivo.
 - [x] Ativar automaticamente após a entrada, priorizar GPS de alta precisão e apresentar estado, horário e precisão sem controles ambíguos.

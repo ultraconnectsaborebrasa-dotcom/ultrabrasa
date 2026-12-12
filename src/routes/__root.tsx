@@ -14,6 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
+import { watchSessionRecovery } from "@/lib/session-recovery";
 
 function NotFoundComponent() {
   return (
@@ -126,7 +127,8 @@ function RootComponent() {
       void router.invalidate();
       if (event !== 'SIGNED_OUT') void queryClient.invalidateQueries();
     });
-    return () => data.subscription.unsubscribe();
+    const stopRecovery = watchSessionRecovery();
+    return () => { stopRecovery(); data.subscription.unsubscribe(); };
   }, [router,queryClient]);
 
   return (

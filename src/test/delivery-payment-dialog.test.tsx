@@ -16,6 +16,31 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('conferência manual de recebimento', () => {
+  it('continua para finalizar só após salvar a forma recebida', async () => {
+    const onResolved = vi.fn(); const onClose = vi.fn();
+    render(<DeliveryPaymentDialog courier orderId="unassigned" onClose={onClose} onResolved={onResolved} />);
+    expect(onResolved).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Dinheiro' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar que recebi e dar baixa' }));
+    await waitFor(() => expect(onResolved).toHaveBeenCalledWith('payment_recorded'));
+    expect(mocks.pay).toHaveBeenCalledWith('unassigned', 'Dinheiro');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+  it('não libera finalização se o recebimento falhar', async () => {
+    mocks.pay.mockRejectedValue(new Error('Sem conexão'));
+    const onResolved = vi.fn();
+    render(<DeliveryPaymentDialog courier orderId="unassigned" onClose={vi.fn()} onResolved={onResolved} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar que recebi e dar baixa' }));
+    await waitFor(() => expect(mocks.pay).toHaveBeenCalled());
+    expect(onResolved).not.toHaveBeenCalled();
+  });
+  it('continua com relato confirmado sem inventar pagamento', async () => {
+    const onResolved = vi.fn();
+    render(<DeliveryPaymentDialog courier orderId="unassigned" onClose={vi.fn()} onResolved={onResolved} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cliente informou que já pagou · solicitar conferência' }));
+    await waitFor(() => expect(onResolved).toHaveBeenCalledWith('customer_paid'));
+    expect(mocks.pay).not.toHaveBeenCalled();
+  });
   it('a loja mantém pendente quando não localiza o pagamento', async () => {
     const order = mocks.data?.orders[0];
     if (!order) throw new Error('Pedido de teste ausente');

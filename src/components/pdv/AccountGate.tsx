@@ -1,4 +1,4 @@
-import { useEffect,useState,type ReactNode } from 'react';
+import { useEffect,useRef,useState,type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -17,8 +17,10 @@ import { TeamSettlementWorksheet } from './TeamSettlementWorksheet';
 import { FiscalRegistry } from './FiscalRegistry';
 export function AccountGate({children}:{children:(admin:boolean,name:string,signOut:()=>Promise<void>)=>ReactNode}) {
  const [access,setAccess]=useState<{admin:boolean;cashier:boolean;courier:boolean;name:string}|null>(null); const [error,setError]=useState('');const [busy,setBusy]=useState(true);const query=useQueryClient();const navigate=useNavigate();
- async function load(){setBusy(true);setError('');try{
- const {data,error}=await supabase.auth.getUser();if(error||!data.user){setError('Entre na sua conta para acessar o PDV.');return;}
+ const loading=useRef(false);
+ async function load(){if(loading.current)return;loading.current=true;setBusy(true);setError('');try{
+ const session=await supabase.auth.getSession();if(session.error)throw session.error;
+ const {data,error}=await supabase.auth.getUser();if(error)throw error;if(!data.user){setError('Entre na sua conta para acessar o PDV.');return;}
  const claimed=await supabase.rpc('claim_pdv_admin');if(claimed.error)throw claimed.error;
  const roles=await supabase.from('user_roles').select('role').eq('user_id',data.user.id);if(roles.error)throw roles.error;
  if(!roles.data.length){setError('Seu acesso aguarda liberação pelo administrador.');return;}
@@ -26,9 +28,10 @@ export function AccountGate({children}:{children:(admin:boolean,name:string,sign
  const admin=roles.data.some(r=>r.role==='admin');
  if(admin){hydrate();await openCloud();configurePersistence(saveCloud);}else{configurePersistence(null);replaceState({...getState(),draft:emptyDraft(),products:[],orders:[],cash:{open:false,initial:0,moves:[]},settings:{storeName:'Ultraconnect',categories:[],paymentMethods:[],serviceFeePct:0,deliveryFee:0,dailyGoal:0,maxDiscountPct:0}});}
  setAccess({admin,courier:roles.data.some(r=>r.role==='courier'),cashier:roles.data.some(r=>r.role==='cashier'),name:profile.data?.display_name??'Atendente'});
- }catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar os dados.');}finally{setBusy(false);}}
+ }catch{setError('Não foi possível verificar sua conta agora. Confira a conexão e toque em Verificar acesso; sua conta não foi desconectada.');}finally{loading.current=false;setBusy(false);}}
  useEffect(()=>{void load();return()=>configurePersistence(null);},[]);
  useEffect(()=>{if(!access?.admin)return;return watchCloud();},[access]);
+ useEffect(()=>{if(access)return;const retry=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void load();};window.addEventListener('online',retry);window.addEventListener('focus',retry);document.addEventListener('visibilitychange',retry);return()=>{window.removeEventListener('online',retry);window.removeEventListener('focus',retry);document.removeEventListener('visibilitychange',retry);};},[access]);
  async function signOut(){configurePersistence(null);setAccess(null);await query.cancelQueries();query.clear();replaceState({...getState(),draft:emptyDraft(),orders:[],products:[]});await supabase.auth.signOut();await navigate({to:'/auth',replace:true});}
  if(busy)return <div className="grid min-h-screen place-items-center text-muted-foreground">Carregando seu PDV…</div>;
  if(!access)return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6 py-8"><Brand large/><div className="text-center"><h1 className="font-display text-3xl font-bold">Ultraconnect</h1><p className="mt-1 text-sm text-muted-foreground">Sabor e Brasa</p></div><p role="alert" className="my-3 text-center text-sm text-muted-foreground">{error}</p><Button className="h-11" onClick={()=>navigate({to:'/auth'})}>Entrar na conta</Button><Button variant="outline" onClick={()=>void load()}>Verificar acesso</Button><Button variant="ghost" onClick={()=>void signOut()}>Sair</Button></main>;

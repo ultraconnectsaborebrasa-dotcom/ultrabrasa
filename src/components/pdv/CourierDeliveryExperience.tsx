@@ -28,6 +28,7 @@ import { whatsappLink } from '@/lib/pdv-customers';
 import { courierRouteProgress, courierRouteStatus } from '@/lib/courier-route';
 import { CourierOperationsPanel } from './CourierOperationsPanel';
 import { CourierDeliveryHistory } from './CourierDeliveryHistory';
+import { DeliveryPaymentDialog } from './DeliveryPaymentDialog';
 import { softDrinkItems } from '@/lib/order-beverages';
 
 function openMaps(url: string) {
@@ -219,15 +220,15 @@ export function CourierDeliveryExperience({
       </>}
     </>}
 
-    {finishing && <Dialog open onOpenChange={open => { if (!open && !finishingBusy) setFinishing(null); }}><DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Recebimento antes de finalizar</DialogTitle></DialogHeader>
+    {finishing && (finishing.due ?? 0) > 0 && !receiptAnswer ? <DeliveryPaymentDialog courier orderId={finishing.order_id} onClose={() => setFinishing(null)} onResolved={answer => setReceiptAnswer(answer)} /> : finishing && <Dialog open onOpenChange={open => { if (!open && !finishingBusy) setFinishing(null); }}><DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Recebimento antes de finalizar</DialogTitle></DialogHeader>
       <p className="text-sm">Pedido #{finishing.number} · {finishing.customer || 'Cliente'}</p>
       <label className="space-y-2 text-sm">O que aconteceu com o pagamento?
         <select aria-label="Resposta sobre o recebimento" className="field w-full" value={receiptAnswer} disabled={busy || finishingBusy} onChange={event => setReceiptAnswer(event.target.value)}>
           <option value="">Selecione uma resposta</option>
-          {(finishing.due ?? 0) <= 0 ? <option value="payment_recorded">Pagamento já registrado no sistema</option> : <><option value="customer_paid">Cliente informou que pagou · conferir na loja</option><option value="not_received">Não recebi · manter pagamento pendente</option></>}
+          {(finishing.due ?? 0) <= 0 || receiptAnswer === 'payment_recorded' ? <option value="payment_recorded">Pagamento já registrado no sistema</option> : <><option value="customer_paid">Cliente informou que pagou · conferir na loja</option><option value="not_received">Não recebi · manter pagamento pendente</option></>}
         </select>
       </label>
-      {(finishing.due ?? 0) > 0 && <p className="text-sm text-muted-foreground">Se você recebeu, volte e use Registrar recebimento primeiro. Se o cliente disse que pagou, selecione essa resposta: a loja será avisada para conferir, sem baixa automática.</p>}
+      {(finishing.due ?? 0) > 0 && <p className="text-sm text-muted-foreground">Recebimento confirmado. Confira a resposta e confirme a entrega. O relato do cliente fica para conferência da loja, sem baixa automática.</p>}
       <p className="text-xs text-muted-foreground">Sua resposta fica registrada. Finalizar a entrega não cria pagamento nem confirma comprovante.</p>
       <div className="flex justify-end gap-2"><Button variant="outline" disabled={finishingBusy} onClick={() => setFinishing(null)}>Voltar</Button><Button disabled={!receiptAnswer || busy || finishingBusy} onClick={() => void finishDelivery()}>{finishingBusy ? 'Finalizando…' : 'Finalizar entrega'}</Button></div>
     </DialogContent></Dialog>}
