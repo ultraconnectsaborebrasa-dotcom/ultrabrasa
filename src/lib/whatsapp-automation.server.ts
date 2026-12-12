@@ -9,6 +9,7 @@ import { ATTACHMENT_ACK, ATTACHMENT_GROUP_MS, hasRecentReply } from './whatsapp-
 import { isOrderConfirmationJob, canSendOrderConfirmation, orderConfirmedMessage } from './whatsapp-confirmation';
 import { pixPaymentMessage } from './whatsapp-payment';
 import { STOCK_EXHAUSTED_MESSAGE, isStockExhaustedJob } from './whatsapp-stock-exhausted';
+import { promotionOpeningText, recordPromotionInvitation } from './whatsapp-promotion-consent.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
 type Job = {id:string;phone:string;kind:string;payload:unknown};
 const jobPayload=z.object({text:z.string().max(4000).optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().optional(),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
@@ -53,8 +54,8 @@ async function interpret(db:Admin,j:Job){
   const now=new Date();const win=botWindow(now);const since=windowStart(now);
   const attendanceStartedAt=c.attendance_started_at??c.last_inbound_at;
   const sentSince=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',since)) ?? [];
-  const firstContactRows=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').eq('body',FIRST_CONTACT_MESSAGE).gte('created_at',attendanceStartedAt).limit(1)) ?? [];
-  const firstContactSeen=firstContactRows.length>0||(!c.attendance_started_at&&sentSince.some(m=>m.body===FIRST_CONTACT_MESSAGE));
+  const firstContactRows=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').like('body',`${FIRST_CONTACT_MESSAGE}%`).gte('created_at',attendanceStartedAt).limit(1)) ?? [];
+  const firstContactSeen=firstContactRows.length>0||(!c.attendance_started_at&&sentSince.some(m=>m.body?.startsWith(FIRST_CONTACT_MESSAGE)));
   const already=(t:string)=>sentSince.some(m=>(m.body??'').startsWith(t.slice(0,40)));
   // Loja fechada: perguntas de prazo/localização ficam sem resposta automática.
   if(win!=='closed'&&isStoreLocationQuestion(text)){
@@ -276,11 +277,11 @@ export async function processJobs(db:Admin,limit=2){
           continue;
         }
         const pre=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id,status').eq('reply_to',j.id).maybeSingle());
-        if(pre?.wa_message_id){checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
+        if(pre?.wa_message_id){await recordPromotionInvitation(db,j.phone,j.id,j.dedup_key,pre.wa_message_id);checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
         if(pre)throw new Error('Envio anterior requer revisão');
         let providerId:string|undefined;
         if(j.kind==='text'){
-          const text=confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
+          let text=confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
           if(p.automatic&&(j.dedup_key.startsWith('campaign:')||isFirstContactJob(j.dedup_key)||isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key))&&p.inboundId){
             const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
             if(latest[0]?.wa_message_id!==p.inboundId){
@@ -310,9 +311,11 @@ export async function processJobs(db:Admin,limit=2){
             const wrongMode=!isStoreLocationJob(j.dedup_key)&&liveStockExhausted!==isStockExhaustedJob(j.dedup_key);
             if((live.automation_paused&&!handoffNotice)||!liveCfg.auto_reply_enabled||wrongMode){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;}
           }
+          if(p.automatic&&!p.location&&!p.orderId&&!p.requestId&&!p.summaryVersion&&!p.confirmationPrompt)text=await promotionOpeningText(db,j.phone,j.id,j.dedup_key,text);
           providerId=p.location
             ?await sendLocation(db,j.phone,p.location,{fallbackText:STORE_LOCATION_MAPS_MESSAGE,source:p.automatic?'auto':'pdv',replyTo:j.id})
             :await sendText(db,j.phone,text,{source:p.automatic?'auto':'pdv',replyTo:j.id,orderId:p.orderId??null});
+          await recordPromotionInvitation(db,j.phone,j.id,j.dedup_key,providerId);
           if(p.automatic&&p.inboundId&&p.attendanceStartedAt&&isFirstContactJob(j.dedup_key)&&!isFirstContactReminderJob(j.dedup_key)){
             await queueJob(db,`first-contact-reminder:${p.attendanceStartedAt}:${j.phone}`,j.phone,'text',{text:FIRST_CONTACT_REMINDER_MESSAGE,automatic:true,inboundId:p.inboundId,attendanceStartedAt:p.attendanceStartedAt},{delayMs:FIRST_CONTACT_REMINDER_DELAY_MS});
           }

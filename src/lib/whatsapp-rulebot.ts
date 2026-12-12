@@ -1,5 +1,6 @@
 import type { Business, ConversationDraft } from './whatsapp-business';
 import { validAddressField, validCustomerName } from './whatsapp-business';
+import { isPromotionChoice } from './whatsapp-promotion-consent';
 
 /** Bot tradicional (sem IA): textos fixos, janelas de horário e extração por regras. */
 export const GREETING_MESSAGE = 'Olá, tudo bem?';
@@ -178,6 +179,7 @@ export function recentInboundChunks(messages: RulebotMessage[], currentId: strin
 export function ruleParse(text: string, prev: ConversationDraft, lunchProductId: string, missing: string[]): Parsed {
   const raw = text.trim(); const n = norm(raw);
   const d: ConversationDraft = { ...prev, items: prev.items.map(i => ({ ...i })), address: { ...prev.address } };
+  if (isPromotionChoice(raw)) return { draft: d, extracted: false, confirms: false, wantsHuman: false, greeting: false, thanks: false };
   let extracted = false;
   const simple = n.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const greeting = /^(?:(?:oi+|ola|opa|e ai|eai)(?: tudo bem)?|(?:(?:oi+|ola|opa) )?(?:bom dia|boa tarde|boa noite)(?: tudo bem)?)$/.test(simple);

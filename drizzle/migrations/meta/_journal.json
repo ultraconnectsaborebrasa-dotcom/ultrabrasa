@@ -1107,6 +1107,20 @@
       "when": 1796809797244,
       "tag": "0157_allow_staff_purge_with_active_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1797095714908,
+      "tag": "0158_whatsapp_promotion_permission",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1797095888305,
+      "tag": "0159_normalize_whatsapp_permission_commands",
+      "breakpoints": true
     }
   ]
 }

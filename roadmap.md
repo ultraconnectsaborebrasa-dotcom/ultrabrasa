@@ -1,5 +1,11 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Autorização de promoções durante atendimento
+- [x] Acrescentar convite opcional à abertura do robô, sem novo disparo, sem insistência e sem alterar pedidos.
+- [x] Registrar comandos explícitos de aceite, recusa e cancelamento, com prova da mensagem e sincronização do cadastro de clientes.
+- [x] Validar testes, armazenamento protegido e processamento com mensagens simuladas; teste transacional desfeito confirmou convite único, aceite, recusa, cancelamento e proteção contra mensagem antiga. Nenhuma mensagem real enviada.
+- [ ] Publicar e conferir convite/resposta em um celular real; depende da publicação e do aparelho do usuário.
+
 ## Exportar contatos do WhatsApp
 - [x] Preparar todos os contatos cadastrados com os nomes recebidos do perfil, sem duplicar números; download VCF exclusivo do administrador, sem modificar cadastros ou enviar mensagens.
 - [x] Nove testes de nomes, números, paginação e autorização aprovados; download real de 1.770 contatos (183.458 bytes) pela tela administrativa, sem erros; 23 registros incompletos excluídos do arquivo. Build OK. Importação no celular depende do usuário; publicação necessária para o site oficial.

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { conversationDraftSchema, defaultBusiness } from '@/lib/whatsapp-business';
 import { NIGHT_MESSAGE, NIGHT_MENU_MESSAGE, AFTERNOON_MESSAGES, CLOSING_MESSAGE, HANDOFF_MESSAGE, FIRST_CONTACT_MESSAGE, prefersManualOrder, STORE_LOCATION_MESSAGE, STORE_LOCATION, STORE_LOCATION_MAPS_MESSAGE, DELIVERY_TIME_MESSAGE } from '@/lib/whatsapp-rulebot';
 import { STOCK_EXHAUSTED_MESSAGE } from '@/lib/whatsapp-stock-exhausted';
+import { PROMOTION_INVITATION } from '@/lib/whatsapp-promotion-consent';
 vi.mock('@/lib/whatsapp.server', () => ({ gateway: vi.fn(), sendText: vi.fn(), sendTyping: vi.fn(), digits: (s: string) => s }));
 vi.mock('@lovable.dev/ai-gateway', () => ({ generateResponse: vi.fn(), GatewayError: class GatewayError extends Error {} }));
 import { generateResponse } from '@lovable.dev/ai-gateway';
@@ -26,9 +27,10 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
       let update: Record<string, unknown> | undefined;
       let direction = '';
       let body = '';
+      let bodyPrefix = '';
       let createdAfter = '';
       const q = {
-        select: () => q, order: () => q, limit: () => q, like: () => q, is: () => q, in: () => q,
+        select: () => q, order: () => q, limit: () => q, like: (field: string, value: string) => { if (field === 'body') bodyPrefix = value.replace(/%$/, ''); return q; }, is: () => q, in: () => q,
         gte: (field: string, value: string) => { if (field === 'created_at') createdAfter = value; return q; },
         eq: (field: string, value: string) => { if (field === 'direction') direction = value; if (field === 'body') body = value; return q; },
         update: (data: Record<string, unknown>) => { update = data; return q; },
@@ -44,7 +46,7 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
           if (update && 'order_confirmed_at' in update) confirmedAt = update['order_confirmed_at'] as string | null;
           if (update && 'attendance_started_at' in update) attendanceStartedAt = update['attendance_started_at'] as string;
           if (update && table === 'whatsapp_jobs' && update['state'] === 'cancelled') cancelledAutomaticJobs.push(update);
-          const messages = direction === 'out' ? outbound.filter(message => (!body || message.body === body) && (!createdAfter || Date.parse(message.created_at) >= Date.parse(createdAfter))) : [inbound];
+          const messages = direction === 'out' ? outbound.filter(message => (!body || message.body === body) && (!bodyPrefix || message.body.startsWith(bodyPrefix)) && (!createdAfter || Date.parse(message.created_at) >= Date.parse(createdAfter))) : [inbound];
           return Promise.resolve({ error: null, data: update ? [{ phone: 'test' }] : table === 'whatsapp_order_requests' ? [] : messages }).then(resolve);
         },
       };
@@ -58,6 +60,7 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
   };
   return {
     queued, requests, cancelledAutomaticJobs, draft: () => draft, paused: () => paused,
+    appendPromotionInvitation() { const opening = outbound.find(m => m.body === FIRST_CONTACT_MESSAGE); if (opening) opening.body += `\n\n${PROMOTION_INVITATION}`; },
     seedDraft(value: unknown) { draft = conversationDraftSchema.parse(value); version += 1; },
     pauseForConfirmedOrder(at: string) { paused = true; pauseReason = 'order_confirmed'; confirmedAt = at; },
     pauseForCatalogOrder() { paused = true; pauseReason = null; confirmedAt = null; },
@@ -77,6 +80,16 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
 
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 describe('marmitas: atendimento por regras', () => {
+  it('continua o pedido sem repetir a abertura que já incluiu o convite de promoções', async () => {
+    vi.useFakeTimers();
+    const flow = attendance(null, false, false, true);
+    await flow.receive('Olá', '10:00', 'opening-with-consent');
+    flow.appendPromotionInvitation();
+    await flow.receive('Prefiro pedir por aqui', '10:01', 'continue-with-consent');
+    expect(flow.queued.filter(job => job.dedup_key.startsWith('first-contact:'))).toHaveLength(1);
+    expect(flow.queued.at(-1)?.dedup_key).toBe('reply:continue-with-consent');
+    expect(flow.requests).toEqual([]);
+  });
   it('com estoque esgotado, avisa quem chamar uma única vez sem iniciar pedido', async () => {
     vi.useFakeTimers();
     const flow = attendance(null, true);

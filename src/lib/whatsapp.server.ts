@@ -1,6 +1,7 @@
 // Server-only WhatsApp helpers. Import only inside server handlers.
 import { ATTACHMENT_ACK, isAttachment } from './whatsapp-attachments';
 import { businessSchema, conversationDraftSchema } from './whatsapp-business';
+import { isPromotionChoice } from './whatsapp-promotion-consent';
 const GATEWAY_URL = 'https://connector-gateway.lovable.dev/whatsapp';
 function keys() {
   const lovable = process.env['LOVABLE_API_KEY'];
@@ -190,6 +191,12 @@ export async function processEvent(db: Admin, event: string, payload: any) {
       const phone = digits(m.from ?? '');
       if (!phone) continue;
       await storeMessage(db, m, 'in', 'customer', phone, names.get(m.from));
+      // Persist explicit choices even with the robot off or a human attending; never interpret them as an order.
+      if(m.type==='text'&&isPromotionChoice(describe(m).body)){
+        const choice=await db.rpc('wa_record_promotion_choice',{_phone:phone,_inbound_id:m.id});
+        if(choice.error)throw new Error(choice.error.message);
+        continue;
+      }
       if(isAttachment(m.type,describe(m).media)){
         const {queueJob}=await import('./whatsapp-automation.server');
         await queueJob(db,`attachment-ack:${m.id}`,phone,'text',{text:ATTACHMENT_ACK,inboundId:m.id,automatic:true});

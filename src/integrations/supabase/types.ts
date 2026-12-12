@@ -1726,6 +1726,43 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_promotion_permissions: {
+        Row: {
+          decision: string | null
+          invitation_job_id: string | null
+          invitation_message_id: string | null
+          invitation_text: string
+          invited_at: string | null
+          phone: string
+          response_at: string | null
+          response_message_id: string | null
+          response_text: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          decision?: string | null
+          invitation_job_id?: string | null
+          invitation_message_id?: string | null
+          invitation_text?: string
+          invited_at?: string | null
+          phone: string
+          response_at?: string | null
+          response_message_id?: string | null
+          response_text?: string | null
+        }
+        Update: {
+          decision?: string | null
+          invitation_job_id?: string | null
+          invitation_message_id?: string | null
+          invitation_text?: string
+          invited_at?: string | null
+          phone?: string
+          response_at?: string | null
+          response_message_id?: string | null
+          response_text?: string | null
+        }
+        Relationships: []
+      }
       whatsapp_settings: {
         Row: {
           account_event: string | null
@@ -2354,8 +2391,20 @@ export type Database = {
       }
       wa_customer_card: { Args: { _phone: string }; Returns: Json }
       wa_edit_request: { Args: { _id: string; _patch: Json }; Returns: Json }
+      wa_prepare_promotion_invitation: {
+        Args: { _job: string; _phone: string; _text: string }
+        Returns: boolean
+      }
       wa_prune_history: { Args: Record<PropertyKey, never>; Returns: undefined }
       wa_reconcile: { Args: { _id: string }; Returns: undefined }
+      wa_record_promotion_choice: {
+        Args: { _inbound_id: string; _phone: string }
+        Returns: boolean
+      }
+      wa_record_promotion_invitation: {
+        Args: { _job: string; _phone: string; _provider_id: string }
+        Returns: undefined
+      }
       wa_reject_request: { Args: { _id: string }; Returns: undefined }
       wa_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       wa_staff_list: {
