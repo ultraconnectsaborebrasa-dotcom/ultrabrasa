@@ -24,7 +24,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ImageButton;
 import android.widget.TextView;
-import android.widget.EditText;
 import android.app.NotificationManager;
 import org.json.JSONObject;
 import java.security.SecureRandom;
@@ -38,6 +37,9 @@ public class MainActivity extends Activity {
     private WebView web;
     private ProgressBar progress;
     private boolean showingError;
+    private int gpsGeneration;
+    private int permissionGeneration;
+    private final java.util.concurrent.ExecutorService gpsBinding = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final LoginHandoff login = new LoginHandoff();
     private String pendingLocationOrigin;
     private GeolocationPermissions.Callback pendingLocationCallback;
@@ -114,7 +116,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSafeBrowsingEnabled(true);
         settings.setGeolocationEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " UltraconnectEntregas/1.6");
+        settings.setUserAgentString(settings.getUserAgentString() + " UltraconnectEntregas/1.7");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
@@ -150,6 +152,13 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                String gpsFragment = GpsHandoff.fragment(uri.toString());
+                if (request.isForMainFrame() && trusted(Uri.parse(view.getUrl() == null ? HOME : view.getUrl())) && gpsFragment != null) {
+                    if ("courier-gps=pause".equals(gpsFragment)) pauseGps();
+                    else if ("courier-gps=stop".equals(gpsFragment)) { gpsGeneration++;DeviceStore.consent(MainActivity.this, false);stopService(new Intent(MainActivity.this, CourierTrackingService.class)); }
+                    else bindAutomatically(gpsFragment.substring(15, 47), gpsFragment.endsWith("=1"));
+                    return true;
+                }
                 if (request.isForMainFrame() && trusted(uri) && "/android-login".equals(uri.getPath()) && "1".equals(uri.getQueryParameter("native"))) {
                     beginGoogleLogin(); return true;
                 }
@@ -211,13 +220,15 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == DELIVERY_NOTIFICATION_REQUEST) { showDeliveryNotifications(); return; }
         if (requestCode == NATIVE_LOCATION_REQUEST) {
+            if (permissionGeneration != gpsGeneration) return;
             if (hasLocationPermission()) activateGps();
-            else showError("O GPS precisa da sua autorização. Você pode continuar usando os pedidos sem ativá-lo.");
+            else { DeviceStore.paused(this, true);showError("O GPS precisa da sua autorização. Você pode continuar usando os pedidos sem ativá-lo."); }
             return;
         }
         if (requestCode == NOTIFICATION_REQUEST) {
+            if (permissionGeneration != gpsGeneration) return;
             if (getSystemService(NotificationManager.class).areNotificationsEnabled()) activateGps();
-            else showError("Autorize os avisos nas configurações do aplicativo para manter o aviso permanente do GPS.");
+            else { DeviceStore.paused(this, true);showError("Autorize os avisos nas configurações do aplicativo para manter o aviso permanente do GPS."); }
             return;
         }
         if (requestCode != LOCATION_PERMISSION_REQUEST) return;
@@ -234,40 +245,44 @@ public class MainActivity extends Activity {
             .setNegativeButton("Vincular outra conta", (dialog, which) -> showPair()).show();
     }
     private void showPair() {
-        EditText code = new EditText(this); code.setSingleLine(true); code.setHint("Código de vínculo");
-        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        new AlertDialog.Builder(this).setTitle("Vincular meu aparelho")
-            .setMessage("Entre na sua conta de entregador e gere o código em Minha localização. Cole o código aqui; ele vale por 5 minutos.")
-            .setView(code).setPositiveButton("Vincular", (dialog, which) -> {
-                String value = code.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
-                if (!value.matches("[a-f0-9]{32}")) { showError("Copie o código completo da sua conta de entregador."); return; }
-                pauseGps();
-                new Thread(() -> {
-                    try {
-                        byte[] random = new byte[32]; new SecureRandom().nextBytes(random);
-                        StringBuilder secret = new StringBuilder(); for (byte b : random) secret.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
-                        NativeApi.post(new JSONObject().put("action", "pair").put("code", value).put("secret", secret.toString()), null);
-                        DeviceStore.save(this, secret.toString());
-                        CourierMessagingService.register(this);
-                        runOnUiThread(() -> { if (!isFinishing()) activateGps(); });
-                    } catch (Exception error) { runOnUiThread(() -> showError(error instanceof NativeApi.Unauthorized ? error.getMessage() : "Não foi possível vincular. Confira a internet e gere um novo código.")); }
-                }, "gps-pair").start();
-            }).setNegativeButton("Cancelar", null).show();
+        new AlertDialog.Builder(this).setTitle("Localização automática")
+            .setMessage("Entre na sua conta de entregador. Minha localização conecta este aparelho automaticamente, sem códigos. Para tentar novamente, toque em Ativar localização na página.")
+            .setPositiveButton("Abrir minha conta", (dialog, which) -> web.loadUrl(HOME)).setNegativeButton("Fechar", null).show();
+    }
+    private void bindAutomatically(String code, boolean explicit) {
+        final int generation = ++gpsGeneration;
+        boolean activate = GpsHandoff.shouldActivate(DeviceStore.paused(this), explicit);
+        DeviceStore.consent(this, false);stopService(new Intent(this, CourierTrackingService.class));
+        gpsBinding.execute(() -> {
+            try {
+                byte[] random = new byte[32]; new SecureRandom().nextBytes(random);
+                StringBuilder secret = new StringBuilder(); for (byte b : random) secret.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
+                NativeApi.post(new JSONObject().put("action", "pair").put("code", code).put("secret", secret.toString()), null);
+                runOnUiThread(() -> {
+                    if (generation != gpsGeneration || isFinishing() || isDestroyed()) return;
+                    try { DeviceStore.save(this, secret.toString());CourierMessagingService.register(this);if (activate) activateGps(); }
+                    catch (Exception error) { showError("Não foi possível salvar a autorização do aparelho. Tente novamente."); }
+                });
+            } catch (Exception error) { runOnUiThread(() -> { if (generation == gpsGeneration) showError("Não foi possível conectar a localização. Confira a internet e toque em Ativar localização na sua conta."); }); }
+        });
     }
     private void activateGps() {
         if (DeviceStore.secret(this) == null) { showPair(); return; }
         if (pendingLocationCallback != null) { showError("Conclua primeiro a autorização de localização da página e depois ative o GPS do turno."); return; }
         if (!hasLocationPermission()) {
+            permissionGeneration = gpsGeneration;
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, NATIVE_LOCATION_REQUEST); return;
         }
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            permissionGeneration = gpsGeneration;
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST); return;
         }
         if (!getSystemService(NotificationManager.class).areNotificationsEnabled()) { showError("Ative as notificações nas configurações do Android para manter o aviso permanente do GPS."); return; }
+        final int generation = gpsGeneration;
         new Thread(() -> {
             try {
                 NativeApi.post(new JSONObject().put("action", "resume"), DeviceStore.secret(this));
-                runOnUiThread(() -> { if (!isFinishing()) { DeviceStore.consent(this, true); startGpsService(); } });
+                runOnUiThread(() -> { if (!isFinishing() && generation == gpsGeneration) { DeviceStore.paused(this, false);DeviceStore.consent(this, true); startGpsService(); } });
             } catch (Exception error) { runOnUiThread(() -> showError(error instanceof NativeApi.Unauthorized ? error.getMessage() : "Não foi possível ativar o GPS. Confira sua internet e se o sistema já foi publicado.")); }
         }, "gps-activate").start();
     }
@@ -289,7 +304,8 @@ public class MainActivity extends Activity {
             .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CourierMessagingService.CHANNEL));
     }
     private void pauseGps() {
-        DeviceStore.consent(this, false); stopService(new Intent(this, CourierTrackingService.class));
+        gpsGeneration++;
+        DeviceStore.paused(this, true);DeviceStore.consent(this, false); stopService(new Intent(this, CourierTrackingService.class));
         String secret = DeviceStore.secret(this);
         if (secret != null) new Thread(() -> { try { NativeApi.post(new JSONObject().put("action", "pause"), secret); } catch (Exception ignored) {} }, "gps-pause").start();
     }
@@ -312,6 +328,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); CourierMessagingService.register(this); gpsRecovery.removeCallbacks(gpsRecoveryTick); gpsRecovery.post(gpsRecoveryTick); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
     @Override protected void onDestroy() {
+        gpsGeneration++;gpsBinding.shutdownNow();
         gpsRecovery.removeCallbacksAndMessages(null);
         clearPendingLocation(false);
         if (isFinishing()) stopService(new Intent(this, CourierTrackingService.class));

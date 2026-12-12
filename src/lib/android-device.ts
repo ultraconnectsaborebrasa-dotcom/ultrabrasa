@@ -1,5 +1,16 @@
 import { z } from 'zod';
 
+export function supportsAutomaticAndroidGps(userAgent: string): boolean {
+  const version = userAgent.match(/UltraconnectEntregas\/(\d+)\.(\d+)/);
+  return !!version && (Number(version[1]) > 1 || (Number(version[1]) === 1 && Number(version[2]) >= 7));
+}
+
+// The WebView intercepts this fragment before navigation: no capability in HTTP URLs or logs.
+export function androidGpsHandoff(code: string, explicit = false): string {
+  if (!/^[a-f0-9]{32}$/.test(code)) throw new Error('Ativação inválida. Tente novamente.');
+  return `/android-login#courier-device=${code}&activate=${explicit ? '1' : '0'}`;
+}
+
 export const androidPairInput = z.object({
   action: z.literal('pair'),
   code: z.string().regex(/^[a-f0-9]{32}$/),

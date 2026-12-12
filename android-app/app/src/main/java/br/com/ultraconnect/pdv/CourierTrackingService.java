@@ -53,7 +53,7 @@ public class CourierTrackingService extends Service {
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && PAUSE.equals(intent.getAction())) {
-            DeviceStore.consent(this, false); approved = false; stopListening();
+            DeviceStore.paused(this, true);DeviceStore.consent(this, false); approved = false; stopListening();
             String secret = DeviceStore.secret(this);
             worker.execute(() -> { try { NativeApi.post(new JSONObject().put("action", "pause"), secret); } catch (Exception ignored) {} });
             stopSelf();
@@ -70,7 +70,7 @@ public class CourierTrackingService extends Service {
             JSONObject state = NativeApi.post(new JSONObject().put("action", "status"), secret);
             boolean enabled = state.optBoolean("enabled"); boolean shift = state.optBoolean("shift_open");
             approved = TrackingPolicy.canCollect(DeviceStore.consent(this), enabled, shift);
-            if (!enabled) { DeviceStore.consent(this, false); main.post(this::stopSelf); return; }
+            if (!enabled) { DeviceStore.paused(this, true);DeviceStore.consent(this, false); main.post(this::stopSelf); return; }
             main.post(() -> {
                 if (destroyed) return;
                 if (approved) {

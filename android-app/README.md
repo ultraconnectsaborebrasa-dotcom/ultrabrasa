@@ -1,6 +1,6 @@
 # Ultraconnect Entregas — Android
 
-Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema Ultraconnect já existente. A versão 1.3.0 (APK v4) acrescenta retorno do Google ao WebView com sessão cifrada e navegação fixa Entregas / Ponto e GPS / Meu acerto. Compilação e testes foram verificados; instalação, Google externo e GPS físico continuam pendentes em aparelho real.
+Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema Ultraconnect já existente. A versão 1.7.0 (APK v8) conecta o GPS pela conta autorizada automaticamente, sem copiar códigos, mantendo o retorno seguro do Google e Entregas / Ponto e GPS / Meu acerto. Compilação, oito testes Android e lint verificados; instalação, Google externo e GPS físico continuam pendentes em aparelho real.
 
 ## O que o app usa
 
@@ -41,12 +41,12 @@ O projeto inclui `app/google-services.json` do Firebase cadastrado para o pacote
 6. O retorno Google exige v4 e publicação da página /android-login. A v4 usa a mesma assinatura da v3 e pode atualizá-la sem desinstalar; versões com outra assinatura exigem reinstalação.
 
 ### Ativar GPS em segundo plano
-1. Entre na sua conta de entregador e, em Minha localização, toque em Vincular aparelho.
-2. Copie o código temporário. No ícone GPS da barra nativa superior, cole-o em Vincular meu aparelho.
+1. Na v8 (1.7.0), entre na sua conta de entregador: Minha localização conecta automaticamente o aparelho, sem mostrar código ou token.
+2. Se a conexão falhar, toque em Ativar localização na própria página. Versões anteriores precisam instalar a v8; o site atualizado não altera o código nativo dos APKs antigos.
 3. Autorize localização e notificações. Android 13+ pede separadamente. Localização Enquanto usa o app permite o serviço visível continuar em segundo plano; não é solicitada coleta oculta permanente.
 4. Registre a entrada. O serviço confere turno e autorização antes de coletar; não guarda uma fila de posições antigas.
 5. Pausar GPS no aviso, Desativar GPS na página e saída do turno interrompem o compartilhamento. O banco revalida desativação e saída em cada gravação; o aviso é encerrado na próxima conferência (aproximadamente 30 segundos, sujeito ao Android).
-6. Vínculos duram até 30 dias. Um novo vínculo revoga o anterior; a credencial local fica criptografada no Android Keystore e só permite GPS, não pedidos ou finanças.
+6. Vínculos duram até 30 dias. Ao abrir a experiência, a conta autorizada renova o vínculo com uma capacidade de uso único interceptada antes de navegar; nunca enviada na URL HTTP nem copiada pelo usuário. A credencial local fica criptografada no Android Keystore e só permite GPS, não pedidos ou finanças. A pausa explícita permanece até uma reativação voluntária.
 
 Android pode interromper serviços após Forçar parada, reiniciar o celular ou por restrições de bateria. Reabra o aplicativo nesses casos; não há coleta invisível nem reinício após boot.
 

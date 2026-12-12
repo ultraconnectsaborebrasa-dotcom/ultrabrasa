@@ -1,3 +1,8 @@
+## Localização sem copiar códigos
+- [x] Ativação pela conta do entregador na v8, com troca automática privada, permissões do Android e pausa explícita preservadas; versões antigas orientam atualizar.
+- [x] 23 testes web e 8 testes Android aprovados; compilação e lint aprovados. APK v8 íntegro, alinhado e assinado com a mesma chave da v7, salvo em Arquivos. Tela conferida com dados e falha de conexão simulados, sem alterar contas ou entregas reais.
+- [ ] Publicar o site e instalar a v8, autorizando localização e avisos. GPS físico e bateria dependem de aparelho real.
+
 ## Rotas mais práticas
 - [x] Destacar escolha da próxima parada no aplicativo e sequência na loja, preservando chegada, recebimento e permissões.
 - [x] Computador e celular conferidos com entregas simuladas: segunda parada escolhida sem baixa, chegada bloqueia troca, recebimento obrigatório e sequência salva com mesmas entregas em solicitação interceptada; nenhum pedido real alterado. 27 testes aprovados e build OK.
@@ -7,7 +12,7 @@
 - [x] Recuperar localização após ponto, falhas de conexão e mudança de provedor, preservando autorização e parada ao fechar.
 - [x] Exigir resposta de recebimento para finalizar, com validação protegida e sem baixa automática; chamadas antigas individuais e de rota bloqueadas para o entregador.
 - [x] 47 testes web aprovados, validações transacionais revertidas e tela móvel conferida com dados simulados; ponto iniciou GPS e finalização exigiu resposta, sem alterar pedidos reais. Relato de pagamento avisa a loja na mesma operação, sem pagamento automático. Android compilado, testes/lint aprovados, APK v7 assinado com mesma assinatura da v6, alinhado e salvo em Arquivos.
-- [ ] Publicar o site e instalar a v7; cada aparelho precisa de vínculo e permissões. Conferência de GPS físico e bateria depende de celular real.
+- [ ] Publicar o site e instalar a v8; o vínculo agora é automático, mantendo permissões. Conferência de GPS físico e bateria depende de celular real.
 
 # Correções PDV UltraBrasa (horário de pico)
 

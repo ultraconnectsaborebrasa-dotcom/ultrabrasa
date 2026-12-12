@@ -37,5 +37,7 @@ final class DeviceStore {
         } catch (Exception error) { return null; }
     }
     static boolean consent(Context context) { return context.getSharedPreferences("native-device", Context.MODE_PRIVATE).getBoolean("consent", false); }
+    static boolean paused(Context context) { return context.getSharedPreferences("native-device", Context.MODE_PRIVATE).getBoolean("paused", false); }
+    static void paused(Context context, boolean paused) { context.getSharedPreferences("native-device", Context.MODE_PRIVATE).edit().putBoolean("paused", paused).apply(); }
     static void consent(Context context, boolean enabled) { context.getSharedPreferences("native-device", Context.MODE_PRIVATE).edit().putBoolean("consent", enabled).apply(); }
 }

@@ -27,5 +27,5 @@ final class NativeApi {
             }
         } finally { connection.disconnect(); }
     }
-    static class Unauthorized extends java.io.IOException { Unauthorized() { super("Aparelho não autorizado; gere outro código e vincule novamente."); } }
+    static class Unauthorized extends java.io.IOException { Unauthorized() { super("Aparelho não autorizado; toque em Ativar localização na sua conta."); } }
 }

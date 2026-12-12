@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { androidExchangeInput, androidPairInput, deviceBearer, newPairCode, sha256 } from '@/lib/android-device';
+import { androidExchangeInput, androidPairInput, deviceBearer, newPairCode, sha256, supportsAutomaticAndroidGps, androidGpsHandoff } from '@/lib/android-device';
 
 describe('Credencial Android limitada ao próprio GPS', () => {
+  it('envia ativação apenas por fragmento e somente para versões compatíveis', () => {
+    expect(supportsAutomaticAndroidGps('UltraconnectEntregas/1.7')).toBe(true);
+    expect(supportsAutomaticAndroidGps('UltraconnectEntregas/2.0')).toBe(true);
+    expect(supportsAutomaticAndroidGps('UltraconnectEntregas/1.6')).toBe(false);
+    expect(supportsAutomaticAndroidGps('Chrome/140')).toBe(false);
+    const url = new URL(androidGpsHandoff('a'.repeat(32)), 'https://ultraconnectbrasa.com.br');
+    expect(url.pathname).toBe('/android-login');expect(url.search).toBe('');
+    expect(url.hash).toBe('#courier-device='+'a'.repeat(32)+'&activate=0');
+    expect(()=>androidGpsHandoff('invalid')).toThrow();
+  });
   it('exige código com 128 bits e segredo com 256 bits no pareamento', () => {
     expect(androidPairInput.safeParse({ action: 'pair', code: 'a'.repeat(32), secret: 'b'.repeat(64) }).success).toBe(true);
     expect(androidPairInput.safeParse({ action: 'pair', code: '1234', secret: 'b'.repeat(64) }).success).toBe(false);
