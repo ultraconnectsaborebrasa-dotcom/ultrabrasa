@@ -3,6 +3,14 @@
 Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema Ultraconnect já existente. A versão 1.3.0 (APK v4) acrescenta retorno do Google ao WebView com sessão cifrada e navegação fixa Entregas / Ponto e GPS / Meu acerto. Compilação e testes foram verificados; instalação, Google externo e GPS físico continuam pendentes em aparelho real.
 
 ## O que o app usa
+
+### Recuperação do GPS (v7)
+- Versão 1.6.0 (versionCode 7): com consentimento e vínculo válidos, o aplicativo aberto verifica novamente o serviço a cada 30 segundos. Ao minimizar, o serviço já iniciado continua; fechar o aplicativo mantém a parada do GPS.
+- A saída do turno interrompe a coleta, mas mantém a conferência visível enquanto o aplicativo continua aberto, permitindo retomar no próximo ponto sem reativação manual. Desativação explícita e revogação continuam encerrando o serviço.
+- Trocar ou reativar os provedores de localização reinicia a aquisição. Posições sem atualização há um minuto provocam uma nova aquisição; posições antigas não são reenviadas como atuais.
+- Compilação de release, testes Java e lint aprovados. APK assinado com a mesma assinatura da v6, alinhamento e integridade verificados. Instalação, GPS físico, bateria e restrições do fabricante continuam dependendo de um aparelho real.
+- A confirmação de recebimento é conteúdo web: publicar o site para atualizar essa tela; instalar a v7 para atualizar a recuperação nativa do GPS. O vínculo inicial e as permissões de GPS/notificações continuam necessários.
+
 - Site oficial: https://ultraconnectbrasa.com.br. O endereço https://ultrabrasa.lovable.app continua autorizado como alternativa publicada.
 - As mudanças publicadas no site aparecem ao abrir ou recarregar o aplicativo, sem instalar outro APK. Alterações nativas do Android continuam exigindo uma nova compilação.
 - Mesmas contas, permissões, pedidos e rotas do site; não cria outro banco nem armazena uma cópia separada do PDV.

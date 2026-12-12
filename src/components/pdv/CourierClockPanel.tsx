@@ -78,7 +78,7 @@ export function CourierClockPanel() {
       if (error) throw new Error(error.message);
       toast.success(
         action === "entry"
-          ? "Entrada registrada. Agora você pode ativar a localização."
+          ? "Entrada registrada. O GPS autorizado retoma automaticamente; confira Ponto e GPS."
           : "Turno encerrado. Entregas pendentes liberadas para a loja e localização desativada.",
       );
       await Promise.all([

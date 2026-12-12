@@ -12,4 +12,5 @@
 - Paid open orders are editable via locked edit_pdv_paid_order, which keeps existing payments and records balanceDue (collected by pay_pdv_balance) or refundDue, so edits never erase or fabricate receipts. Split payments go through pay_pdv_split and must sum to the order total.
 
 - Delivery visibility transitions are audited by a change-only database trigger in existing operational events; store individual completion requires explicit confirmation, preserving settled records and payment stages.
+- Courier completion uses complete_courier_delivery with a validated receipt answer; a status trigger blocks legacy bypasses, while replies never create payments.
 - Promotion permission is appended only to an eligible bot opening in an inbound service window; service-only RPCs retain invitation/choice evidence, normalize phones, and synchronize customer consent. Explicit commands bypass order interpretation even when automation is paused, preventing accidental order confirmation.

@@ -39,7 +39,11 @@ describe('aplicativo de entregas do motoboy', () => {
     const { onDeliver } = renderExperience('Em rota');
     fireEvent.click(screen.getByRole('button', { name: /#102 · Cliente b/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
-    await waitFor(() => expect(onDeliver).toHaveBeenCalledWith('b'));
+    expect(screen.getByRole('button', { name: 'Finalizar entrega' })).toBeDisabled();
+    expect(onDeliver).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Resposta sobre o recebimento' }), { target: { value: 'payment_recorded' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar entrega' }));
+    await waitFor(() => expect(onDeliver).toHaveBeenCalledWith('b', 'payment_recorded'));
   });
 
   it('confirma chegada sem concluir a entrega', () => {
@@ -48,6 +52,25 @@ describe('aplicativo de entregas do motoboy', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar chegada' }));
     expect(onArrived).toHaveBeenCalledWith('a');
     expect(screen.getByRole('button', { name: 'Confirmar entrega' })).toBeInTheDocument();
+  });
+  it('exige resposta e permite informar não recebido sem lançar pagamento', async () => {
+    const onDeliver = vi.fn();const onReceivePayment = vi.fn();
+    render(<CourierDeliveryExperience deliveries={[{ ...delivery('a', 1, 'Em rota'), due: 19.9 }]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onReceivePayment={onReceivePayment} onDeliver={onDeliver} onProblem={vi.fn(async () => true)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
+    expect(screen.getByRole('button', { name: 'Finalizar entrega' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Resposta sobre o recebimento' }), { target: { value: 'not_received' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar entrega' }));
+    await waitFor(() => expect(onDeliver).toHaveBeenCalledWith('a', 'not_received'));
+    expect(onReceivePayment).not.toHaveBeenCalled();
+  });
+  it('envia relato de pagamento do cliente junto da finalização sem receber pelo motoboy', async () => {
+    const onDeliver = vi.fn();const onReceivePayment = vi.fn();
+    render(<CourierDeliveryExperience deliveries={[{ ...delivery('a', 1, 'Em rota'), due: 19.9 }]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onReceivePayment={onReceivePayment} onDeliver={onDeliver} onProblem={vi.fn(async () => true)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Resposta sobre o recebimento' }), { target: { value: 'customer_paid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar entrega' }));
+    await waitFor(() => expect(onDeliver).toHaveBeenCalledWith('a', 'customer_paid'));
+    expect(onReceivePayment).not.toHaveBeenCalled();
   });
 
   it('registra recebimento sem alterar a etapa logística', async () => {

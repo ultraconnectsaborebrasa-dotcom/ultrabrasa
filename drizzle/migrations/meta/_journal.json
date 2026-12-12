@@ -1128,6 +1128,20 @@
       "when": 1797099396094,
       "tag": "0160_restart_whatsapp_on_new_business_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1797100884406,
+      "tag": "0161_require_courier_receipt_answer",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1797101288433,
+      "tag": "0162_record_customer_payment_claim_on_completion",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,9 @@
+## GPS e recebimento obrigatório do motoboy
+- [x] Recuperar localização após ponto, falhas de conexão e mudança de provedor, preservando autorização e parada ao fechar.
+- [x] Exigir resposta de recebimento para finalizar, com validação protegida e sem baixa automática; chamadas antigas individuais e de rota bloqueadas para o entregador.
+- [x] 47 testes web aprovados, validações transacionais revertidas e tela móvel conferida com dados simulados; ponto iniciou GPS e finalização exigiu resposta, sem alterar pedidos reais. Relato de pagamento avisa a loja na mesma operação, sem pagamento automático. Android compilado, testes/lint aprovados, APK v7 assinado com mesma assinatura da v6, alinhado e salvo em Arquivos.
+- [ ] Publicar o site e instalar a v7; cada aparelho precisa de vínculo e permissões. Conferência de GPS físico e bateria depende de celular real.
+
 # Correções PDV UltraBrasa (horário de pico)
 
 ## Robô em novo expediente

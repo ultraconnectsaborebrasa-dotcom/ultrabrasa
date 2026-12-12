@@ -31,11 +31,10 @@ public class CourierTrackingService extends Service {
     private volatile boolean destroyed;
     private volatile boolean approved;
     private boolean listening;
-    private boolean sawOpenShift;
     private final LocationListener listener = new LocationListener() {
         @Override public void onLocationChanged(Location location) { if (approved) latest = location; }
-        @Override public void onProviderEnabled(String provider) {}
-        @Override public void onProviderDisabled(String provider) {}
+        @Override public void onProviderEnabled(String provider) { reconcileProviders(); }
+        @Override public void onProviderDisabled(String provider) { reconcileProviders(); }
     };
     private Notification notification(String text) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -72,19 +71,20 @@ public class CourierTrackingService extends Service {
             boolean enabled = state.optBoolean("enabled"); boolean shift = state.optBoolean("shift_open");
             approved = TrackingPolicy.canCollect(DeviceStore.consent(this), enabled, shift);
             if (!enabled) { DeviceStore.consent(this, false); main.post(this::stopSelf); return; }
-            if (sawOpenShift && !shift) { main.post(this::stopSelf); return; }
-            sawOpenShift = sawOpenShift || shift;
             main.post(() -> {
                 if (destroyed) return;
-                if (approved) startListening(); else stopListening();
-                getSystemService(NotificationManager.class).notify(ID, notification(approved ? "GPS ativo durante o turno · toque para abrir" : "Aguardando registrar a entrada do turno"));
+                if (approved) {
+                    if (latest == null || !TrackingPolicy.recent(latest.getTime(), System.currentTimeMillis())) stopListening();
+                    startListening();
+                } else stopListening();
+                getSystemService(NotificationManager.class).notify(ID, notification(!approved ? "Aguardando registrar a entrada do turno" : latest == null ? "Procurando sinal GPS · confira a localização do celular" : "GPS ativo durante o turno · toque para abrir"));
             });
             Location position = latest;
             if (approved && position != null && TrackingPolicy.fresh(position.getTime(), System.currentTimeMillis())) {
                 JSONObject reply = NativeApi.post(new JSONObject().put("action", "location").put("latitude", position.getLatitude())
                     .put("longitude", position.getLongitude()).put("accuracy", position.hasAccuracy() ? position.getAccuracy() : 100000)
                     .put("observedAt", Instant.ofEpochMilli(position.getTime()).toString()), secret);
-                if (!reply.optBoolean("tracking")) { approved = false; main.post(this::stopSelf); }
+                if (!reply.optBoolean("tracking")) { approved = false; main.post(this::stopListening); }
             }
         } catch (NativeApi.Unauthorized error) { DeviceStore.consent(this, false); approved = false; main.post(this::stopSelf); }
         catch (Exception error) {
@@ -97,10 +97,17 @@ public class CourierTrackingService extends Service {
         if (listening || destroyed || !approved) return;
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) { DeviceStore.consent(this, false); stopSelf(); return; }
         try {
-            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 15000, 10, listener, Looper.getMainLooper());
-            if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 15000, 10, listener, Looper.getMainLooper());
-            listening = true;
+            boolean gps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED && manager.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            boolean network = manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+            if (gps) manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 15000, 0, listener, Looper.getMainLooper());
+            if (network) manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 15000, 0, listener, Looper.getMainLooper());
+            listening = gps || network;
         } catch (SecurityException error) { DeviceStore.consent(this, false); stopSelf(); }
+    }
+    private void reconcileProviders() {
+        if (destroyed) return;
+        stopListening();
+        if (approved) startListening();
     }
     private void stopListening() { if (manager != null) manager.removeUpdates(listener); listening = false; latest = null; }
     @Override public IBinder onBind(Intent intent) { return null; }

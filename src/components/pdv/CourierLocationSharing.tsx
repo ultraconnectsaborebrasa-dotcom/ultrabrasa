@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { LocateFixed } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { saoPauloDay, shouldSendCourierPosition, type CourierOperations } from '@/lib/courier-operations';
+import { isCourierLocationStale, saoPauloDay, shouldSendCourierPosition, type CourierOperations } from '@/lib/courier-operations';
 import { useServerFn } from '@tanstack/react-start';
 import { createAndroidDevicePair } from '@/lib/android-device.functions';
 
@@ -32,38 +32,61 @@ export function CourierLocationSharing() {
   const last = useRef<{latitude:number;longitude:number;sentAt:number}|null>(null);
   useEffect(() => {
     if (nativeAndroid !== false || !id || !navigator.geolocation) return;
-    let active = true;
     const enabled = localStorage.getItem(`courier-gps-${id}`) !== 'off';setSharing(enabled);
     if (!enabled) { setStatus('Localização desativada por você.');return; }
-    setStatus('Aguardando autorização de localização do celular…');
-    navigator.geolocation.getCurrentPosition(() => { if (active) { setPermission(true);setStatus('Localização autorizada.'); } }, error => {
-      if (active) { setPermission(false);setStatus(error.code === 1 ? 'Acesso negado. Permita localização nas configurações do celular.' : 'Não foi possível obter o GPS. Confira a localização do celular.'); }
-    }, {enableHighAccuracy:true,timeout:15000,maximumAge:10000});
-    return () => { active = false; };
+    setStatus('GPS aguardando a entrada do turno.');
   }, [id, nativeAndroid]);
   useEffect(() => {
-    if (nativeAndroid !== false || !sharing || !permission || !open || !navigator.geolocation) return;
-    let active = true;let watch: number | null = null;
+    if (nativeAndroid !== false || !sharing || !open || !navigator.geolocation) return;
+    let active = true;let watch: number | null = null;let sending = false;let locating = false;let denied = false;
+    let latest: GeolocationPosition | null = null;
+    last.current = null;
     const stop = () => { if (watch !== null) navigator.geolocation.clearWatch(watch);watch=null; };
+    const fail = (error: GeolocationPositionError) => {
+      if (!active) return;
+      locating = false;
+      denied = error.code === 1;
+      if (denied) { stop();setPermission(false); }
+      setStatus(denied ? 'Acesso negado. Permita localização nas configurações do celular.' : 'GPS sem sinal. Tentando reconectar automaticamente…');
+    };
+    const send = async (position: GeolocationPosition) => {
+      if (!active) return;
+      locating = false;setPermission(true);latest = position;
+      const next={latitude:position.coords.latitude,longitude:position.coords.longitude};const now=Date.now();
+      if (sending || navigator.onLine === false || now-position.timestamp>60000 || !shouldSendCourierPosition(last.current,next,now)) return;
+      sending = true;
+      try {
+        const {error}=await supabase.rpc('update_courier_location',{p_latitude:next.latitude,p_longitude:next.longitude,p_accuracy:position.coords.accuracy});
+        if (!active) return;
+        if(error)setStatus('Sem conexão com a loja. Tentando reconectar automaticamente…');
+        else {last.current={...next,sentAt:now};setStatus(`GPS compartilhado às ${new Date(now).toLocaleTimeString('pt-BR')}.`);}
+      } catch { if(active)setStatus('Sem conexão com a loja. Tentando reconectar automaticamente…'); }
+      finally { sending = false; }
+    };
+    const locate = () => {
+      if (!active || denied || locating || document.visibilityState !== 'visible') return;
+      locating = true;
+      navigator.geolocation.getCurrentPosition(position => void send(position),fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    };
     const start = () => {
       stop();if (document.visibilityState !== 'visible') return;
-      watch=navigator.geolocation.watchPosition(position => {
-        const next={latitude:position.coords.latitude,longitude:position.coords.longitude};const now=Date.now();
-        if (!shouldSendCourierPosition(last.current,next,now)) return;
-        void supabase.rpc('update_courier_location',{p_latitude:next.latitude,p_longitude:next.longitude,p_accuracy:position.coords.accuracy}).then(({error})=>{
-          if (!active) return;
-          if(error)setStatus(error.message);else {last.current={...next,sentAt:now};setStatus(`GPS compartilhado às ${new Date(now).toLocaleTimeString('pt-BR')}.`);}
-        });
-      }, error=>{if(active)setStatus(error.code===1?'Permissão de localização revogada.':error.message);},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
+      denied = false;locating = false;
+      setStatus('Conectando GPS do celular…');
+      watch=navigator.geolocation.watchPosition(position => void send(position),fail,{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
+      locate();
     };
-    start();document.addEventListener('visibilitychange',start);
-    return ()=>{active=false;stop();document.removeEventListener('visibilitychange',start);};
-  },[sharing,permission,open,nativeAndroid]);
+    const heartbeat = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || denied) return;
+      if (latest && Date.now()-latest.timestamp<20000) void send(latest);
+      else { stop();watch=navigator.geolocation.watchPosition(position => void send(position),fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0});locate(); }
+    },20000);
+    start();document.addEventListener('visibilitychange',start);window.addEventListener('online',start);
+    return ()=>{active=false;stop();window.clearInterval(heartbeat);document.removeEventListener('visibilitychange',start);window.removeEventListener('online',start);};
+  },[sharing,open,nativeAndroid,id]);
   async function toggle(){
     if(!id)return;
     if(sharing){setSharing(false);localStorage.setItem(`courier-gps-${id}`,'off');const {error}=await supabase.rpc('disable_courier_location');setStatus(error?.message??'Localização desativada.');}
-    else{localStorage.setItem(`courier-gps-${id}`,'on');setSharing(true);last.current=null;
-      navigator.geolocation?.getCurrentPosition(()=>{setPermission(true);setStatus('Localização autorizada.');},()=>setStatus('Autorize a localização nas configurações do celular.'),{enableHighAccuracy:true,timeout:15000});}
+    else{localStorage.setItem(`courier-gps-${id}`,'on');setSharing(true);last.current=null;setStatus('GPS autorizado; conectando durante o turno.');}
   }
   async function generatePair() {
     setPairBusy(true);setPairStatus('');
@@ -77,7 +100,7 @@ export function CourierLocationSharing() {
       <Button size="sm" variant="outline" disabled={!id} onClick={() => void supabase.rpc('disable_courier_location').then(({error}) => setPairStatus(error?.message ?? 'GPS desativado; o aviso do aparelho será encerrado na próxima conferência.'))}>Desativar GPS</Button>
     </div>
     {pair && <div className="space-y-2"><p className="text-xs text-muted-foreground">Código de vínculo · válido por 5 minutos</p><code className="block break-all text-sm">{pair.code}</code><Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(pair.code).then(() => setPairStatus('Código copiado.')).catch(() => setPairStatus('Selecione e copie o código.'))}>Copiar código</Button></div>}
-    <p role="status" className="text-xs text-muted-foreground">{pairStatus || (open ? 'Turno aberto · GPS autorizado pode continuar com a tela bloqueada.' : 'GPS aguardando a entrada do turno.')}</p>
+    <p role="status" className="text-xs text-muted-foreground">{pairStatus || (open ? nativeLocation && !isCourierLocationStale(nativeLocation.located_at) ? 'GPS conectado · posição recebida pela loja.' : 'Sem posição recente. Confira o botão GPS no topo do aplicativo e autorize ou reative o aparelho.' : 'GPS aguardando a entrada do turno.')}</p>
     {nativeLocation && <p className="text-xs text-muted-foreground">Última posição recebida: {new Date(nativeLocation.located_at).toLocaleTimeString('pt-BR')} · precisão {Math.round(nativeLocation.accuracy_meters)} m</p>}
   </section>;
   return <section className="space-y-2 border-y py-3"><div className="flex flex-wrap items-center gap-2"><h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-bold"><LocateFixed size={18} className={sharing&&permission&&open?'text-success':'text-warning'}/>Minha localização</h2><Button size="sm" variant="outline" disabled={!id} onClick={()=>void toggle()}>{sharing?'Desativar':'Autorizar localização'}</Button></div><p role="status" className="text-xs text-muted-foreground">{query.error?.message??status}{permission&&sharing&&!open?' Compartilhamento começa após registrar a entrada do turno.':''}</p><p className="text-xs text-muted-foreground">Compartilhada durante o turno com o aplicativo aberto; desativada quando você sai do turno.</p></section>;

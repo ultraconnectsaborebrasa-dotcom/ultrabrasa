@@ -7,4 +7,7 @@ final class TrackingPolicy {
     static boolean fresh(long observedAt, long now) {
         return observedAt >= now - 120000 && observedAt <= now + 15000;
     }
+    static boolean recent(long observedAt, long now) {
+        return observedAt >= now - 60000 && observedAt <= now + 15000;
+    }
 }

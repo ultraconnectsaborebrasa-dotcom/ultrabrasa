@@ -14,4 +14,9 @@ public class TrackingPolicyTest {
         assertFalse(TrackingPolicy.fresh(879999, 1000000));
         assertFalse(TrackingPolicy.fresh(1015001, 1000000));
     }
+    @Test public void reacquiresSignalAfterOneMinuteWithoutFreshPosition() {
+        assertTrue(TrackingPolicy.recent(940000, 1000000));
+        assertFalse(TrackingPolicy.recent(939999, 1000000));
+        assertFalse(TrackingPolicy.recent(1015001, 1000000));
+    }
 }

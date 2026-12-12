@@ -709,6 +709,9 @@ export type Database = {
           phone: string
           position: number
           problem: string | null
+          receipt_answer: string | null
+          receipt_answered_at: string | null
+          receipt_answered_by: string | null
           route_id: string | null
           status: string
         }
@@ -735,6 +738,9 @@ export type Database = {
           phone?: string
           position?: number
           problem?: string | null
+          receipt_answer?: string | null
+          receipt_answered_at?: string | null
+          receipt_answered_by?: string | null
           route_id?: string | null
           status?: string
         }
@@ -760,6 +766,9 @@ export type Database = {
           phone?: string
           position?: number
           problem?: string | null
+          receipt_answer?: string | null
+          receipt_answered_at?: string | null
+          receipt_answered_by?: string | null
           route_id?: string | null
           status?: string
         }
@@ -1921,6 +1930,10 @@ export type Database = {
       }
       close_whatsapp_request: {
         Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      complete_courier_delivery: {
+        Args: { p_delivery_id: string; p_receipt_answer: string }
         Returns: undefined
       }
       complete_external_delivery_outbox: {

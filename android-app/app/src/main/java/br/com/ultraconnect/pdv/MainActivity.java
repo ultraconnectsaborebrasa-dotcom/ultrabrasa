@@ -41,6 +41,14 @@ public class MainActivity extends Activity {
     private final LoginHandoff login = new LoginHandoff();
     private String pendingLocationOrigin;
     private GeolocationPermissions.Callback pendingLocationCallback;
+    private final android.os.Handler gpsRecovery = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable gpsRecoveryTick = new Runnable() {
+        @Override public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            startGpsService();
+            gpsRecovery.postDelayed(this, 30000);
+        }
+    };
 
     private boolean trusted(Uri uri) {
         if (!"https".equalsIgnoreCase(uri.getScheme()) || (uri.getPort() != -1 && uri.getPort() != 443)) return false;
@@ -106,7 +114,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSafeBrowsingEnabled(true);
         settings.setGeolocationEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " UltraconnectEntregas/1.3");
+        settings.setUserAgentString(settings.getUserAgentString() + " UltraconnectEntregas/1.6");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
@@ -288,7 +296,7 @@ public class MainActivity extends Activity {
     private void startGpsService() {
         if (!DeviceStore.consent(this) || !hasLocationPermission() || !getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
         try { startForegroundService(new Intent(this, CourierTrackingService.class)); }
-        catch (RuntimeException error) { DeviceStore.consent(this, false); showError("Não foi possível manter o GPS ativo. Abra o aplicativo e confira as permissões de localização e avisos."); }
+        catch (RuntimeException error) { /* Keep explicit consent; retry only while the activity is resumed. */ }
     }
 
     private void showError(String message) {
@@ -300,10 +308,11 @@ public class MainActivity extends Activity {
             .setOnDismissListener(dialog -> showingError = false).show();
     }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onPause() { CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); CourierMessagingService.register(this); startGpsService(); }
+    @Override protected void onPause() { gpsRecovery.removeCallbacks(gpsRecoveryTick); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); CourierMessagingService.register(this); gpsRecovery.removeCallbacks(gpsRecoveryTick); gpsRecovery.post(gpsRecoveryTick); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
     @Override protected void onDestroy() {
+        gpsRecovery.removeCallbacksAndMessages(null);
         clearPendingLocation(false);
         if (isFinishing()) stopService(new Intent(this, CourierTrackingService.class));
         if (web != null) web.destroy();

@@ -51,6 +51,6 @@ Subdirectories may have their own AGENTS.md (desktop rules: electron/AGENTS.md);
 - Cashier value adjustments run through locked authorized RPCs; extra charges are stored separately and included in fee for compatibility, with audit entries and atomic adjustment/payment to avoid partially applied receipts.
 - Courier settlement is an allowlisted daily read, own-only for couriers and current-day-only for cashiers; only payment-level courier attribution creates courier receipts. Store payments never become courier receipts based on departure time or pinned legacy categories; shift associations remain preserved.
 - Permanent person deletion records order-ID tombstones and filters stale snapshot writes before terminal guards, so deleted sales cannot be restored by old terminals; unrelated people and products remain untouched.
-- Courier foreground GPS sharing mounts outside the optional map, requests OS consent, respects per-courier opt-out, and writes only during an open shift; map markers and focus controls distinguish live from last-known positions.
+- Courier GPS mounts outside the map, recovers signal/network loss with consent and open-shift checks, and stops when the app closes; markers distinguish live from last-known positions.
 - Shift triggers synchronize courier availability; board projections and assignment guards require open attendance, preventing stale terminals from dispatching off-duty couriers.
 
