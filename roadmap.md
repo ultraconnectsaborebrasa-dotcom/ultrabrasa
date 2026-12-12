@@ -1,3 +1,9 @@
+## Rotas diretas e nova designação
+- [x] Mapa e designação no início, números maiores nos pontos, legenda e detalhes ao selecionar; controles adicionais recolhidos.
+- [x] Retirada individual por Administrador/Caixa com confirmação, motoboy esperado, auditoria e proteção de vendas/pagamentos/estoque.
+- [x] 29 testes web aprovados; teste transacional revertido validou permissões, designação desatualizada, retorno à fila, outra entrega preservada, estoque físico, venda e nova designação. Computador/celular conferidos com entregas simuladas e mapa Google carregado; retirada e escolha de outro motoboy exercitadas, sem alterar entregas reais.
+- [ ] Publicar para atualizar o site e os aplicativos; conferência em celular físico depende do aparelho.
+
 ## Localização sem copiar códigos
 - [x] Ativação pela conta do entregador na v8, com troca automática privada, permissões do Android e pausa explícita preservadas; versões antigas orientam atualizar.
 - [x] 23 testes web e 8 testes Android aprovados; compilação e lint aprovados. APK v8 íntegro, alinhado e assinado com a mesma chave da v7, salvo em Arquivos. Tela conferida com dados e falha de conexão simulados, sem alterar contas ou entregas reais.

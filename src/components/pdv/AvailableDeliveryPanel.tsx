@@ -125,11 +125,11 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
     </div>}
 
     <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-4">
-      <div><h3 className="flex items-center gap-2 text-lg font-bold"><Package size={19} className="text-primary" />Saídas atuais sem rota <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{deliveries.length}</span></h3><p className="text-xs text-muted-foreground">Toque em uma saída para localizar; use os bairros acima para selecionar várias.</p></div>
+      <div><h3 className="flex items-center gap-2 text-lg font-bold"><Package size={19} className="text-primary" />Entregas para designar <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{deliveries.length}</span></h3><p className="text-xs text-muted-foreground">Escolha um pedido abaixo ou selecione um bairro para designar várias entregas.</p></div>
       <label className="relative block w-full sm:w-72"><Search size={15} className="absolute left-3 top-3 text-muted-foreground" /><input aria-label="Buscar saída atual" className="field pl-9" placeholder="Número, cliente ou endereço" value={query} onChange={event => { setQuery(event.target.value); setLimit(6); }} /></label>
     </div>
 
-    {!deliveries.length ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Nenhuma saída atual aguardando rota.</p> : <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+    {!deliveries.length ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
       {filtered.slice(0, limit).map(delivery => {
         const selectedCard = selectedIds.includes(delivery.id);
         const hasPoint = Boolean(deliveryCoordinates(delivery));

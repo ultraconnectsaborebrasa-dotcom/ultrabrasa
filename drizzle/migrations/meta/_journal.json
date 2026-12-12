@@ -1142,6 +1142,13 @@
       "when": 1797101288433,
       "tag": "0162_record_customer_payment_claim_on_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1797105053475,
+      "tag": "0163_release_delivery_for_reassignment",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { brl } from '@/lib/pdv-store';
 import { canReadCourierOperations, COURIER_SHIFTS, courierShiftPayments, courierTimeTotals, isCourierLocationStale, saoPauloDay, showCourierMarmitaStock, type CourierOperations, type DeliveryRouteCalculation } from '@/lib/courier-operations';
-import { canCorrectDeliveryMapPin, courierMarmitaStock as stockFor, deliveryCoordinates, deliveryMarmitaQuantity, filterCouriersByAvailability, isCourierAvailable, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
+import { addressText, canCorrectDeliveryMapPin, courierMarmitaStock as stockFor, deliveryCoordinates, deliveryMarmitaQuantity, filterCouriersByAvailability, isCourierAvailable, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { courierActiveDeliveries } from '@/lib/delivery-dispatch';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { calculateDeliveryRoute, saveDeliveryMapPin } from '@/lib/delivery-route.functions';
@@ -16,10 +16,11 @@ import { AvailableDeliveryPanel } from './AvailableDeliveryPanel';
 import { DeliveryOperationsReport } from './DeliveryOperationsReport';
 import { DeliveryOperatingHours } from './DeliveryOperatingHours';
 import { TransferDeliveryControl } from './TransferDeliveryControl';
+import { ReleaseDeliveryControl } from './ReleaseDeliveryControl';
 
 const clockTime = (value: string | null) => value ? new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
 
-export function CourierOperationsPanel({ admin = false, manager = false, courier = false, deliveries, routes, couriers, marmitaProducts = [], busy = false, onAssign, onDeliverUnassigned, onTransfer, onExchange }: {
+export function CourierOperationsPanel({ admin = false, manager = false, courier = false, deliveries, routes, couriers, marmitaProducts = [], busy = false, onAssign, onDeliverUnassigned, onTransfer, onExchange, onRelease }: {
   admin?: boolean;
   manager?: boolean;
   courier?: boolean;
@@ -31,6 +32,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   onAssign: (courierId: string, baseAddress: string, deliveryIds?: string[]) => void;
   onDeliverUnassigned?: ((deliveryId: string) => void) | undefined;
   onTransfer?: ((deliveryId: string, courierId: string) => Promise<boolean>) | undefined;
+  onRelease?: ((delivery: Delivery) => Promise<boolean>) | undefined;
   onExchange?: ((first: Delivery, second: Delivery) => Promise<boolean>) | undefined;
 }) {
   const canManage = admin || manager;
@@ -74,14 +76,13 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   const hasReadyToAssign = availableDeliveries.some(delivery => delivery.status === 'Pronto para entrega');
   const activeRoutes = routes.filter(item => activeDeliveries.some(delivery => delivery.route_id === item.id));
   const mapDeliveries = focus.type === 'courier' ? activeDeliveries.filter(delivery => delivery.courier_id === focus.courierId) : activeDeliveries;
+  const selectedDelivery = activeDeliveries.find(delivery => delivery.id === selectedDeliveryId);
   const ownCourier = couriers.find(driver => driver.id === operations.current_courier_id);
   const availableCouriers = couriers.filter(driver => driver.active && !driver.deleted_at && isCourierAvailable(driver));
   const availableIds = new Set(availableCouriers.map(driver => driver.id));
   const mapLocations = operations.locations.filter(location => availableIds.has(location.courier_id));
   const liveLocations = mapLocations.filter(location => !isCourierLocationStale(location.located_at));
-  const returningCount = couriers.filter(driver => driver.active && driver.operational_status === 'returning').length;
   const availableCourierCount = availableCouriers.length;
-  const emptyStockCount = couriers.filter(driver => driver.active && stockFor(driver, deliveries).remaining === 0).length;
   const activeCouriers = couriers.filter(driver => driver.active && !driver.deleted_at);
   const visibleCouriers = filterCouriersByAvailability(activeCouriers, showUnavailable);
   const unavailableCourierCount = activeCouriers.length - filterCouriersByAvailability(activeCouriers).length;
@@ -201,17 +202,15 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   return <section className="space-y-4 rounded-xl border bg-card p-3 sm:p-4">
     <div className="flex flex-wrap items-center gap-3">
       <div className="rounded-lg bg-primary/10 p-2 text-primary"><MapPin size={20} /></div>
-      <div className="min-w-0 flex-1"><h2 className="text-xl font-bold">Operação na cidade</h2><p className="text-sm text-muted-foreground">Acompanhe as motos, toque para focar e designe sem sair da tela.</p></div>
+      <div className="min-w-0 flex-1"><h2 className="text-lg font-bold">Onde estão as entregas?</h2><p className="text-sm text-muted-foreground">Toque em um pedido para selecioná-lo ou em uma inicial para localizar o motoboy.</p></div>
       <div className="flex w-full items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-xs font-medium sm:w-auto"><span className={`size-2 rounded-full ${liveLocations.length ? 'bg-success' : 'bg-warning'}`} />{liveLocations.length ? `${liveLocations.length} motoboy(s) ao vivo` : 'Nenhum GPS ao vivo agora'}</div>
       {operations.base && <span className="w-full text-xs text-muted-foreground">Base: {operations.base.base_address}</span>}
     </div>
 
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       <div className="rounded-xl border bg-background p-3"><span className="text-[11px] text-muted-foreground">Disponíveis</span><b className="block text-xl">{availableCourierCount}</b></div>
       <div className="rounded-xl border bg-background p-3"><span className="text-[11px] text-muted-foreground">Aguardando</span><b className="block text-xl">{availableDeliveries.filter(delivery => delivery.status === 'Pronto para entrega').length}</b></div>
       <div className="rounded-xl border bg-background p-3"><span className="text-[11px] text-muted-foreground">Em andamento</span><b className="block text-xl">{activeDeliveries.filter(delivery => delivery.status === 'Em rota').length}</b></div>
-      <div className="rounded-xl border bg-background p-3"><span className="text-[11px] text-muted-foreground">Voltando à base</span><b className="block text-xl">{returningCount}</b></div>
-      {showMarmitas && <div className="rounded-xl border bg-background p-3"><span className="text-[11px] text-muted-foreground">Estoque zerado</span><b className={`block text-xl ${emptyStockCount ? 'text-warning' : ''}`}>{emptyStockCount}</b></div>}
     </div>
     {courier && ownCourier && <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3"><span className="text-sm"><b>Minha disponibilidade</b><span className="block text-xs text-muted-foreground">Somente disponível recebe novas sugestões.</span></span><select aria-label="Minha disponibilidade" className="field w-auto" value={ownCourier.operational_status ?? 'available'} disabled={ownCourier.open_shift === false} onChange={event => void saveAvailability(ownCourier.id, event.target.value as 'available' | 'unavailable' | 'returning')}><option value="available">Disponível</option><option value="unavailable">Indisponível</option><option value="returning">Voltando à base</option></select></div>{showMarmitas && <CourierStockSummary driver={ownCourier} deliveries={deliveries} />}</div>}
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
@@ -225,12 +224,17 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5"><MapPin size={14} className="text-success" />Base</span>
         <span className="inline-flex items-center gap-1.5"><Motorbike size={16} className="text-primary" />Motoboy</span>
-        <span className="inline-flex items-center gap-1.5"><PackageCheck size={14} className="text-warning" />Entrega atual</span>
+        <span className="inline-flex items-center gap-1.5"><PackageCheck size={14} className="text-ember" />Pedido para designar</span>
+        <span className="inline-flex items-center gap-1.5"><PackageCheck size={14} className="text-warning" />Pedido com motoboy</span>
+        <span className="inline-flex items-center gap-1.5"><MapPin size={14} className="text-destructive" />Selecionado</span>
         <span className="ml-auto inline-flex items-center gap-1.5"><Radio size={13} className={query.isFetching ? 'animate-pulse text-primary' : ''} />{query.isFetching ? 'Atualizando posições…' : `Atualizado às ${new Date(query.dataUpdatedAt).toLocaleTimeString('pt-BR')}`}</span>
       </div>
       <LiveDeliveryMap base={operations.base} locations={mapLocations} deliveries={mapDeliveries} couriers={availableCouriers} showMarmitas={showMarmitas} route={route} focus={focus} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} editingLocation={locationDraft} savingLocation={savingLocation} onSelectCourier={selectCourier} onSelectDelivery={selectDelivery} onDeliveryPositionChange={changeLocationDraft} onSaveDeliveryPosition={() => void saveLocation()} onCancelDeliveryPosition={() => setLocationDraft(null)} />
-      {canManage&&<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{availableCouriers.map(driver=>{const location=operations.locations.find(item=>item.courier_id===driver.id);const stale=!location||isCourierLocationStale(location.located_at);return <Button key={driver.id} variant="outline" className="h-auto min-h-16 justify-start whitespace-normal text-left" onClick={()=>selectCourier(driver.id)} disabled={!location}><Motorbike className={stale?'text-warning':'text-success'} size={22}/><span className="min-w-0"><b className="block break-words">{driver.name}</b><span className="block text-xs text-muted-foreground">{location?`${stale?'Última posição, não ao vivo':'GPS ao vivo'} · ${clockTime(location.located_at)} · precisão ${Math.round(location.accuracy_meters)} m`:'GPS não compartilhado'}</span></span></Button>;})}</div>}
-      {!liveLocations.length && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Para ver uma moto se movendo, o entregador precisa bater a entrada, ativar a localização no celular e manter a página aberta. Posições antigas aparecem em cinza.</p>}
+      {selectedDelivery && <div role="region" aria-label="Entrega selecionada no mapa" className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-primary">Pedido selecionado</p><h3 className="mt-1 break-words font-bold">#{selectedDelivery.number} · {selectedDelivery.customer}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{addressText(selectedDelivery.address)}</p><p className="mt-1 text-xs">{selectedDelivery.courier_id ? `Com ${couriers.find(driver => driver.id === selectedDelivery.courier_id)?.name ?? 'motoboy'}` : 'Aguardando designação'} · {selectedDelivery.status}</p></div>
+        <div className="flex flex-wrap items-center gap-2">{canManage && onRelease && <ReleaseDeliveryControl delivery={selectedDelivery} busy={busy} onRelease={onRelease} />}{canManage && canCorrectDeliveryMapPin(selectedDelivery) && <Button size="sm" variant="outline" onClick={() => beginLocationEdit(selectedDelivery)}><Pencil size={14} />Corrigir ponto</Button>}</div>
+      </div>}
+      {!liveLocations.length && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Para ver uma moto se movendo, o entregador precisa bater a entrada, ativar a localização no celular e manter a página aberta. Posições antigas são identificadas como última posição, não ao vivo.</p>}
 
       {canManage && <AvailableDeliveryPanel deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
@@ -265,6 +269,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                       <span className="mt-0.5 block text-xs text-muted-foreground">{delivery.address.street}, {delivery.address.number} · toque para ver no mapa</span>
                     </button>
                     {canCorrectDeliveryMapPin(delivery) && <Button size="sm" variant="outline" className="w-full" aria-label={`Corrigir ponto do pedido #${delivery.number}`} onClick={() => beginLocationEdit(delivery)}><Pencil size={14} />Corrigir ponto no mapa</Button>}
+                    {onRelease && <ReleaseDeliveryControl delivery={delivery} busy={busy} onRelease={onRelease} />}
                     {onTransfer && <div className="flex flex-wrap gap-2"><TransferDeliveryControl delivery={delivery} deliveries={deliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} /></div>}
                   </li>;
                 })}</ul> : <p className="mt-2 text-xs text-muted-foreground">Nenhuma entrega atribuída no momento.</p>}
@@ -307,7 +312,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
       {canManage && operations.base && <DeliveryOperatingHours base={operations.base} admin={admin} />}
       {courier && <DeliveryOperationsReport courier />}
 
-      {canManage && <details open={admin} className="rounded-xl border bg-background p-4"><summary className="cursor-pointer font-semibold">Ponto, turnos e pagamentos dos entregadores</summary><section className="mt-5 space-y-4 border-t pt-5">
+      {canManage && <details className="rounded-xl border bg-background p-4"><summary className="cursor-pointer font-semibold">Ponto, turnos e pagamentos dos entregadores</summary><section className="mt-5 space-y-4 border-t pt-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><h3 className="flex items-center gap-2 text-lg font-semibold"><Clock3 size={18} /> Ponto da equipe</h3><p className="text-sm text-muted-foreground">Entradas, saídas e valores por turno</p></div>
           <label className="text-sm">Dia<input aria-label="Dia do ponto" className="field ml-2 w-auto" type="date" value={day} onChange={event => setDay(event.target.value)} /></label>

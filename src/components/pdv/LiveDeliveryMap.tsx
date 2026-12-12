@@ -33,11 +33,16 @@ function loadGoogleMaps(): Promise<GoogleApi> {
 
 const tokenColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
 
-function markerIcon(api: GoogleApi, kind: 'base' | 'courier', color: string, selected: boolean) {
+function markerIcon(api: GoogleApi, kind: 'base' | 'courier' | 'circle', color: string, selected: boolean) {
   const foreground = tokenColor('primary-foreground');
   const drawing = kind === 'courier'
     ? ''
     : `<g fill="none" stroke="${foreground}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 29l17-13 17 13v21H15z"/><path d="M24 50V35h16v15M11 29h42"/></g>`;
+  if (kind === 'circle') {
+    const width = selected ? 68 : 58;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64" viewBox="0 0 72 64"><path d="M8 5h56a5 5 0 0 1 5 5v32a5 5 0 0 1-5 5H43l-7 12-7-12H8a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z" fill="${tokenColor(color)}" stroke="${tokenColor('background')}" stroke-width="3"/></svg>`;
+    return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(width, width * 64 / 72), anchor: new api.maps.Point(width / 2, width * 59 / 72), labelOrigin: new api.maps.Point(width / 2, width * 26 / 72) };
+  }
   const size = selected ? 58 : 50;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="${tokenColor(color)}" stroke="${tokenColor(selected ? 'warning' : 'background')}" stroke-width="${selected ? 5 : 3}"/>${drawing}</svg>`;
   return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(size, size), anchor: new api.maps.Point(size / 2, size / 2), labelOrigin: new api.maps.Point(size / 2, kind === 'courier' ? size / 2 : 72) };
@@ -82,6 +87,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
         center: { lat: base.base_latitude, lng: base.base_longitude }, zoom: 14, clickableIcons: false,
         mapTypeControl: false, streetViewControl: false, fullscreenControl: true, zoomControl: true,
         gestureHandling: 'cooperative',
+        styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }],
       });
       setApi(google);
     }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o mapa.'); });
@@ -106,14 +112,11 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
     if (line.current) line.current.setMap(null);
     const bounds = new api.maps.LatLngBounds();
     const info = new api.maps.InfoWindow();
-    const addMarker = (position: { lat: number; lng: number }, title: string, label: string, color: string, scale: number, onClick?: () => void, selected = false, kind: 'circle' | 'base' | 'courier' = 'circle', onDragEnd?: (position: { latitude: number; longitude: number }) => void) => {
+    const addMarker = (position: { lat: number; lng: number }, title: string, label: string, color: string, _scale: number, onClick?: () => void, selected = false, kind: 'circle' | 'base' | 'courier' = 'circle', onDragEnd?: (position: { latitude: number; longitude: number }) => void) => {
       const marker = new api.maps.Marker({
-        map: map.current, position, title, label: kind === 'circle' ? label : kind === 'courier' ? { text: label, color: tokenColor('primary-foreground'), fontWeight: '700', fontSize: '16px' } : null, zIndex: selected ? 20 : kind === 'courier' ? 10 : 1,
-        animation: selected ? api.maps.Animation.DROP : undefined,
+        map: map.current, position, title, label: kind !== 'base' ? { text: label, color: tokenColor('primary-foreground'), fontWeight: '700', fontSize: '16px' } : null, zIndex: selected ? 20 : kind === 'courier' ? 10 : 1,
         draggable: Boolean(onDragEnd),
-        icon: kind === 'circle'
-          ? { path: api.maps.SymbolPath.CIRCLE, fillColor: tokenColor(color), fillOpacity: 1, strokeColor: tokenColor(selected ? 'primary' : 'background'), strokeWeight: selected ? 4 : 2, scale: selected ? scale + 2 : scale }
-          : markerIcon(api, kind, color, selected),
+        icon: markerIcon(api, kind, color, selected),
       });
       marker.addListener('click', () => {
         const content = document.createElement('div');
@@ -164,8 +167,8 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
       addMarker(
         { lat: point.latitude, lng: point.longitude },
         `#${delivery.number} · ${delivery.customer} · ${editing ? 'PONTO EM CORREÇÃO · ' : available ? 'DISPONÍVEL · ' : ''}${showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}${delivery.status}`,
-        String(delivery.position || delivery.number), editing ? 'destructive' : selected ? 'destructive' : available ? 'ember' : 'warning', available ? 8 : 6,
-        available && !editingLocation ? () => onSelectDelivery?.(delivery.id) : undefined, selected, 'circle',
+        `#${delivery.number}`, editing ? 'destructive' : selected ? 'destructive' : available ? 'ember' : 'warning', available ? 8 : 6,
+        !editingLocation ? () => onSelectDelivery?.(delivery.id) : undefined, selected, 'circle',
         editing ? onDeliveryPositionChange : undefined,
       );
     });
@@ -216,7 +219,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
       <Button size="sm" variant="outline" disabled={savingLocation} onClick={onCancelDeliveryPosition}><X size={14} />Cancelar</Button>
       <Button size="sm" disabled={!editingLocation.touched || savingLocation} onClick={onSaveDeliveryPosition}>{savingLocation ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}{savingLocation ? 'Salvando…' : 'Salvar ponto'}</Button>
     </div>}
-    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[360px] w-full rounded-xl border md:h-[480px]" aria-label="Mapa da base, entregadores e entregas" />}
+    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[400px] w-full overflow-hidden rounded-2xl border-2 border-primary/15 md:h-[560px]" aria-label="Mapa da base, entregadores e entregas" />}
   </div>;
 }
 

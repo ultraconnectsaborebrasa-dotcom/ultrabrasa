@@ -9,10 +9,11 @@ import { whatsappLink } from '@/lib/pdv-customers';
 import { printDeliveryTicket, printRouteSheet } from '@/services/thermalPrinter';
 import { CourierOperationsPanel } from './CourierOperationsPanel';
 import { TransferDeliveryControl } from './TransferDeliveryControl';
+import { ReleaseDeliveryControl } from './ReleaseDeliveryControl';
 
 type EditorRoute = { id: string; name: string; courier: string; origin: string; stops: string[] };
 
-export function DeliveryRoutesView({ admin, manager = false, courier, deliveries, routes, couriers, marmitaProducts = [], busy, onAssign, onEdit, onFinish, onStart, onDeliver, onDeliverUnassigned, onProblem, onPrepare, onTransfer, onExchange }: {
+export function DeliveryRoutesView({ admin, manager = false, courier, deliveries, routes, couriers, marmitaProducts = [], busy, onAssign, onEdit, onFinish, onStart, onDeliver, onDeliverUnassigned, onProblem, onPrepare, onTransfer, onExchange, onRelease }: {
   admin: boolean;
   manager?: boolean;
   courier: boolean;
@@ -30,6 +31,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   onProblem: (id: string, problem: string) => void;
   onPrepare: () => void;
   onTransfer?: (deliveryId: string, courierId: string) => Promise<boolean>;
+  onRelease?: ((delivery: Delivery) => Promise<boolean>) | undefined;
   onExchange?: ((first: Delivery, second: Delivery) => Promise<boolean>) | undefined;
 }) {
   const [query, setQuery] = useState('');
@@ -47,8 +49,6 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   });
   const displayedRoutes = visibleRoutes.slice(0, limit);
   const activeExpanded = expanded === undefined ? currentRoutes[0]?.id ?? null : expanded;
-  const readyCount = currentDeliveries.filter(delivery => delivery.status === 'Pronto para entrega').length;
-  const movingCount = currentDeliveries.filter(delivery => delivery.status === 'Em rota').length;
 
   function openMaps(url: string | null) {
     if (url) window.open(url, '_blank', 'noopener,noreferrer');
@@ -63,20 +63,11 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   }
 
   return <div className="space-y-5">
-    <div className="rounded-2xl border bg-primary/5 p-4 sm:p-5"><div className="flex items-center gap-2 text-primary"><RouteIcon size={20} /><h3 className="font-bold">Organize a saída, acompanhe cada destino</h3></div><ol className="mt-4 grid gap-3 text-sm sm:grid-cols-3">{['Escolha as entregas e o motoboy', 'Defina a ordem antes de sair', 'Acompanhe e confirme cada entrega'].map((step, index) => <li key={step} className="flex items-center gap-2"><span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">{index + 1}</span><span>{step}</span></li>)}</ol></div>
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
-      <div className="flex items-center gap-3">
-        <div className="rounded-lg bg-primary/10 p-2 text-primary"><Map size={20} /></div>
-        <div><h3 className="font-semibold">Mapa e equipe</h3><p className="text-xs text-muted-foreground">O mapa fica abaixo das rotas. Toque em uma moto para ver suas entregas.</p></div>
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
+      <div><h3 className="flex items-center gap-2 font-bold"><Map size={20} className="text-primary" />Mapa e designação</h3><p className="mt-1 text-xs text-muted-foreground">Selecione as entregas, escolha o motoboy e acompanhe a saída.</p></div>
       <Button variant="outline" size="sm" onClick={() => setMapOpen(open => !open)}>{mapOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{mapOpen ? 'Recolher mapa' : 'Abrir mapa e equipe'}</Button>
     </div>
-
-    <div className="grid grid-cols-3 gap-2 sm:max-w-xl">
-      <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Saídas de hoje</p><p className="mt-1 text-xl font-bold">{currentDeliveries.length}</p></div>
-      <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Prontas para sair</p><p className="mt-1 text-xl font-bold">{readyCount}</p></div>
-      <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Na rua</p><p className="mt-1 text-xl font-bold">{movingCount}</p></div>
-    </div>
+    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} onRelease={onRelease} />}
 
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div><h3 className="font-semibold">Rotas das saídas atuais <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{currentRoutes.length}</span></h3><p className="mt-1 text-xs text-muted-foreground">Somente pedidos prontos ou na rua hoje. As concluídas continuam guardadas no Histórico.</p></div>
@@ -119,7 +110,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
           <Button variant="outline" size="sm" onClick={() => openMaps(routeMapsLink(stops, route.origin))}><MapPin size={15} />Navegar</Button>
           <Button variant="outline" size="sm" onClick={() => printRoute(route, stops)}><Printer size={15} />Imprimir</Button>
           {!courier && open && stops.every(stop => ['Aguardando preparo', 'Pronto para entrega'].includes(stop.status)) && <Button variant="ghost" size="sm" onClick={() => onEdit({ id: route.id, name: route.name, courier: route.courier_id ?? '', origin: route.origin, stops: stops.map(stop => stop.id) })}><RouteIcon size={15} />Organizar ordem</Button>}
-          {!courier && open && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onFinish(route.id, route.name, 'Cancelado')}><X size={15} />Cancelar</Button>}
+          {!courier && open && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onFinish(route.id, route.name, 'Cancelado')}><X size={15} />Cancelar rota e entregas</Button>}
           {stops.some(stop => stop.total !== null) && <span className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground"><CircleDollarSign size={15} />A receber: <b className="text-foreground">{brl(totals.cash + totals.card + totals.pix + totals.other)}</b></span>}
         </div>
 
@@ -140,13 +131,13 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
             <Button size="sm" variant="outline" onClick={() => openMaps(googleMapsLink(stop.address))}><Navigation size={14} />Navegar</Button>
             {stop.phone && <><Button size="icon" variant="outline" aria-label={`Ligar para ${stop.customer}`} onClick={() => { window.location.href = `tel:+${stop.phone.replace(/\D/g, '')}`; }}><Phone size={15} /></Button><Button size="icon" variant="outline" aria-label={`WhatsApp de ${stop.customer}`} onClick={() => window.open(whatsappLink(stop.phone, ''), '_blank', 'noopener,noreferrer')}><MessageCircle size={15} /></Button></>}
             <Button size="icon" variant="outline" aria-label={`Imprimir entrega ${stop.number}`} onClick={() => void printDeliveryTicket(stop).then(() => toast.success(`Entrega #${stop.number} impressa.`)).catch(error => toast.error(error instanceof Error ? error.message : 'Falha ao imprimir.'))}><Printer size={15} /></Button>
+            {!courier && onRelease && <ReleaseDeliveryControl delivery={stop} busy={busy} onRelease={onRelease} />}
             {!courier && onTransfer && canFinishDelivery(stop.status) && <TransferDeliveryControl delivery={stop} deliveries={currentDeliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} />}
             {canFinishDelivery(stop.status) && <><Button size="sm" variant="ghost" onClick={() => onProblem(stop.id, stop.problem ?? '')}>Problema</Button><Button size="sm" className="ml-auto" disabled={busy} onClick={() => onDeliver(stop.id)}><Check size={15} />Marcar entregue</Button></>}
           </div>
         </li>)}</ol>}
       </article>;
     })}</div>
-    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} />}
     {visibleRoutes.length > displayedRoutes.length && <div className="text-center"><Button variant="outline" onClick={() => setLimit(current => current + 20)}>Mostrar mais rotas · restam {visibleRoutes.length - displayedRoutes.length}</Button></div>}
   </div>;
 }

@@ -2165,6 +2165,10 @@ export type Database = {
         Args: { p_order_id: string }
         Returns: undefined
       }
+      release_delivery_assignment: {
+        Args: { p_delivery_id: string; p_expected_courier_id: string }
+        Returns: undefined
+      }
       report_delivery_customer_paid: {
         Args: { p_order_id: string }
         Returns: undefined
