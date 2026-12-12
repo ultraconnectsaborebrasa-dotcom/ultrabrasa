@@ -2,7 +2,7 @@ import { EditWhatsAppRequest } from './EditWhatsAppRequest';
 import { confirmAction, promptAction } from '@/lib/confirm-action';
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
-  AlertTriangle, Archive, ArrowRight, Bot, Check, CheckCheck, Clock3, FileText,
+  AlertTriangle, Archive, ArrowLeft, ArrowRight, Bot, Check, CheckCheck, Clock3, FileText,
   History, Inbox, MessageCircle, PanelRight, ReceiptText, RefreshCw, Search,
   Send, Settings2, ShoppingBag, UserRound, X,
 } from 'lucide-react';
@@ -86,6 +86,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
   const [dragPhone, setDragPhone] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<Tab | null>(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [selectedQueue, setSelectedQueue] = useState<Tab | 'all'>('all');
   const [linkingMsg, setLinkingMsg] = useState<string | null>(null);
   const messagesEnd = useRef<HTMLDivElement>(null);
   const requestsLoading = useRef(false);
@@ -290,14 +291,15 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
     setConvs([]);
     setSearch('');
     setWaitingOnly(false);
+    setSelectedQueue('all');
   }
 
-  return <section className="mx-auto flex min-h-full max-w-[1800px] flex-col gap-4 text-foreground">
-    <header className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+  return <section className="wa-interface mx-auto flex min-h-full max-w-[1800px] flex-col gap-3 text-foreground">
+    <header className="flex flex-wrap items-center gap-3 rounded-xl border bg-wa-panel p-3">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-success/10 text-success"><MessageCircle size={23} /></span>
       <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Atendimento WhatsApp</h1>
-        <p className="text-xs text-muted-foreground">Organize a equipe sem perder o andamento dos pedidos.</p>
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">WhatsApp</h1>
+        <p className="text-xs text-muted-foreground">Conversas, pedidos e equipe em um só lugar.</p>
       </div>
       <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', status?.connected ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground')}>
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -312,7 +314,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
       </div>
     </header>
 
-    {cfg && <div className="border-b pb-3"><WhatsAppRobotToggle enabled={cfg.auto_reply_enabled} stockExhausted={cfg.business.stockExhausted} circuitPaused={cfg.business.circuitPaused} circuitReason={cfg.business.circuitReason} onChange={({ enabled, stockExhausted, circuitPaused }) => setCfg(current => current ? { ...current, auto_reply_enabled: enabled, business: { ...current.business, stockExhausted, circuitPaused, circuitReason: circuitPaused ? current.business.circuitReason : '' } } : current)} /></div>}
+    {cfg && <div className="rounded-xl border bg-wa-panel px-3 py-2"><WhatsAppRobotToggle enabled={cfg.auto_reply_enabled} stockExhausted={cfg.business.stockExhausted} circuitPaused={cfg.business.circuitPaused} circuitReason={cfg.business.circuitReason} onChange={({ enabled, stockExhausted, circuitPaused }) => setCfg(current => current ? { ...current, auto_reply_enabled: enabled, business: { ...current.business, stockExhausted, circuitPaused, circuitReason: circuitPaused ? current.business.circuitReason : '' } } : current)} /></div>}
 
     {status && !status.connected && <p className="rounded-xl border-l-2 border-l-warning bg-warning/10 p-3 text-sm">O WhatsApp da loja não está conectado. A conexão é feita uma vez pela conta da Meta e fica salva. {status.reason}</p>}
     {isAdmin && showCfg && cfg && <WhatsAppBusinessSettings initial={cfg.business} enabled={cfg.auto_reply_enabled} quick={cfg.quick_replies} onSaved={() => { void loadCfg(); setShowCfg(false); }} />}
@@ -332,90 +334,85 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
       </details>}
     </div>}
 
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 shadow-sm">
+    <div className="wa-workspace flex min-h-0 overflow-hidden rounded-xl border bg-wa-panel shadow-sm">
+      <aside aria-label="Lista de conversas" className="wa-conversations flex min-h-0 w-full shrink-0 flex-col border-r md:w-[360px] xl:w-[400px]">
+    <div className="flex flex-wrap items-center gap-2 border-b bg-wa-panel p-3">
       <div className="flex rounded-lg bg-background p-1">
         <Button size="sm" variant={period === 'today' ? 'secondary' : 'ghost'} aria-pressed={period === 'today'} onClick={() => changePeriod('today')}>Hoje</Button>
         <Button size="sm" variant={period === 'history' ? 'secondary' : 'ghost'} aria-pressed={period === 'history'} onClick={() => changePeriod('history')}><History /> Histórico</Button>
       </div>
-      <div className="relative min-w-[220px] flex-1 sm:max-w-md">
+      <div className="relative order-last w-full">
         <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input aria-label="Buscar conversas no quadro" className="field h-10 pl-9" placeholder="Buscar nome, telefone ou mensagem" value={search} onChange={e => setSearch(e.target.value)} />
+        <input aria-label="Buscar conversas" className="field h-10 rounded-lg border-transparent bg-wa-surface pl-9 pr-10" placeholder="Buscar nome, telefone ou mensagem" value={search} onChange={e => setSearch(e.target.value)} />
         {search && <Button variant="ghost" size="icon" aria-label="Limpar busca" className="absolute right-0.5 top-0.5 h-9 w-9" onClick={() => setSearch('')}><X /></Button>}
       </div>
       <span className="text-xs text-muted-foreground">{totalVisible} {totalVisible === 1 ? 'conversa' : 'conversas'}</span>
       {period === 'today' && <Button size="sm" variant={showArchived ? 'secondary' : 'outline'} onClick={() => setShowArchived(v => !v)}><Archive /> {showArchived ? 'Ocultar arquivadas' : 'Ver arquivadas'}</Button>}
-      {period === 'today' && <Button className="ml-auto" size="sm" variant="ghost" onClick={async () => { if (!await confirmAction('Esconder todas as mensagens de hoje da tela? Elas continuam no Histórico.')) return; const now = Date.now(); localStorage.setItem('ultrabrasa-wa-cleared-at', String(now)); setClearedAt(now); setActive(null); setConvs([]); setMsgs([]); }}>Limpar visualização</Button>}
+      {period === 'today' && <Button className="ml-auto text-xs" size="sm" variant="ghost" onClick={async () => { if (!await confirmAction('Esconder todas as mensagens de hoje da tela? Elas continuam no Histórico.')) return; const now = Date.now(); localStorage.setItem('ultrabrasa-wa-cleared-at', String(now)); setClearedAt(now); setActive(null); setConvs([]); setMsgs([]); }}>Limpar visualização</Button>}
     </div>
 
-    {period === 'today' && <div className="flex flex-wrap items-center gap-3 px-1">
-      <span className="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground"><Clock3 size={14} /> Mais recentes primeiro</span>
+    {period === 'today' && <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+      
       <label className="flex cursor-pointer items-center gap-2 text-xs font-medium"><input type="checkbox" className="h-4 w-4 accent-primary" checked={waitingOnly} onChange={e => setWaitingOnly(e.target.checked)} /> Aguardando resposta · {waiting.length}</label>
-      <Button size="sm" className="ml-auto" disabled={!waiting.length} onClick={() => { const next = waiting[0]; if (next) openConversation(next.phone); }}>Abrir próximo <ArrowRight /></Button>
+      <Button size="sm" className="ml-auto h-8 text-xs" disabled={!waiting.length} onClick={() => { const next = waiting[0]; if (next) openConversation(next.phone); }}>Abrir próximo <ArrowRight /></Button>
     </div>}
 
-    <div className="flex min-h-[560px] snap-x gap-3 overflow-x-auto pb-3">
-      {columns.map(column => {
-        const items = itemsFor(column.key);
-        const Icon = column.icon;
-        const highlighted = dropTarget === column.key;
-        const focus = column.key === 'new';
-        const main = focus || column.key === 'in_service';
-        const compact = column.key === 'ordered' || column.key === 'paid';
-        const size = focus ? 'w-[92vw] min-w-[340px] max-w-[620px] flex-[2.6] xl:w-auto xl:max-w-none' : column.key === 'in_service' ? 'w-[78vw] min-w-[270px] max-w-[360px] flex-[1.15] xl:w-auto xl:max-w-none' : 'w-[70vw] min-w-[220px] max-w-[260px] flex-[0.8] xl:w-auto';
-        return <section key={column.key} aria-label={`${column.label}: ${items.length} conversas`} onDragOver={e => { if (dragPhone && canDrop(dragPhone, column.key)) { e.preventDefault(); setDropTarget(column.key); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null); }} onDrop={e => void dropConversation(e, column.key)} className={cn('flex snap-start flex-col rounded-2xl border border-t-4 bg-card/60 shadow-sm transition-colors', size, column.tone, focus && 'bg-primary/[0.04] ring-1 ring-primary/15', highlighted && 'border-primary bg-primary/5 ring-2 ring-primary/20')}>
-          <header className={cn('border-b', focus ? 'p-4' : 'p-3.5')}>
-            <div className="flex items-center gap-2"><span className={cn('grid shrink-0 place-items-center rounded-lg', focus ? 'h-9 w-9 bg-primary/10 text-primary' : 'h-7 w-7 bg-secondary text-muted-foreground')}><Icon size={focus ? 19 : 17} /></span><h2 className={cn('font-bold', focus ? 'text-lg' : 'text-sm')}>{column.label}</h2><span className={cn('ml-auto grid place-items-center rounded-full font-bold', focus ? 'h-8 min-w-8 px-2.5 text-sm' : 'h-6 min-w-6 px-2 text-xs', column.badge)}>{items.length}</span></div>
-            <p className={cn('mt-1 leading-4 text-muted-foreground', focus ? 'text-xs' : 'text-[11px]')}>{column.hint}</p>
-          </header>
-          <div className={cn('flex-1 space-y-2.5 overflow-y-auto p-2.5', focus ? 'min-h-[480px] max-h-[calc(100dvh-310px)]' : 'min-h-[420px] max-h-[calc(100dvh-300px)]')}>
-            {loadingConvs && !convs.length ? <p className="p-4 text-center text-xs text-muted-foreground">Carregando conversas…</p> : !items.length ? <div className="grid min-h-36 place-items-center rounded-xl border border-dashed p-4 text-center"><div><Icon className="mx-auto mb-2 text-muted-foreground/50" size={22} /><p className="text-xs text-muted-foreground">{search ? 'Nenhum resultado nesta etapa.' : highlighted ? 'Solte a conversa aqui.' : 'Nenhuma conversa nesta etapa.'}</p></div></div> : items.map((c, index) => {
-              const req = requests.find(r => r.phone === c.phone);
-              const wait = waitingTime(c.awaiting_since);
-              const older = !isStoreToday(c.last_message_at);
-              const startsOlder = older && (index === 0 || isStoreToday(items[index - 1]!.last_message_at));
-              return <Fragment key={c.phone}>
-                {index === 0 && !older && <div className="flex items-center justify-between gap-2 rounded-lg bg-success/10 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-success"><span className="truncate">Hoje · mais recentes primeiro</span><span className="shrink-0">{items.filter(item => isStoreToday(item.last_message_at)).length}</span></div>}
-                {startsOlder && <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/70 px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wide text-muted-foreground"><span className="truncate">Conversas anteriores</span><span className="shrink-0">{items.length - index}</span></div>}
-              <article draggable={column.key !== 'archived'} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.phone); setDragPhone(c.phone); }} onDragEnd={() => { setDragPhone(null); setDropTarget(null); }} className={cn('group rounded-xl border bg-card shadow-sm', compact ? 'p-2' : focus ? 'p-4' : 'p-3.5', main && c.unread > 0 && (focus ? 'border-success/70 bg-success/5 ring-1 ring-success/25' : 'border-success/60 bg-success/5'), 'transition hover:border-primary/40 hover:shadow-md', cardBusy === c.phone && 'pointer-events-none opacity-60')}>
-                <button type="button" className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => openConversation(c.phone)} aria-label={`Abrir conversa com ${c.name || c.phone}`}>
-                  <div className="flex items-start gap-2.5">
-                    <span className={cn('grid shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground', focus ? 'h-12 w-12 text-lg' : 'h-9 w-9 text-sm')}>{(c.name || c.phone).trim().slice(0, 1).toUpperCase()}</span>
-                    <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className={cn('truncate font-bold', focus ? 'text-lg' : main ? 'text-base' : 'text-sm')}>{c.name || `+${c.phone}`}</span><time className={cn('shrink-0 font-normal text-muted-foreground', focus ? 'text-[11px]' : 'text-[10px]')}>{messageTime(c.last_message_at)}</time></span><span className={cn('mt-0.5 block truncate font-normal text-muted-foreground', focus ? 'text-xs' : 'text-[11px]')}>+{c.phone}</span></span>
-                    {c.unread > 0 && <span className={cn('grid shrink-0 place-items-center rounded-full bg-success px-1 font-bold text-background', focus ? 'h-7 min-w-7 text-xs' : 'h-5 min-w-5 text-[10px]')}>{c.unread}</span>}
-                  </div>
-                  {!compact && <p className={cn('mt-2.5 line-clamp-3', focus ? 'text-base leading-6' : 'text-sm leading-5', c.unread > 0 ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{c.last_message || 'Nenhuma mensagem'}</p>}
-                  <div className={cn('mt-2 flex-wrap gap-1.5', compact ? 'hidden' : 'flex', focus && 'gap-2')}>
-                    {needsStaffReply(c) && <span className={cn('rounded-md bg-warning/10 px-1.5 py-1 font-semibold text-warning', focus ? 'text-xs' : 'text-[10px]')}>Aguardando resposta</span>}
-                    {c.assigned_name && <span className={cn('rounded-md bg-secondary px-1.5 py-1 text-secondary-foreground', focus ? 'text-xs' : 'text-[10px]')}>{c.assigned_name}</span>}
-                    {c.automation_paused ? <span className={cn('inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-1 text-muted-foreground', focus ? 'text-xs' : 'text-[10px]')}><Bot size={focus ? 13 : 11} /> Robô pausado</span> : <span className={cn('inline-flex items-center gap-1 rounded-md bg-success/10 px-1.5 py-1 text-success', focus ? 'text-xs' : 'text-[10px]')}><Bot size={focus ? 13 : 11} /> Robô ativo</span>}
-                    {wait && <span className={cn('inline-flex items-center gap-1 rounded-md bg-warning/10 px-1.5 py-1 text-warning', focus ? 'text-xs' : 'text-[10px]')}><Clock3 size={focus ? 13 : 11} /> {wait}</span>}
-                  </div>
-                  {req && <div className="mt-2 rounded-lg border border-warning/30 bg-warning/10 p-2 text-[11px]"><span className="font-semibold text-warning">Pedido para conferir · {brl(req.quoted_total)}</span><span className="mt-0.5 flex items-center gap-1 text-muted-foreground">Abrir resumo <ArrowRight size={11} /></span></div>}
-                </button>
-                <div className={cn('mt-2.5 flex items-center gap-1 border-t pt-2', focus && 'pt-3')}>
-                  <Button variant="ghost" size="sm" className={cn('px-2', focus ? 'h-9 text-sm' : 'h-7 text-xs')} onClick={() => openConversation(c.phone)}>Abrir <ArrowRight /></Button>
-                  <div className="ml-auto flex gap-1">
-                    {column.key === 'new' && <Button size="sm" className={cn('font-semibold', focus ? 'h-9 px-3.5 text-sm' : 'h-7 px-2 text-xs')} disabled={cardBusy === c.phone} onClick={() => void runAction(c.phone, 'take', undefined, 'Atendimento assumido')}><UserRound /> Assumir</Button>}
-                    {period === 'today' && column.key !== 'archived' && <Button variant="ghost" size="icon" className={cn(focus ? 'h-9 w-9' : 'h-7 w-7')} title="Arquivar conversa" aria-label={`Arquivar conversa com ${c.name || c.phone}`} disabled={cardBusy === c.phone} onClick={() => void runAction(c.phone, 'finish', undefined, 'Conversa arquivada')}><Archive /></Button>}
-                  </div>
-                </div>
-              </article></Fragment>;
-            })}
-          </div>
-        </section>;
-      })}
-    </div>
 
-    <details className="rounded-xl border bg-card p-3"><summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><ReceiptText size={16} /> Comprovantes e conferência de pagamento</summary><div className="mt-3"><ReceiptReview /></div></details>
+        <div aria-label="Filtrar conversas por etapa" className="flex flex-wrap gap-1.5 border-b p-3">
+          <Button size="sm" variant="ghost" aria-pressed={selectedQueue === 'all'} className={cn('h-8 rounded-full px-3 text-xs', selectedQueue === 'all' && 'bg-wa-active text-wa-accent')} onClick={() => setSelectedQueue('all')}>Todas <span className="text-[10px] opacity-70">{totalVisible}</span></Button>
+          {columns.map(column => <Button key={column.key} size="sm" variant="ghost" aria-pressed={selectedQueue === column.key} className={cn('h-8 rounded-full px-3 text-xs', selectedQueue === column.key ? 'bg-wa-active text-wa-accent' : 'bg-wa-surface text-muted-foreground')} onClick={() => setSelectedQueue(column.key)}><column.icon size={13} />{column.label}<span className="text-[10px]">{itemsFor(column.key).length}</span></Button>)}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {columns.filter(column => selectedQueue === 'all' || (selectedQueue === 'archived' && !showArchived && period === 'today') || selectedQueue === column.key).map(column => {
+            const items = itemsFor(column.key);
+            const Icon = column.icon;
+            const compact = column.key === 'ordered' || column.key === 'paid';
+            const highlighted = dropTarget === column.key;
+            return <section key={column.key} aria-label={`${column.label}: ${items.length} conversas`} onDragOver={e => { if (dragPhone && canDrop(dragPhone, column.key)) { e.preventDefault(); setDropTarget(column.key); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null); }} onDrop={e => void dropConversation(e, column.key)} className={cn(highlighted && 'bg-wa-active ring-2 ring-inset ring-wa-accent')}>
+              <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-wa-panel px-4 py-2 text-xs font-semibold"><Icon size={14} className={cn(column.key === 'new' || column.key === 'in_service' ? 'text-wa-accent' : 'text-muted-foreground')} /><h2>{column.label}</h2><span className="ml-auto text-muted-foreground">{items.length}</span></header>
+              {loadingConvs && !convs.length ? <p className="p-4 text-center text-xs text-muted-foreground">Carregando conversas…</p> : !items.length ? <p className="px-4 py-5 text-xs text-muted-foreground">{search ? 'Nenhum resultado nesta etapa.' : highlighted ? 'Solte a conversa aqui.' : 'Nenhuma conversa nesta etapa.'}</p> : items.map((c, index) => {
+                const req = requests.find(r => r.phone === c.phone);
+                const older = !isStoreToday(c.last_message_at);
+                const startsOlder = older && (index === 0 || isStoreToday(items[index - 1]!.last_message_at));
+                return <Fragment key={c.phone}>
+                  {startsOlder && <p className="border-b bg-wa-surface px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Conversas anteriores</p>}
+                  <article draggable={column.key !== 'archived'} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.phone); setDragPhone(c.phone); }} onDragEnd={() => { setDragPhone(null); setDropTarget(null); }} className={cn('border-b transition-colors hover:bg-wa-surface', active === c.phone && 'bg-wa-active', cardBusy === c.phone && 'pointer-events-none opacity-60')}>
+                    <button type="button" className={cn('flex w-full gap-3 px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', compact ? 'py-2.5' : 'py-4')} onClick={() => openConversation(c.phone)} aria-label={`Abrir conversa com ${c.name || c.phone}`} aria-current={active === c.phone ? 'true' : undefined}>
+                      <span className={cn('grid shrink-0 place-items-center rounded-full bg-wa-avatar font-semibold text-wa-accent', compact ? 'h-9 w-9 text-sm' : 'h-12 w-12 text-lg')}>{(c.name || c.phone).trim().slice(0, 1).toUpperCase()}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2"><span className={cn('truncate', compact ? 'text-sm font-medium' : 'text-base font-semibold')}>{c.name || `+${c.phone}`}</span><time className={cn('shrink-0 text-[10px]', c.unread > 0 ? 'text-wa-accent' : 'text-muted-foreground')}>{messageTime(c.last_message_at)}</time></span>
+                        <span className="mt-1 flex items-start justify-between gap-2"><span className={cn('text-sm leading-5', compact ? 'line-clamp-1' : 'line-clamp-2', c.unread > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>{c.last_message || 'Nenhuma mensagem'}</span>{c.unread > 0 && <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-wa-accent px-1 text-[10px] font-bold text-wa-accent-foreground">{c.unread}</span>}</span>
+                        {!compact && <span className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">{needsStaffReply(c) && <span className="rounded bg-warning/10 px-1.5 py-0.5 text-warning">Aguardando resposta</span>}{c.assigned_name && <span>{c.assigned_name} · </span>}<Bot size={11} />{c.automation_paused ? 'Robô pausado' : 'Robô ativo'}</span>}
+                        {req && <span className="mt-2 block text-xs font-semibold text-warning">Conferir pedido · {brl(req.quoted_total)}</span>}
+                      </span>
+                    </button>
+                    {period === 'today' && column.key !== 'archived' && <div className="flex items-center justify-end gap-1 px-3 pb-2">
+                      {column.key === 'new' && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-wa-accent" disabled={cardBusy === c.phone} onClick={() => void runAction(c.phone, 'take', undefined, 'Atendimento assumido')}><UserRound size={13} /> Assumir</Button>}
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" title="Arquivar conversa" aria-label={`Arquivar conversa com ${c.name || c.phone}`} disabled={cardBusy === c.phone} onClick={() => void runAction(c.phone, 'finish', undefined, 'Conversa arquivada')}><Archive size={14} /></Button>
+                    </div>}
+                  </article>
+                </Fragment>;
+              })}
+            </section>;
+          })}
+        </div>
+      </aside>
+      {!active && <div className="wa-chat-canvas hidden min-w-0 flex-1 flex-col items-center justify-center border-b-4 border-b-wa-accent p-8 text-center md:flex">
+        <span className="mb-6 grid h-24 w-24 place-items-center rounded-full bg-wa-avatar text-wa-accent"><MessageCircle size={44} strokeWidth={1.3} /></span>
+        <h2 className="text-2xl font-semibold tracking-tight">Seu atendimento, mais simples</h2>
+        <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">Selecione uma conversa ao lado para responder, conferir pedidos e acompanhar o cliente.</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><Inbox size={14} /> Novos em destaque</span><span className="flex items-center gap-1.5"><ShoppingBag size={14} /> Pedidos integrados ao PDV</span></div>
+      </div>}
 
-    {active && <div className="fixed inset-0 z-50 flex justify-end bg-background/80 backdrop-blur-sm sm:p-3" onMouseDown={e => { if (e.target === e.currentTarget) setActive(null); }}>
-      <section role="dialog" aria-modal="true" aria-label={`Conversa com ${conv?.name || active}`} className="flex h-full w-full max-w-6xl flex-col overflow-hidden border bg-card shadow-2xl sm:rounded-2xl">
-        <header className="shrink-0 border-b bg-card p-3 sm:p-4">
+    {active && <div className="fixed inset-0 z-50 flex min-h-0 min-w-0 flex-1 bg-wa-panel md:static md:z-auto">
+      <section aria-label={`Conversa com ${conv?.name || active}`} className="flex h-full min-w-0 w-full flex-col overflow-hidden bg-wa-panel">
+        <header className="shrink-0 border-b bg-wa-surface p-3">
           <div className="flex items-center gap-2.5">
+            <Button variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="Voltar às conversas" onClick={() => setActive(null)}><ArrowLeft /></Button>
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground">{(conv?.name || active).trim().slice(0, 1).toUpperCase()}</span>
             <div className="min-w-0 flex-1"><h2 className="truncate font-bold">{conv?.name || `+${active}`}</h2><p className="truncate text-xs text-muted-foreground">+{active} · {windowOpen ? 'Janela de atendimento aberta' : 'Fora da janela de 24 h'}</p></div>
             <span className={cn('hidden rounded-full px-2.5 py-1 text-[11px] sm:inline-flex', windowOpen ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning')}>{windowOpen ? 'Pode responder' : 'Somente modelos aprovados'}</span>
-            <Button variant="outline" size="sm" className="lg:hidden" aria-pressed={showDetails} onClick={() => setShowDetails(v => !v)}><PanelRight /> Detalhes</Button>
+            <Button variant="outline" size="sm" aria-pressed={showDetails} onClick={() => setShowDetails(v => !v)}><PanelRight /> Detalhes</Button>
             <Button variant="ghost" size="icon" aria-label="Fechar conversa" onClick={() => setActive(null)}><X /></Button>
           </div>
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -430,18 +427,18 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
           <p className="mt-2 text-xs text-muted-foreground">{conv?.assigned_name || 'Sem responsável'} · Robô {conv?.automation_paused ? 'pausado durante o atendimento humano' : 'disponível'}</p>
         </header>
 
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_330px]">
-          <div className={cn('min-h-0 min-w-0 flex-col', showDetails ? 'hidden lg:flex' : 'flex')}>
+        <div className={cn("grid min-h-0 flex-1", showDetails && "2xl:grid-cols-[minmax(0,1fr)_300px]")}>
+          <div className={cn('min-h-0 min-w-0 flex-col', showDetails ? 'hidden 2xl:flex' : 'flex')}>
             {activeRequest && <div className="m-3 mb-0 shrink-0 rounded-xl border border-warning/30 bg-warning/10 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-bold text-warning">Pedido pronto para conferência</p><p className="text-xs text-muted-foreground">Confira os dados antes de enviar à cozinha.</p></div><span className="rounded-full bg-warning/15 px-2 py-1 font-mono text-xs font-bold text-warning">{brl(activeRequest.quoted_total)}</span></div>
               <details className="mt-2"><summary className="cursor-pointer text-xs font-semibold">Conferir dados do pedido</summary><pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-card p-2 text-xs">{JSON.stringify(activeRequest.request, null, 2)}</pre></details>
               <div className="mt-3 flex gap-2"><EditWhatsAppRequest key={activeRequest.id + activeRequest.quoted_total} id={activeRequest.id} request={activeRequest.request} whatsappName={conv?.name} onSaved={() => void loadRequests()} /><Button size="sm" disabled={busy} onClick={() => void accept(activeRequest.id, true)}>Confirmar e enviar</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void accept(activeRequest.id, false)}>Recusar pedido</Button></div>
             </div>}
             {!activeRequest && onBuildOrder && active && conv?.assigned_name && <div className="m-3 mb-0 shrink-0"><WhatsAppManualOrderCard phone={active} onBuildOrder={onBuildOrder} /></div>}
-            <div className="min-h-0 flex-1 overflow-y-auto bg-background/40 p-3 sm:p-5">
+            <div className="wa-chat-canvas min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
               <div className="mx-auto max-w-3xl space-y-2.5">
                 {!msgs.length && <p className="py-16 text-center text-sm text-muted-foreground">Nenhuma mensagem neste período.</p>}
-                {msgs.map(m => <div key={m.id} className={cn('max-w-[88%] rounded-2xl px-4 py-3 text-base leading-relaxed shadow-sm sm:max-w-[78%]', m.direction === 'in' ? 'rounded-tl-md border bg-card' : 'ml-auto rounded-tr-md border border-success/20 bg-success/10')}>
+                {msgs.map(m => <div key={m.id} className={cn('max-w-[92%] rounded-lg px-3 py-2 text-base leading-relaxed shadow-sm sm:max-w-[85%]', m.direction === 'in' ? 'rounded-tl-none bg-wa-incoming' : 'ml-auto rounded-tr-none bg-wa-outgoing')}>
                   <div className="whitespace-pre-wrap break-words">{m.body}</div>
                   <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
                     {m.source === 'auto' && 'automática · '}{m.sent_by_name && `${m.sent_by_name} · `}{m.source === 'phone' && 'pelo celular · '}{m.source === 'history' && 'importada · '}{new Date(m.provider_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
@@ -455,15 +452,15 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
                 <div ref={messagesEnd} />
               </div>
             </div>
-            {cfg && cfg.quick_replies.length > 0 && <div className="flex shrink-0 gap-1.5 overflow-x-auto border-t bg-card p-2.5">{cfg.quick_replies.map((q, i) => <Button key={i} variant="outline" size="sm" className="shrink-0" onClick={() => write(q)}>{q.slice(0, 38)}</Button>)}</div>}
-            <div className="flex shrink-0 items-end gap-2 border-t bg-card p-3">
-              <textarea aria-label="Mensagem" className="field max-h-40 min-h-12 flex-1 resize-y text-base" rows={1} maxLength={4000} value={text} onChange={e => write(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Escreva uma mensagem" />
-              <Button className="h-11" disabled={busy || !text.trim() || !status?.connected} onClick={() => void send()}><Send /> <span className="hidden sm:inline">Enviar</span></Button>
+            {cfg && cfg.quick_replies.length > 0 && <div className="flex shrink-0 gap-1.5 overflow-x-auto border-t bg-wa-panel px-3 py-2">{cfg.quick_replies.map((q, i) => <Button key={i} variant="outline" size="sm" className="shrink-0" onClick={() => write(q)}>{q.slice(0, 38)}</Button>)}</div>}
+            <div className="flex shrink-0 items-end gap-2 bg-wa-surface p-3">
+              <textarea aria-label="Mensagem" className="field max-h-40 min-h-12 flex-1 resize-y rounded-xl border-transparent bg-wa-panel text-base" rows={1} maxLength={4000} value={text} onChange={e => write(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Escreva uma mensagem" />
+              <Button aria-label="Enviar mensagem" className="h-11 rounded-full bg-wa-accent text-wa-accent-foreground hover:bg-wa-accent/90" disabled={busy || !text.trim() || !status?.connected} onClick={() => void send()}><Send /> <span className="hidden sm:inline">Enviar</span></Button>
               <Button className="h-11 w-11" size="icon" variant="outline" title="Enviar cardápio PDF" aria-label="Enviar cardápio PDF" disabled={!cfg?.business.pdfPath || busy} onClick={() => { void pdfFn({ data: { phone: active } }).then(() => toast.message('PDF na fila de envio')).catch(e => toast.error(e.message)); }}><FileText /></Button>
             </div>
           </div>
 
-          <aside className={cn('min-h-0 flex-col space-y-4 overflow-y-auto border-l bg-card p-4 text-sm', showDetails ? 'flex' : 'hidden lg:flex')}>
+          <aside className={cn('min-h-0 flex-col space-y-4 overflow-y-auto border-l bg-wa-panel p-4 text-sm', showDetails ? 'flex' : 'hidden')}>
             <WhatsAppCustomerCard phone={active} />
             <section className="space-y-2"><h3 className="font-bold">Notas internas</h3>{notes.map(n => <div key={n.id} className="rounded-lg border-l-2 border-l-warning bg-warning/5 p-2 text-xs">{n.body}<span className="mt-1 block text-muted-foreground">{n.author_name}</span></div>)}<textarea aria-label="Nota interna" className="field" value={note} onChange={e => setNote(e.target.value)} placeholder="Somente para a equipe" /><Button size="sm" variant="outline" disabled={!note.trim() || cardBusy === active} onClick={() => void action('note')}>Salvar nota interna</Button></section>
             <section className="space-y-2"><div className="flex items-center justify-between gap-2"><h3 className="font-bold">Pedidos deste cliente</h3><span className="text-xs text-muted-foreground">{linked.length}</span></div><ReceiptRegistration phone={active} onSaved={() => void loadMsgs(active)} />
@@ -477,5 +474,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
         </div>
       </section>
     </div>}
+    </div>
+    <details className="rounded-xl border bg-wa-panel p-3"><summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><ReceiptText size={16} /> Comprovantes e conferência de pagamento</summary><div className="mt-3"><ReceiptReview /></div></details>
   </section>;
 }

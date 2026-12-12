@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Interface semelhante ao WhatsApp Web
+- [x] Lista lateral de conversas, filtros das filas existentes e conversa integrada, com detalhes sob comando e navegação móvel.
+- [x] Busca, filtros, abertura, detalhes e retorno móvel conferidos na sessão autorizada em 1280×1800 e 390×844, sem envios; 15 testes existentes aprovados e build OK.
+- [ ] Publicar para atualizar a tela no site oficial; envio real não testado por se tratar somente de mudança visual.
+
 ## Autorização de promoções durante atendimento
 - [x] Acrescentar convite opcional à abertura do robô, sem novo disparo, sem insistência e sem alterar pedidos.
 - [x] Registrar comandos explícitos de aceite, recusa e cancelamento, com prova da mensagem e sincronização do cadastro de clientes.

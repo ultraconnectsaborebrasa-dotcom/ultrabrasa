@@ -31,6 +31,14 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-wa-panel: var(--wa-panel);
+  --color-wa-surface: var(--wa-surface);
+  --color-wa-active: var(--wa-active);
+  --color-wa-accent: var(--wa-accent);
+  --color-wa-accent-foreground: var(--wa-accent-foreground);
+  --color-wa-avatar: var(--wa-avatar);
+  --color-wa-incoming: var(--wa-incoming);
+  --color-wa-outgoing: var(--wa-outgoing);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -77,6 +85,15 @@
   --border: oklch(0.31 0.003 60);
   --input: oklch(0.34 0.003 60);
   --ring: oklch(0.72 0.18 50);
+  --wa-panel: oklch(0.205 0.015 225);
+  --wa-surface: oklch(0.25 0.015 225);
+  --wa-active: oklch(0.30 0.026 205);
+  --wa-accent: oklch(0.76 0.15 165);
+  --wa-accent-foreground: oklch(0.17 0.025 180);
+  --wa-avatar: oklch(0.31 0.035 190);
+  --wa-incoming: oklch(0.28 0.019 220);
+  --wa-outgoing: oklch(0.35 0.063 178);
+  --wa-canvas: oklch(0.17 0.015 220);
   --google-background: #131314;
   --google-border: #8E918F;
   --google-foreground: #E3E3E3;
@@ -179,3 +196,15 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .menu-card:hover img { transform: scale(1.07); }
 .menu-shine { background-image: linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--primary-foreground) 25%, transparent) 50%, transparent 70%); background-size: 200% 100%; animation: menu-shine 2.8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .menu-rise, .menu-pop, .menu-shine { animation: none; } .menu-card:hover, .menu-card:hover img { transform: none; } }
+
+/* Atendimento: superfícies independentes preservam o tema do PDV. */
+.wa-workspace { height: clamp(640px, calc(100dvh - 280px), 1200px); }
+.wa-chat-canvas {
+  background-color: var(--wa-canvas);
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--wa-avatar) 28%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.wa-interface { --ring: var(--wa-accent); }
+@media (max-width: 767px) {
+  .wa-workspace { height: max(600px, calc(100dvh - 250px)); }
+}
