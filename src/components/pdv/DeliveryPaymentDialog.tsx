@@ -69,7 +69,6 @@ export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier =
       <p className="text-xs text-muted-foreground">{awaitingStore ? 'Sem baixa de pagamento até a conferência da loja.' : 'A baixa será registrada somente ao confirmar o recebimento.'} A entrega não será concluída.</p></>}
     {courier && onResolved && order && <div className="space-y-2 border-t pt-3">
       {awaitingStore && <Button className="h-auto min-h-12 w-full whitespace-normal" disabled={busy} onClick={() => onResolved('customer_paid')}>Confirmar relato do cliente e continuar</Button>}
-      {!awaitingStore && <Button variant="outline" className="h-auto min-h-12 w-full whitespace-normal" disabled={busy} onClick={() => onResolved('not_received')}>Não recebi · confirmar pagamento pendente</Button>}
       <p className="text-xs text-muted-foreground">Depois de confirmar o recebimento ou sua resposta, você confirma a entrega em uma segunda etapa.</p>
     </div>}
     <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={busy} onClick={onClose}>Voltar</Button>{order && !awaitingStore && <Button className="h-auto min-h-12 whitespace-normal" disabled={busy || !selectedMethod} onClick={() => void confirm()}>{busy ? 'Salvando…' : 'Confirmar que recebi e dar baixa'}</Button>}</div>

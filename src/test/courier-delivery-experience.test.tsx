@@ -4,7 +4,7 @@ import { CourierDeliveryExperience } from '@/components/pdv/CourierDeliveryExper
 import { emptyDelivery, type Delivery, type DeliveryRoute } from '@/lib/delivery';
 
 vi.mock('@/components/pdv/CourierOperationsPanel', () => ({ CourierOperationsPanel: () => <div>Operação do mapa</div> }));
-vi.mock('@/components/pdv/DeliveryPaymentDialog', () => ({ DeliveryPaymentDialog: ({ onResolved, onClose }: { onResolved: (answer: string) => void; onClose: () => void }) => <div role="dialog" aria-label="Conferir recebimento"><button onClick={() => onResolved('payment_recorded')}>Confirmar que recebi e dar baixa</button><button onClick={() => onResolved('customer_paid')}>Cliente informou que já pagou · solicitar conferência</button><button onClick={() => onResolved('not_received')}>Não recebi · confirmar pagamento pendente</button><button onClick={onClose}>Voltar</button></div> }));
+vi.mock('@/components/pdv/DeliveryPaymentDialog', () => ({ DeliveryPaymentDialog: ({ onResolved, onClose }: { onResolved: (answer: string) => void; onClose: () => void }) => <div role="dialog" aria-label="Conferir recebimento"><button onClick={() => onResolved('payment_recorded')}>Confirmar que recebi e dar baixa</button><button onClick={() => onResolved('customer_paid')}>Cliente informou que já pagou · solicitar conferência</button><button onClick={onClose}>Voltar</button></div> }));
 vi.mock('@/lib/confirm-action', () => ({ confirmAction: vi.fn(async () => true) }));
 
 const route: DeliveryRoute = { id: 'route-1', name: 'Rota da manhã', courier_id: 'courier-1', created_at: '2026-11-19T12:00:00Z', origin: 'Base', distance_meters: null, duration_seconds: null };
@@ -57,15 +57,15 @@ describe('aplicativo de entregas do motoboy', () => {
     expect(onArrived).toHaveBeenCalledWith('a');
     expect(screen.getByRole('button', { name: 'Confirmar entrega' })).toBeInTheDocument();
   });
-  it('exige resposta e permite informar não recebido sem lançar pagamento', async () => {
+  it('voltar sem confirmar recebimento não finaliza a entrega', () => {
     const onDeliver = vi.fn();const onReceivePayment = vi.fn();
     render(<CourierDeliveryExperience deliveries={[{ ...delivery('a', 1, 'Em rota'), due: 19.9 }]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onReceivePayment={onReceivePayment} onDeliver={onDeliver} onProblem={vi.fn(async () => true)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
     expect(screen.queryByRole('button', { name: 'Finalizar entrega' })).not.toBeInTheDocument();
     expect(onDeliver).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Não recebi · confirmar pagamento pendente' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Finalizar entrega' }));
-    await waitFor(() => expect(onDeliver).toHaveBeenCalledWith('a', 'not_received'));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(screen.queryByRole('button', { name: 'Finalizar entrega' })).not.toBeInTheDocument();
+    expect(onDeliver).not.toHaveBeenCalled();
     expect(onReceivePayment).not.toHaveBeenCalled();
   });
   it('envia relato de pagamento do cliente junto da finalização sem receber pelo motoboy', async () => {
@@ -75,6 +75,7 @@ describe('aplicativo de entregas do motoboy', () => {
     expect(onDeliver).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cliente informou que já pagou · solicitar conferência' }));
     expect(onDeliver).not.toHaveBeenCalled();
+    expect(screen.queryByRole('option', { name: /Não recebi/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Finalizar entrega' }));
     await waitFor(() => expect(onDeliver).toHaveBeenCalledWith('a', 'customer_paid'));
     expect(onReceivePayment).not.toHaveBeenCalled();

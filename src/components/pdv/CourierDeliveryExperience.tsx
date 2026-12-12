@@ -225,7 +225,7 @@ export function CourierDeliveryExperience({
       <label className="space-y-2 text-sm">O que aconteceu com o pagamento?
         <select aria-label="Resposta sobre o recebimento" className="field w-full" value={receiptAnswer} disabled={busy || finishingBusy} onChange={event => setReceiptAnswer(event.target.value)}>
           <option value="">Selecione uma resposta</option>
-          {(finishing.due ?? 0) <= 0 || receiptAnswer === 'payment_recorded' ? <option value="payment_recorded">Pagamento já registrado no sistema</option> : <><option value="customer_paid">Cliente informou que pagou · conferir na loja</option><option value="not_received">Não recebi · manter pagamento pendente</option></>}
+          {(finishing.due ?? 0) <= 0 || receiptAnswer === 'payment_recorded' ? <option value="payment_recorded">Pagamento já registrado no sistema</option> : <option value="customer_paid">Cliente informou que já pagou · solicitar conferência</option>}
         </select>
       </label>
       {(finishing.due ?? 0) > 0 && <p className="text-sm text-muted-foreground">Recebimento confirmado. Confira a resposta e confirme a entrega. O relato do cliente fica para conferência da loja, sem baixa automática.</p>}

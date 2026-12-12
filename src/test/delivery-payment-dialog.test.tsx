@@ -16,6 +16,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('conferência manual de recebimento', () => {
+  it('não permite continuar sem recebimento ou relato do cliente', () => {
+    const onResolved = vi.fn();
+    render(<DeliveryPaymentDialog courier orderId="unassigned" onClose={vi.fn()} onResolved={onResolved} />);
+    expect(screen.queryByRole('button', { name: /Não recebi/ })).not.toBeInTheDocument();
+    expect(onResolved).not.toHaveBeenCalled();
+  });
   it('continua para finalizar só após salvar a forma recebida', async () => {
     const onResolved = vi.fn(); const onClose = vi.fn();
     render(<DeliveryPaymentDialog courier orderId="unassigned" onClose={onClose} onResolved={onResolved} />);
@@ -39,6 +45,7 @@ describe('conferência manual de recebimento', () => {
     render(<DeliveryPaymentDialog courier orderId="unassigned" onClose={vi.fn()} onResolved={onResolved} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cliente informou que já pagou · solicitar conferência' }));
     await waitFor(() => expect(onResolved).toHaveBeenCalledWith('customer_paid'));
+    expect(mocks.rpc).toHaveBeenCalledWith('report_delivery_customer_paid', { p_order_id: 'unassigned' });
     expect(mocks.pay).not.toHaveBeenCalled();
   });
   it('a loja mantém pendente quando não localiza o pagamento', async () => {
