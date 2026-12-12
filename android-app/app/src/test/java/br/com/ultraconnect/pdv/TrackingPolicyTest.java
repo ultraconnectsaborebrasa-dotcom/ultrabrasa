@@ -19,4 +19,11 @@ public class TrackingPolicyTest {
         assertFalse(TrackingPolicy.recent(939999, 1000000));
         assertFalse(TrackingPolicy.recent(1015001, 1000000));
     }
+    @Test public void keepsTheMostAccurateRecentPosition() {
+        assertTrue(TrackingPolicy.preferLocationValues(990000, 8, null, Float.NaN, 1000000));
+        assertFalse(TrackingPolicy.preferLocationValues(995000, 80, 990000L, 8, 1000000));
+        assertTrue(TrackingPolicy.preferLocationValues(995000, 5, 990000L, 8, 1000000));
+        assertFalse(TrackingPolicy.preferLocationValues(900000, 1, 990000L, 8, 1000000));
+        assertFalse(TrackingPolicy.preferLocationValues(995000, Float.NaN, 990000L, 8, 1000000));
+    }
 }

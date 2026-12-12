@@ -19,6 +19,7 @@ final class NativeApi {
             try (java.io.OutputStream output = connection.getOutputStream()) { output.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
             int status = connection.getResponseCode();
             if (status == 401) throw new Unauthorized();
+            if (status == 409) throw new ShiftRequired();
             if (status != 200) throw new java.io.IOException("Não foi possível conectar ao GPS (" + status + ").");
             try (InputStream input = connection.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[1024]; int count;
@@ -28,4 +29,5 @@ final class NativeApi {
         } finally { connection.disconnect(); }
     }
     static class Unauthorized extends java.io.IOException { Unauthorized() { super("Aparelho não autorizado; toque em Ativar localização na sua conta."); } }
+    static class ShiftRequired extends java.io.IOException { ShiftRequired() { super("A localização é obrigatória durante o turno. Registre a saída para desativar."); } }
 }

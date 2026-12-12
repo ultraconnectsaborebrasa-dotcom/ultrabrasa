@@ -37,7 +37,11 @@ export const Route = createFileRoute('/api/public/android/device')({
       p_secret_hash: await sha256(secret), p_action: value.action,
       ...(value.action === 'location' ? { p_latitude: value.latitude, p_longitude: value.longitude, p_accuracy: value.accuracy, p_observed_at: value.observedAt } : {}),
     });
-    if (error) return Response.json({ error: error.message === 'Localização inválida ou antiga' ? error.message : 'Aparelho sem autorização; vincule novamente.' }, { status: error.message === 'Localização inválida ou antiga' ? 400 : 401, headers });
+    if (error) {
+      const required = error.message === 'A localização é obrigatória durante o turno. Registre a saída para desativar.';
+      const invalid = error.message === 'Localização inválida ou antiga';
+      return Response.json({ error: required || invalid ? error.message : 'Aparelho sem autorização; vincule novamente.' }, { status: required ? 409 : invalid ? 400 : 401, headers });
+    }
     return Response.json(data, { headers });
   } } },
 });

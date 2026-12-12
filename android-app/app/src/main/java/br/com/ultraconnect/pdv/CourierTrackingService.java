@@ -32,16 +32,15 @@ public class CourierTrackingService extends Service {
     private volatile boolean approved;
     private boolean listening;
     private final LocationListener listener = new LocationListener() {
-        @Override public void onLocationChanged(Location location) { if (approved) latest = location; }
+        @Override public void onLocationChanged(Location location) { if (approved && TrackingPolicy.preferLocation(location, latest, System.currentTimeMillis())) latest = location; }
         @Override public void onProviderEnabled(String provider) { reconcileProviders(); }
         @Override public void onProviderDisabled(String provider) { reconcileProviders(); }
     };
     private Notification notification(String text) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        PendingIntent pause = PendingIntent.getService(this, 1, new Intent(this, CourierTrackingService.class).setAction(PAUSE), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("Ultraconnect · GPS do entregador").setContentText(text).setContentIntent(open)
-            .setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(null, "Pausar GPS", pause).build()).build();
+            .setContentTitle("Ultraconnect · localização obrigatória").setContentText(text).setContentIntent(open)
+            .setOngoing(true).setOnlyAlertOnce(true).build();
     }
     @Override public void onCreate() {
         super.onCreate();
@@ -53,10 +52,17 @@ public class CourierTrackingService extends Service {
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && PAUSE.equals(intent.getAction())) {
-            DeviceStore.paused(this, true);DeviceStore.consent(this, false); approved = false; stopListening();
             String secret = DeviceStore.secret(this);
-            worker.execute(() -> { try { NativeApi.post(new JSONObject().put("action", "pause"), secret); } catch (Exception ignored) {} });
-            stopSelf();
+            worker.execute(() -> {
+                try {
+                    NativeApi.post(new JSONObject().put("action", "pause"), secret);
+                    DeviceStore.paused(this, true);DeviceStore.consent(this, false); approved = false;
+                    main.post(this::stopListening);
+                    main.post(this::stopSelf);
+                } catch (NativeApi.ShiftRequired error) {
+                    main.post(() -> { if (!destroyed) getSystemService(NotificationManager.class).notify(ID, notification("GPS obrigatório até registrar a saída")); });
+                } catch (Exception ignored) { /* Keep collecting when deactivation cannot be confirmed. */ }
+            });
         }
         return START_NOT_STICKY;
     }
@@ -90,7 +96,7 @@ public class CourierTrackingService extends Service {
         catch (Exception error) {
             // No offline queue: stop acquisition until a fresh authorization check.
             approved = false;
-            main.post(() -> { if (!destroyed) { stopListening(); getSystemService(NotificationManager.class).notify(ID, notification("GPS pausado · aguardando conexão")); } });
+            main.post(() -> { if (!destroyed) { stopListening(); getSystemService(NotificationManager.class).notify(ID, notification("Sem conexão · tentando recuperar o GPS")); } });
         }
     }
     private void startListening() {
@@ -99,8 +105,8 @@ public class CourierTrackingService extends Service {
         try {
             boolean gps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED && manager.isProviderEnabled(LocationManager.GPS_PROVIDER);
             boolean network = manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
-            if (gps) manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 15000, 0, listener, Looper.getMainLooper());
-            if (network) manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 15000, 0, listener, Looper.getMainLooper());
+            if (gps) manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000, 0, listener, Looper.getMainLooper());
+            if (network) manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10000, 0, listener, Looper.getMainLooper());
             listening = gps || network;
         } catch (SecurityException error) { DeviceStore.consent(this, false); stopSelf(); }
     }

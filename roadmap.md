@@ -1,3 +1,10 @@
+## Localização obrigatória e Ponto/GPS moderno
+- [x] Impedir pausa pelo navegador, APK e funções protegidas enquanto houver turno aberto; saída desativa e apaga a posição ao vivo.
+- [x] Ativar automaticamente após a entrada, priorizar GPS de alta precisão e apresentar estado, horário e precisão sem controles ambíguos.
+- [x] Modernizar a área do entregador com navegação e cartões diretos, sem alterar entregas, recebimentos ou acertos.
+- [x] 18 testes web e 9 Android aprovados; banco validado em transação desfeita. Fluxo móvel real com conta fictícia confirmou entrada, precisão de 7 m, bloqueio e saída, sem erros ou overflow; dados removidos. APK v9 compilado, lint aprovado, alinhado e assinado com a mesma chave da v8, salvo em Arquivos.
+- [ ] Publicar o site, instalar a v9 e conferir GPS físico/bateria em aparelho real; depende da publicação e do aparelho.
+
 ## Rotas diretas e nova designação
 - [x] Mapa e designação no início, números maiores nos pontos, legenda e detalhes ao selecionar; controles adicionais recolhidos.
 - [x] Retirada individual por Administrador/Caixa com confirmação, motoboy esperado, auditoria e proteção de vendas/pagamentos/estoque.

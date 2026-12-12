@@ -1,6 +1,6 @@
 # Ultraconnect Entregas — Android
 
-Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema Ultraconnect já existente. A versão 1.7.0 (APK v8) conecta o GPS pela conta autorizada automaticamente, sem copiar códigos, mantendo o retorno seguro do Google e Entregas / Ponto e GPS / Meu acerto. Compilação, oito testes Android e lint verificados; instalação, Google externo e GPS físico continuam pendentes em aparelho real.
+Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema Ultraconnect já existente. A versão 1.8.0 (APK v9) torna a localização obrigatória durante o turno, sem copiar códigos, prioriza leituras recentes de maior precisão e mantém o retorno seguro do Google e Entregas / Ponto e GPS / Meu acerto. Instalação, Google externo, precisão e bateria continuam dependendo de aparelho real.
 
 ## O que o app usa
 
@@ -15,9 +15,9 @@ Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema U
 - As mudanças publicadas no site aparecem ao abrir ou recarregar o aplicativo, sem instalar outro APK. Alterações nativas do Android continuam exigindo uma nova compilação.
 - Mesmas contas, permissões, pedidos e rotas do site; não cria outro banco nem armazena uma cópia separada do PDV.
 - Internet necessária. A sessão de email e senha fica no WebView do aparelho, separada da sessão do navegador.
-- GPS nativo autorizado e vinculado ao próprio entregador, limitado ao turno aberto. Um serviço com aviso permanente e ação Pausar GPS continua fora da tela do aplicativo, sem depender do WebView. Não coleta antes da entrada, após a saída, durante falta de autorização/conexão ou depois da desativação.
+- GPS nativo autorizado e vinculado ao próprio entregador, obrigatório durante o turno aberto. O serviço tem aviso permanente sem ação de pausa; o navegador, o fragmento antigo e a função protegida rejeitam pausa enquanto houver turno aberto. A desativação manual aparece somente depois da saída. Fechar o aplicativo continua interrompendo o GPS.
 - Sem ponte JavaScript, acesso a arquivos ou tráfego sem HTTPS. Links externos de navegação, telefone e WhatsApp abrem no aplicativo correspondente.
-- Nome: Ultraconnect Entregas. Pacote: br.com.ultraconnect.entregas. Android 8 (API 26) ou superior; versão 1.3.0 (versionCode 4).
+- Nome: Ultraconnect Entregas. Pacote: br.com.ultraconnect.entregas. Android 8 (API 26) ou superior; versão atual 1.8.0 (versionCode 9).
 - O pacote é separado do APK geral anterior, portanto pode ser instalado sem desinstalar o Ultraconnect antigo.
 
 ## Gerar APK no Android Studio
@@ -41,12 +41,13 @@ O projeto inclui `app/google-services.json` do Firebase cadastrado para o pacote
 6. O retorno Google exige v4 e publicação da página /android-login. A v4 usa a mesma assinatura da v3 e pode atualizá-la sem desinstalar; versões com outra assinatura exigem reinstalação.
 
 ### Ativar GPS em segundo plano
-1. Na v8 (1.7.0), entre na sua conta de entregador: Minha localização conecta automaticamente o aparelho, sem mostrar código ou token.
-2. Se a conexão falhar, toque em Ativar localização na própria página. Versões anteriores precisam instalar a v8; o site atualizado não altera o código nativo dos APKs antigos.
-3. Autorize localização e notificações. Android 13+ pede separadamente. Localização Enquanto usa o app permite o serviço visível continuar em segundo plano; não é solicitada coleta oculta permanente.
-4. Registre a entrada. O serviço confere turno e autorização antes de coletar; não guarda uma fila de posições antigas.
-5. Pausar GPS no aviso, Desativar GPS na página e saída do turno interrompem o compartilhamento. O banco revalida desativação e saída em cada gravação; o aviso é encerrado na próxima conferência (aproximadamente 30 segundos, sujeito ao Android).
-6. Vínculos duram até 30 dias. Ao abrir a experiência, a conta autorizada renova o vínculo com uma capacidade de uso único interceptada antes de navegar; nunca enviada na URL HTTP nem copiada pelo usuário. A credencial local fica criptografada no Android Keystore e só permite GPS, não pedidos ou finanças. A pausa explícita permanece até uma reativação voluntária.
+1. Na v9 (1.8.0), entre na sua conta de entregador: Minha localização conecta automaticamente o aparelho, sem mostrar código ou token.
+2. Se a conexão falhar, toque em Ativar localização na própria página. Versões anteriores precisam instalar a v9; o site atualizado não altera o código nativo dos APKs antigos.
+3. Autorize localização precisa e notificações. Android 13+ pede separadamente. Localização Enquanto usa o app permite o serviço visível continuar em segundo plano; não é solicitada coleta oculta permanente.
+4. Registre a entrada. A página envia ativação explícita ao aparelho; o serviço confere turno e autorização antes de coletar e não guarda uma fila de posições antigas.
+5. Durante o turno, não existe Pausar GPS no aviso nem Desativar localização na página. Tentativas por versões antigas são conferidas no servidor e não interrompem a coleta. A saída desativa os aparelhos e remove a posição; depois dela, a desativação manual fica disponível.
+6. O GPS nativo é solicitado a cada cinco segundos e a rede a cada dez; uma leitura de rede menos precisa não substitui uma posição GPS recente melhor. Frequência de envio continua limitada pelas regras existentes. A precisão real depende do aparelho e do ambiente.
+7. Vínculos duram até 30 dias. A credencial local fica criptografada no Android Keystore e só permite GPS, não pedidos ou finanças. Fechar o aplicativo mantém a parada exigida; reabrir durante o turno retoma a recuperação.
 
 Android pode interromper serviços após Forçar parada, reiniciar o celular ou por restrições de bateria. Reabra o aplicativo nesses casos; não há coleta invisível nem reinício após boot.
 
@@ -68,8 +69,8 @@ Para distribuição própria, use uma chave de assinatura guardada fora do proje
 5. Teste botão Voltar, teclado, retorno de uma rota externa, falta de internet e persistência da sessão.
 
 ## Verificação desta entrega
-- `assembleRelease`, `testDebugUnitTest` e `lintRelease` concluídos com sucesso; testes de consentimento, turno e frescor de posição aprovados.
-- APK final sem modo de desenvolvimento, com assinatura v2/v3 e alinhamento verificados.
-- Vínculo único, bloqueio antes da entrada, posição fictícia lida pela interface, desativação e saída conferidos com entregador temporário. O domínio oficial está incorporado no APK.
-- Sessão real temporária restaurada em contexto nativo novo, com URL limpa e painel autorizado. Navegação, entrada, acerto e saída conferidos sem pedidos reais; conta/cadastro de teste removidos.
-- GPS físico, bateria, instalação e ida/volta ao Google em aparelho real ainda não verificados. O retorno nativo está implementado e requer publicação + instalação da v4; testes de cifra, uso único, outro aparelho e expiração passaram.
+- v9 (1.8.0, versionCode 9): `assembleRelease`, `testDebugUnitTest` e `lintRelease` concluídos; nove testes Android sem falhas, incluindo escolha da posição recente mais precisa.
+- APK final alinhado para páginas de 16 KB, assinatura válida e mesmo certificado SHA-256 da v8, permitindo atualização pela mesma identidade.
+- Dezoito testes web aprovados. Fluxo móvel com entregador fictício confirmou entrada, posição de 7 metros, ausência de desativação durante o turno, saída e liberação posterior, sem rolagem lateral nem erros de execução; dados fictícios removidos.
+- Verificação protegida em transação desfeita confirmou recusa de pausa nativa e autenticada com turno aberto, preservação da posição, encerramento na saída e pausa permitida depois.
+- Publicação, instalação, precisão real, bateria e restrições do fabricante ainda dependem de aparelho físico. Fechar o aplicativo continua interrompendo o GPS.

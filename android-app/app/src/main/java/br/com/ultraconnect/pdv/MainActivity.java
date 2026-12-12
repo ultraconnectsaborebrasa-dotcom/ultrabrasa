@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSafeBrowsingEnabled(true);
         settings.setGeolocationEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " UltraconnectEntregas/1.7");
+        settings.setUserAgentString(settings.getUserAgentString() + " UltraconnectEntregas/1.8");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
@@ -222,7 +222,7 @@ public class MainActivity extends Activity {
         if (requestCode == NATIVE_LOCATION_REQUEST) {
             if (permissionGeneration != gpsGeneration) return;
             if (hasLocationPermission()) activateGps();
-            else { DeviceStore.paused(this, true);showError("O GPS precisa da sua autorização. Você pode continuar usando os pedidos sem ativá-lo."); }
+            else { DeviceStore.paused(this, true);showError("A localização precisa é obrigatória durante o turno. Autorize o acesso ao GPS para continuar trabalhando."); }
             return;
         }
         if (requestCode == NOTIFICATION_REQUEST) {
@@ -238,11 +238,10 @@ public class MainActivity extends Activity {
 
     private void showGps() {
         if (DeviceStore.secret(this) == null) { showPair(); return; }
-        new AlertDialog.Builder(this).setTitle("GPS em segundo plano")
-            .setMessage("Ative somente na sua conta. A localização é enviada durante o turno aberto, inclusive com a tela bloqueada. O aviso permanente permite pausar; registrar a saída interrompe o GPS.")
-            .setPositiveButton("Ativar GPS", (dialog, which) -> activateGps())
-            .setNeutralButton("Pausar GPS", (dialog, which) -> pauseGps())
-            .setNegativeButton("Vincular outra conta", (dialog, which) -> showPair()).show();
+        new AlertDialog.Builder(this).setTitle("Localização do turno")
+            .setMessage("A localização precisa ficar ativa durante todo o turno e não pode ser pausada. Registre a saída em Ponto e GPS para encerrar; depois da saída, a desativação fica disponível na sua conta.")
+            .setPositiveButton("Ativar ou verificar GPS", (dialog, which) -> activateGps())
+            .setNegativeButton("Fechar", null).show();
     }
     private void showPair() {
         new AlertDialog.Builder(this).setTitle("Localização automática")
@@ -304,10 +303,27 @@ public class MainActivity extends Activity {
             .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CourierMessagingService.CHANNEL));
     }
     private void pauseGps() {
-        gpsGeneration++;
-        DeviceStore.paused(this, true);DeviceStore.consent(this, false); stopService(new Intent(this, CourierTrackingService.class));
         String secret = DeviceStore.secret(this);
-        if (secret != null) new Thread(() -> { try { NativeApi.post(new JSONObject().put("action", "pause"), secret); } catch (Exception ignored) {} }, "gps-pause").start();
+        if (secret == null) { showPair(); return; }
+        new Thread(() -> {
+            try {
+                NativeApi.post(new JSONObject().put("action", "pause"), secret);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    gpsGeneration++;
+                    DeviceStore.paused(this, true);DeviceStore.consent(this, false);
+                    stopService(new Intent(this, CourierTrackingService.class));
+                });
+            } catch (NativeApi.ShiftRequired error) {
+                runOnUiThread(() -> showNotice(error.getMessage()));
+            } catch (Exception error) {
+                runOnUiThread(() -> showError("Não foi possível confirmar a desativação. O GPS continua ativo; tente novamente."));
+            }
+        }, "gps-shift-check").start();
+    }
+    private void showNotice(String message) {
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this).setTitle("Localização do turno").setMessage(message).setPositiveButton("Entendi", null).show();
     }
     private void startGpsService() {
         if (!DeviceStore.consent(this) || !hasLocationPermission() || !getSystemService(NotificationManager.class).areNotificationsEnabled()) return;

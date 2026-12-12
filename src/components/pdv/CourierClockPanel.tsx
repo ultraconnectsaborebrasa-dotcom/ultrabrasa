@@ -67,8 +67,7 @@ export function CourierClockPanel() {
       !(await confirmAction(
         `${summary}Registrar a saída do ${COURIER_SHIFTS[shiftCode].label.toLowerCase()}? As entregas não concluídas voltarão para a loja designar novamente. Pagamentos não serão baixados automaticamente. A localização deixará de ser compartilhada.`,
       ))
-    )
-      return;
+    ) return;
     setBusy(`${action}:${shiftCode}`);
     try {
       const { error } = await supabase.rpc("clock_courier_shift", {
@@ -78,7 +77,7 @@ export function CourierClockPanel() {
       if (error) throw new Error(error.message);
       toast.success(
         action === "entry"
-          ? "Entrada registrada. O GPS autorizado retoma automaticamente; confira Ponto e GPS."
+          ? "Entrada registrada. Mantenha a localização ativada durante todo o turno."
           : "Turno encerrado. Entregas pendentes liberadas para a loja e localização desativada.",
       );
       await Promise.all([
@@ -95,36 +94,38 @@ export function CourierClockPanel() {
   }
 
   return (
-    <section aria-label="Ponto do entregador" className="mb-4 overflow-hidden rounded-2xl border bg-card shadow-sm">
-      <div className="flex items-center gap-3 border-b px-4 py-2.5">
-        <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Clock3 size={18} /></div>
-        <div className="min-w-0 flex-1"><h2 className="font-bold">Meu ponto</h2><p className="text-[11px] text-muted-foreground">Registros de hoje</p></div>
-        <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold">{brl(60)} <span className="font-normal text-muted-foreground">por turno</span></span>
+    <section aria-label="Ponto do entregador" className="overflow-hidden rounded-3xl border bg-card shadow-sm">
+      <div className="flex items-center gap-3 border-b px-5 py-4">
+        <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground"><Clock3 size={21} /></div>
+        <div className="min-w-0 flex-1"><p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Seu expediente</p><h2 className="text-lg font-black">Meu ponto</h2></div>
+        <span className="rounded-full bg-muted px-3 py-1.5 text-xs font-bold">{brl(60)} <span className="font-normal text-muted-foreground">/ turno</span></span>
       </div>
 
-      <div className={entry ? "p-3" : "p-4"}>
+      <div className="p-4 sm:p-5">
         {query.error && <p role="alert" className="mb-3 text-sm text-destructive">{query.error.message}</p>}
         {!now || query.isPending ? (
-          <div className="rounded-xl border bg-background p-4" role="status"><p className="text-sm text-muted-foreground">Carregando seu ponto…</p></div>
+          <div className="rounded-2xl bg-background p-5" role="status"><p className="text-sm text-muted-foreground">Carregando seu ponto…</p></div>
         ) : entry ? (
-          <article className="rounded-xl border bg-background p-3.5">
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1"><p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Ponto de hoje</p><h3 className="mt-0.5 font-bold">{shift.label}</h3></div>
-              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${isClosed ? "bg-success/10 text-success" : "bg-primary/10 text-primary"}`}>
-                {isClosed && <CheckCircle2 size={13} />}{isClosed ? "Concluído" : "Em andamento"}
+          <article>
+            <div className="flex items-center justify-between gap-3">
+              <div><p className="text-xs text-muted-foreground">Turno atual</p><h3 className="mt-0.5 text-xl font-black">{shift.label}</h3></div>
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${isClosed ? "bg-success/10 text-success" : "bg-primary/10 text-primary"}`}>
+                <span className={`size-2 rounded-full ${isClosed ? "bg-success" : "bg-primary"}`} />{isClosed ? "Concluído" : "Em andamento"}
               </span>
             </div>
-            <dl className={`mt-3 grid gap-2 ${isClosed ? "grid-cols-2" : ""}`}>
-              <div className="rounded-lg bg-muted/60 px-3 py-2"><dt className="text-[10px] text-muted-foreground">Entrada registrada</dt><dd className="mt-0.5 text-lg font-bold">{time(entry.entry_at)}</dd></div>
-              {isClosed && <div className="rounded-lg bg-success/10 px-3 py-2"><dt className="text-[10px] text-muted-foreground">Saída registrada</dt><dd className="mt-0.5 text-lg font-bold text-success">{time(entry.exit_at ?? "")}</dd></div>}
+            <dl className={`mt-4 grid gap-3 ${isClosed ? "grid-cols-2" : ""}`}>
+              <div className="rounded-2xl bg-background p-4"><dt className="text-[11px] font-medium text-muted-foreground">Entrada</dt><dd className="mt-1 text-3xl font-black tracking-tight">{time(entry.entry_at)}</dd></div>
+              {isClosed && <div className="rounded-2xl bg-success/10 p-4"><dt className="text-[11px] font-medium text-muted-foreground">Saída</dt><dd className="mt-1 text-3xl font-black tracking-tight text-success">{time(entry.exit_at ?? "")}</dd></div>}
             </dl>
-            {isOpen && <div className="mt-3"><Button className="w-full" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void clock("exit", shiftCode)}><LogOut size={15} />{busy === `exit:${shiftCode}` ? "Salvando…" : "Registrar saída"}</Button><p className="mt-2 text-center text-[10px] text-muted-foreground">Ao sair, a localização será desativada.</p></div>}
-            {isClosed && <p role="status" className="mt-3 flex items-center justify-center gap-1.5 text-xs text-success"><CheckCircle2 size={14} />Turno concluído e horários salvos.</p>}
+            {isOpen && <div className="mt-4"><Button className="h-12 w-full rounded-2xl" variant="outline" disabled={Boolean(busy)} onClick={() => void clock("exit", shiftCode)}><LogOut size={18} />{busy === `exit:${shiftCode}` ? "Salvando…" : "Registrar saída"}</Button><p className="mt-2.5 text-center text-xs text-muted-foreground">A saída encerra o turno e libera a desativação do GPS.</p></div>}
+            {isClosed && <p role="status" className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-success/10 p-3 text-sm font-semibold text-success"><CheckCircle2 size={17} />Turno concluído e horários salvos.</p>}
           </article>
         ) : (
-          <article className="rounded-xl border bg-background p-4">
-            <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Ponto de hoje</p><h3 className="mt-1 text-xl font-bold">{shift.label}</h3></div><span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">Não iniciado</span></div>
-            <div className="mt-4 rounded-xl border border-dashed p-4 text-center"><p className="text-sm text-muted-foreground">Registre seu horário para começar este turno.</p><Button className="mt-4 w-full sm:w-auto" size="lg" disabled={Boolean(busy)} onClick={() => void clock("entry", shiftCode)}><LogIn size={17} />{busy === `entry:${shiftCode}` ? "Salvando…" : "Bater ponto"}</Button></div>
+          <article className="text-center">
+            <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">Não iniciado</span>
+            <h3 className="mt-3 text-2xl font-black">{shift.label}</h3>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Bata o ponto para começar. A localização precisa ficar ativada até a saída.</p>
+            <Button className="mt-5 h-14 w-full rounded-2xl text-base font-bold" disabled={Boolean(busy)} onClick={() => void clock("entry", shiftCode)}><LogIn size={20} />{busy === `entry:${shiftCode}` ? "Salvando…" : "Bater ponto"}</Button>
           </article>
         )}
       </div>
