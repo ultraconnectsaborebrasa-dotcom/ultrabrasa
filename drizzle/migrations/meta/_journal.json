@@ -1121,6 +1121,13 @@
       "when": 1797095888305,
       "tag": "0159_normalize_whatsapp_permission_commands",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1797099396094,
+      "tag": "0160_restart_whatsapp_on_new_business_shift",
+      "breakpoints": true
     }
   ]
 }

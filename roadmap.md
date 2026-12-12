@@ -1,5 +1,10 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Robô em novo expediente
+- [x] Retomar na chegada de nova mensagem quando o pedido anterior está finalizado e pertence a expediente anterior; preservar pausas humanas, pedidos ativos e modo esgotado.
+- [x] Nove verificações transacionais aprovadas e revertidas; 47 testes do atendimento/controle aprovados. Tela autorizada confirmou robô ligado e modo esgotado preservados; build OK. Nenhuma mensagem real enviada.
+- [ ] Conferir uma nova mensagem da Ana no celular; a regra já está ativa, mas a recepção real depende do cliente voltar a chamar.
+
 ## Interface semelhante ao WhatsApp Web
 - [x] Lista lateral de conversas, filtros das filas existentes e conversa integrada, com detalhes sob comando e navegação móvel.
 - [x] Busca, filtros, abertura, detalhes e retorno móvel conferidos na sessão autorizada em 1280×1800 e 390×844, sem envios; 15 testes existentes aprovados e build OK.

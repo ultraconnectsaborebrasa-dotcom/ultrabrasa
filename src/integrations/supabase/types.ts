@@ -2351,6 +2351,17 @@ export type Database = {
         Returns: boolean
       }
       wa_auto_accept_request: { Args: { _id: string }; Returns: Json }
+      wa_can_restart_shift: {
+        Args: {
+          _active: boolean
+          _assigned: string
+          _confirmed: string
+          _inbound: string
+          _paused: boolean
+          _reason: string
+        }
+        Returns: boolean
+      }
       wa_claim_job: {
         Args: Record<PropertyKey, never>
         Returns: {
