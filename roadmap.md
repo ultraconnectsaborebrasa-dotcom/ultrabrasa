@@ -1,5 +1,9 @@
 # Correções PDV UltraBrasa (horário de pico)
 
+## Exportar contatos do WhatsApp
+- [x] Preparar todos os contatos cadastrados com os nomes recebidos do perfil, sem duplicar números; download VCF exclusivo do administrador, sem modificar cadastros ou enviar mensagens.
+- [x] Nove testes de nomes, números, paginação e autorização aprovados; download real de 1.770 contatos (183.458 bytes) pela tela administrativa, sem erros; 23 registros incompletos excluídos do arquivo. Build OK. Importação no celular depende do usuário; publicação necessária para o site oficial.
+
 ## Autorizações repetidas na impressão QZ
 - [x] Corrigir nome do algoritmo para SHA256, compatível com a assinatura do servidor, sem expor a chave privada ou alterar cupons.
 - [x] Permitir recuperar a assinatura na reconexão e distinguir assinatura disponível de confiança local no certificado.

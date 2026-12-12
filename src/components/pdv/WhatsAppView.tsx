@@ -29,6 +29,7 @@ import { autoPrintAcceptedOrder } from '@/lib/kitchen-print';
 import { WhatsAppManualOrderCard, blankManualOrder } from './WhatsAppManualOrderCard';
 import type { WhatsAppManualOrder } from '@/lib/whatsapp-manual-order';
 import { stableRefresh } from '@/lib/stable-refresh';
+import { WhatsAppContactExport } from './WhatsAppContactExport';
 
 type Conv = { phone: string; name: string | null; last_message: string | null; last_message_at: string; unread: number; last_inbound_at: string | null; attendance_status: string; assigned_name: string | null; automation_paused: boolean; awaiting_since: string | null };
 type Msg = { id: string; direction: string; source: string; kind: string; body: string | null; sent_by_name?: string | null; status: string; error: string | null; provider_at: string; order_id: string | null };
@@ -306,6 +307,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => { void checkStatus(); void loadConvs(); void loadCfg(); }}><RefreshCw /> Atualizar</Button>
         {isAdmin && status?.connected && <Button variant="outline" size="sm" disabled={busy} onClick={() => void syncHistory()}><History /> Importar</Button>}
+        {isAdmin && <WhatsAppContactExport />}
         {isAdmin && <Button variant="outline" size="sm" onClick={() => setShowCfg(v => !v)}><Settings2 /> Configurações</Button>}
       </div>
     </header>
