@@ -1,3 +1,8 @@
+## Rotas mais práticas
+- [x] Destacar escolha da próxima parada no aplicativo e sequência na loja, preservando chegada, recebimento e permissões.
+- [x] Computador e celular conferidos com entregas simuladas: segunda parada escolhida sem baixa, chegada bloqueia troca, recebimento obrigatório e sequência salva com mesmas entregas em solicitação interceptada; nenhum pedido real alterado. 27 testes aprovados e build OK.
+- [ ] Publicar para atualizar o site e o aplicativo; depende da autorização do responsável.
+
 ## GPS e recebimento obrigatório do motoboy
 - [x] Recuperar localização após ponto, falhas de conexão e mudança de provedor, preservando autorização e parada ao fechar.
 - [x] Exigir resposta de recebimento para finalizar, com validação protegida e sem baixa automática; chamadas antigas individuais e de rota bloqueadas para o entregador.

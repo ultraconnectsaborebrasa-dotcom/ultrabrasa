@@ -36,8 +36,11 @@ describe('aplicativo de entregas do motoboy', () => {
   });
 
   it('mantém a baixa manual na parada escolhida', async () => {
-    const { onDeliver } = renderExperience('Em rota');
+    const { onDeliver, onStart, onProblem } = renderExperience('Em rota');
     fireEvent.click(screen.getByRole('button', { name: /#102 · Cliente b/ }));
+    expect(onDeliver).not.toHaveBeenCalled();
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onProblem).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
     expect(screen.getByRole('button', { name: 'Finalizar entrega' })).toBeDisabled();
     expect(onDeliver).not.toHaveBeenCalled();

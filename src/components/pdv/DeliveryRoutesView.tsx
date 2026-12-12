@@ -63,15 +63,14 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   }
 
   return <div className="space-y-5">
+    <div className="rounded-2xl border bg-primary/5 p-4 sm:p-5"><div className="flex items-center gap-2 text-primary"><RouteIcon size={20} /><h3 className="font-bold">Organize a saída, acompanhe cada destino</h3></div><ol className="mt-4 grid gap-3 text-sm sm:grid-cols-3">{['Escolha as entregas e o motoboy', 'Defina a ordem antes de sair', 'Acompanhe e confirme cada entrega'].map((step, index) => <li key={step} className="flex items-center gap-2"><span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">{index + 1}</span><span>{step}</span></li>)}</ol></div>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
       <div className="flex items-center gap-3">
         <div className="rounded-lg bg-primary/10 p-2 text-primary"><Map size={20} /></div>
-        <div><h3 className="font-semibold">Mapa da cidade e equipe ao vivo</h3><p className="text-xs text-muted-foreground">Toque em uma moto para localizar o motoboy e ver as entregas dele.</p></div>
+        <div><h3 className="font-semibold">Mapa e equipe</h3><p className="text-xs text-muted-foreground">O mapa fica abaixo das rotas. Toque em uma moto para ver suas entregas.</p></div>
       </div>
       <Button variant="outline" size="sm" onClick={() => setMapOpen(open => !open)}>{mapOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{mapOpen ? 'Recolher mapa' : 'Abrir mapa e equipe'}</Button>
     </div>
-
-    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} />}
 
     <div className="grid grid-cols-3 gap-2 sm:max-w-xl">
       <div className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">Saídas de hoje</p><p className="mt-1 text-xl font-bold">{currentDeliveries.length}</p></div>
@@ -100,6 +99,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
       const isExpanded = activeExpanded === route.id;
       const courierName = couriers.find(driver => driver.id === route.courier_id)?.name ?? 'Sem entregador';
       const totals = routeTotals(stops);
+      const firstPending = stops.find(stop => canFinishDelivery(stop.status));
       const status = !open ? 'Concluída' : moving ? 'Saiu para entrega' : ready ? 'Pronta para sair' : waiting ? 'Aguardando preparo' : 'Em organização';
       return <article key={route.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="flex flex-wrap items-center gap-3 p-4">
@@ -111,18 +111,20 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
           <Button size="icon" variant="ghost" aria-label={`${isExpanded ? 'Recolher' : 'Ver'} entregas da ${route.name}`} onClick={() => setExpanded(isExpanded ? null : route.id)}>{isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</Button>
         </div>
 
+        {firstPending && <div className="mx-4 mb-4 flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">{stops.indexOf(firstPending) + 1}</span><div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-wide text-primary">Primeira pendente na sequência</p><p className="mt-1 break-words text-sm font-semibold">#{firstPending.number} · {firstPending.customer || 'Cliente'}</p><p className="mt-1 break-words text-xs text-muted-foreground">{firstPending.address.neighborhood} · {firstPending.address.street}, {firstPending.address.number}</p></div></div>}
         <div className="flex flex-wrap gap-2 border-t px-4 py-3">
           {open && ready && route.courier_id && <Button disabled={busy} onClick={() => onStart(route.id)}><Navigation size={16} />Iniciar rota</Button>}
           {open && <Button disabled={busy} variant={ready && route.courier_id ? 'outline' : 'default'} onClick={() => onFinish(route.id, route.name, 'Entregue')}><Check size={16} />Concluir entregas</Button>}
           {open && !route.courier_id && !courier && <Button variant="outline" onClick={() => onEdit({ id: route.id, name: route.name, courier: '', origin: route.origin, stops: stops.map(stop => stop.id) })}><UserRound size={16} />Atribuir entregador</Button>}
           <Button variant="outline" size="sm" onClick={() => openMaps(routeMapsLink(stops, route.origin))}><MapPin size={15} />Navegar</Button>
           <Button variant="outline" size="sm" onClick={() => printRoute(route, stops)}><Printer size={15} />Imprimir</Button>
-          {!courier && open && stops.every(stop => ['Aguardando preparo', 'Pronto para entrega'].includes(stop.status)) && <Button variant="ghost" size="sm" onClick={() => onEdit({ id: route.id, name: route.name, courier: route.courier_id ?? '', origin: route.origin, stops: stops.map(stop => stop.id) })}>Editar</Button>}
+          {!courier && open && stops.every(stop => ['Aguardando preparo', 'Pronto para entrega'].includes(stop.status)) && <Button variant="ghost" size="sm" onClick={() => onEdit({ id: route.id, name: route.name, courier: route.courier_id ?? '', origin: route.origin, stops: stops.map(stop => stop.id) })}><RouteIcon size={15} />Organizar ordem</Button>}
           {!courier && open && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onFinish(route.id, route.name, 'Cancelado')}><X size={15} />Cancelar</Button>}
           {stops.some(stop => stop.total !== null) && <span className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground"><CircleDollarSign size={15} />A receber: <b className="text-foreground">{brl(totals.cash + totals.card + totals.pix + totals.other)}</b></span>}
         </div>
 
-        {isExpanded && <ol className="space-y-3 border-t bg-muted/30 p-3 sm:p-4">{stops.map((stop, index) => <li key={stop.id} className="relative rounded-lg border bg-background p-4">
+        {isExpanded && <p className="border-t bg-muted/30 px-4 pt-4 text-xs text-muted-foreground">Siga a numeração. Antes de sair, use Organizar ordem para escolher quem vai primeiro.</p>}
+        {isExpanded && <ol className="space-y-3 bg-muted/30 p-3 sm:p-4">{stops.map((stop, index) => <li key={stop.id} className="relative rounded-lg border bg-background p-4">
           <div className="flex items-start gap-3">
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{index + 1}</span>
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">#{stop.number} · {stop.customer || 'Cliente'}</h4><span className="text-xs text-muted-foreground">{stop.status === 'Em rota' ? 'Saiu para entrega' : stop.status}</span></div><button className="mt-2 flex items-start gap-2 text-left text-sm hover:text-primary" onClick={() => openMaps(googleMapsLink(stop.address))}><MapPin size={16} className="mt-0.5 shrink-0 text-primary" /><span>{addressText(stop.address)}{stop.address.reference && <small className="mt-1 block text-muted-foreground">Referência: {stop.address.reference}</small>}</span></button></div>
@@ -144,6 +146,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
         </li>)}</ol>}
       </article>;
     })}</div>
+    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} />}
     {visibleRoutes.length > displayedRoutes.length && <div className="text-center"><Button variant="outline" onClick={() => setLimit(current => current + 20)}>Mostrar mais rotas · restam {visibleRoutes.length - displayedRoutes.length}</Button></div>}
   </div>;
 }

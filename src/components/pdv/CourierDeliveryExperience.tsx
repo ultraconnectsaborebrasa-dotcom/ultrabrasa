@@ -136,8 +136,34 @@ export function CourierDeliveryExperience({
       {mode === 'history' ? <CourierDeliveryHistory deliveries={deliveries} routes={routes} /> : !route ? <EmptyState title="Nenhum pedido designado" description="Quando a loja designar uma entrega, ela aparecerá aqui com o endereço e as paradas." /> : <>
         {partitioned.active.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1">{partitioned.active.map((item, index) => <Button key={item.id} size="sm" variant={item.id === route.id ? 'default' : 'outline'} className="shrink-0" onClick={() => { setRouteId(item.id); setStopId(null); }}><RouteIcon size={14} />Rota {index + 1} · {item.name}</Button>)}</div>}
 
-        <article className="overflow-hidden rounded-lg border bg-card shadow-lg">
-          <div className="border-b bg-primary/5 p-4">
+        <section aria-label="Escolher próxima entrega" className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ListOrdered size={21} /></span>
+            <div className="min-w-0 flex-1"><h3 className="font-bold">Paradas da rota</h3><p className="mt-1 text-sm text-muted-foreground">{activeArrival ? 'Chegada confirmada: finalize ou informe um problema antes de trocar.' : 'Qual entrega fazer primeiro? Toque no destino para escolher.'}</p></div>
+          </div>
+          <ol className="mt-4 flex snap-x gap-2 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible xl:grid-cols-3">{progress.ordered.map((stop, index) => {
+            const selected = stop.id === selectedStop?.id;
+            const done = stop.status === 'Entregue';
+            return <li key={stop.id} className="w-64 min-w-0 shrink-0 snap-start sm:w-auto">
+              <button type="button" aria-pressed={selected} disabled={Boolean(activeArrival && activeArrival.id !== stop.id)} title={activeArrival && activeArrival.id !== stop.id ? 'Conclua ou registre uma ocorrência na entrega já iniciada' : 'Escolher esta parada'} onClick={event => { setStopId(stop.id); event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }} className={`flex h-full w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:opacity-50 ${selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'bg-background hover:border-primary/50'}`}>
+                <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-bold ${done ? 'bg-success/10 text-success' : selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{done ? <Check size={18} /> : index + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide text-primary">{done ? 'Entregue' : selected ? 'Destino escolhido' : 'Escolher destino'}</span>
+                  <b className="mt-1 block truncate text-sm">#{stop.number} · {stop.customer || 'Cliente'}</b>
+                  <span className="mt-1 block text-sm font-medium">{stop.address.neighborhood || 'Bairro não informado'}</span>
+                  <span className="mt-0.5 block break-words text-xs text-muted-foreground">{stop.address.street}, {stop.address.number}</span>
+                  <span className="mt-2 block text-xs text-muted-foreground">{stop.status}</span>
+                  {softDrinkItems(stop.items).length > 0 && <span className="mt-1 block text-xs font-bold text-warning">Tem refrigerante</span>}
+                </span>
+                {selected && <Check size={16} className="shrink-0 text-primary" />}
+              </button>
+            </li>;
+          })}</ol>
+          <p className="mt-3 text-xs text-muted-foreground"><span className="sm:hidden">Deslize para ver os destinos. </span>Escolher um destino só abre seus dados. Não confirma chegada, entrega ou pagamento.</p>
+        </section>
+
+        <article className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <div className="border-b bg-primary/5 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <div><p className="text-[11px] font-bold uppercase  text-primary">Sua rota</p><h3 className="mt-1 font-bold">{route.name}</h3></div>
               <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusClass(courierRouteStatus(stops))}`}>{courierRouteStatus(stops)}</span>
@@ -147,9 +173,11 @@ export function CourierDeliveryExperience({
               <div className="rounded-lg bg-background/80 p-2.5"><b className="block text-xl">{progress.delivered}</b><span className="text-[10px] text-muted-foreground">entregues</span></div>
               <div className="rounded-lg bg-background/80 p-2.5"><b className="block text-xl">{Math.max(0, stops.length - progress.delivered)}</b><span className="text-[10px] text-muted-foreground">restantes</span></div>
             </div>
+            <div role="progressbar" aria-label="Progresso da rota" aria-valuemin={0} aria-valuemax={stops.length} aria-valuenow={progress.delivered} className="mt-3 h-1.5 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${stops.length ? progress.delivered / stops.length * 100 : 0}%` }} /></div>
           </div>
 
           {selectedStop && <div className="p-4 sm:p-5">
+            {canFinishDelivery(selectedStop.status) && <ol aria-label="Etapas da entrega" className="mb-5 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold"><li className="rounded-lg bg-primary/10 px-1 py-2 text-primary">1 · Navegar</li><li className={`rounded-lg px-1 py-2 ${selectedStop.arrived_at ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>2 · Cheguei</li><li className="rounded-lg bg-muted px-1 py-2 text-muted-foreground">3 · Receber e finalizar</li></ol>}
             <div className="flex items-center gap-2 text-xs font-bold text-primary"><Navigation size={15} /><span>{canFinishDelivery(selectedStop.status) ? 'PRÓXIMA PARADA' : 'PARADA CONCLUÍDA'}</span><span className="ml-auto text-muted-foreground">{selectedStop.position || progress.ordered.indexOf(selectedStop) + 1} de {stops.length}</span></div>
             <div className="mt-3 flex items-start justify-between gap-3">
               <div><h3 className="text-2xl font-black ">{selectedStop.customer || 'Cliente'}</h3><p className="mt-0.5 text-sm text-muted-foreground">Pedido #{selectedStop.number}</p></div>
@@ -183,23 +211,6 @@ export function CourierDeliveryExperience({
             </div>
           </div>}
         </article>
-
-        <section className="rounded-lg border bg-card p-4">
-          <div className="flex items-center gap-2"><ListOrdered size={18} className="text-primary" /><div><h3 className="font-bold">Paradas da rota</h3><p className="text-xs text-muted-foreground">Toque em uma parada para ver os dados e as ações.</p></div></div>
-          <ol className="mt-5 space-y-0">{progress.ordered.map((stop, index) => {
-            const selected = stop.id === selectedStop?.id;
-            const done = stop.status === 'Entregue';
-            return <li key={stop.id} className="relative flex gap-3 pb-4 last:pb-0">
-              {index < progress.ordered.length - 1 && <span aria-hidden="true" className={`absolute bottom-0 left-[15px] top-8 w-0.5 ${done ? 'bg-success/40' : 'bg-border'}`} />}
-              <span className={`z-10 grid size-8 shrink-0 place-items-center rounded-full border-2 text-xs font-black ${done ? 'border-success bg-success text-background' : selected ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground'}`}>{done ? <Check size={15} /> : index + 1}</span>
-              <button type="button" aria-pressed={selected} disabled={Boolean(activeArrival && activeArrival.id !== stop.id)} title={activeArrival && activeArrival.id !== stop.id ? 'Conclua ou registre uma ocorrência na entrega já iniciada' : 'Escolher esta parada'} onClick={() => setStopId(stop.id)} className={`min-w-0 flex-1 rounded-lg border p-3 text-left transition-all disabled:opacity-50 ${selected ? 'border-primary bg-primary/5 shadow-sm' : 'bg-background hover:border-primary/50'}`}>
-                <span className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate text-sm">#{stop.number} · {stop.customer || 'Cliente'}</b><span className={`text-[10px] font-semibold ${done ? 'text-success' : 'text-muted-foreground'}`}>{stop.status === 'Em rota' ? 'Em rota' : stop.status}</span></span>
-                <span className="mt-1 block truncate text-xs text-muted-foreground">{stop.address.street}, {stop.address.number} · {stop.address.neighborhood}</span>
-                {softDrinkItems(stop.items).length > 0 && <span className="mt-1 block text-xs font-bold text-warning">Tem refrigerante</span>}
-              </button>
-            </li>;
-          })}</ol>
-        </section>
 
         <details open={operationsOpen} onToggle={event => setOperationsOpen(event.currentTarget.open)} className="group rounded-lg border bg-card p-4">
           <summary className="flex cursor-pointer list-none items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary"><Map size={18} /></span><span className="min-w-0 flex-1"><b className="block text-sm">{showMarmitas ? 'Mapa e carga' : 'Mapa das entregas'}</b><span className="text-xs text-muted-foreground">Abra somente quando precisar usar.</span></span><ChevronDown size={17} className="transition-transform group-open:rotate-180" /></summary>
