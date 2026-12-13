@@ -1156,6 +1156,13 @@
       "when": 1797106587403,
       "tag": "0164_require_location_during_courier_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1797122000928,
+      "tag": "0165_promotion_invitation_after_order_acceptance",
+      "breakpoints": true
     }
   ]
 }

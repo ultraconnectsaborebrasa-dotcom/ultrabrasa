@@ -46,7 +46,7 @@
 - [ ] Publicar para atualizar a tela no site oficial; envio real não testado por se tratar somente de mudança visual.
 
 ## Autorização de promoções durante atendimento
-- [x] Acrescentar convite opcional à abertura do robô, sem novo disparo, sem insistência e sem alterar pedidos.
+- [x] Convite opcional somente após o aceite do pedido, junto da confirmação; abertura e montagem sem promoções, sem novo disparo e sem alterar pedidos.
 - [x] Registrar comandos explícitos de aceite, recusa e cancelamento, com prova da mensagem e sincronização do cadastro de clientes.
 - [x] Validar testes, armazenamento protegido e processamento com mensagens simuladas; teste transacional desfeito confirmou convite único, aceite, recusa, cancelamento e proteção contra mensagem antiga. Nenhuma mensagem real enviada.
 - [ ] Publicar e conferir convite/resposta em um celular real; depende da publicação e do aparelho do usuário.
