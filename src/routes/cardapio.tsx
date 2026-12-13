@@ -101,8 +101,12 @@ function CardapioPage() {
 
   return (
     <div className="menu-page menu-premium min-h-screen bg-background text-foreground">
-      {s?.freeDeliveryEunapolis && <div className="menu-delivery-bar border-b border-primary/20 px-4 py-2 text-center text-xs font-bold text-primary sm:text-sm">
-        <span className="inline-flex items-center gap-2"><Truck className="h-4 w-4" />Entrega grátis em Eunápolis<span className="hidden text-muted-foreground sm:inline">· peça pelo celular, sem complicação</span></span>
+      {s?.freeDeliveryEunapolis && <div aria-label="Promoção de entrega grátis" className="menu-delivery-bar border-b border-primary/40 px-4 py-3 text-center text-primary">
+        <div className="relative z-10 mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          <span className="menu-delivery-badge inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-primary-foreground"><Sparkles aria-hidden="true" className="h-3.5 w-3.5" />Promoção</span>
+          <span className="inline-flex items-center gap-2 text-sm font-extrabold sm:text-lg"><Truck aria-hidden="true" className="h-5 w-5 shrink-0" />Entrega grátis em Eunápolis</span>
+          <span className="hidden text-xs font-semibold text-muted-foreground sm:inline">Seu pedido na porta. Frete por nossa conta.</span>
+        </div>
       </div>}
 
       <header className="menu-premium-header sticky top-0 z-30 border-b border-border/70 bg-background/90 backdrop-blur-2xl">
