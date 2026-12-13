@@ -336,7 +336,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
     </div>}
 
     <div className="wa-workspace flex min-h-0 flex-1 overflow-hidden rounded-lg border bg-wa-panel shadow-sm">
-      <aside aria-label="Lista de conversas" className="wa-conversations flex min-h-0 w-full shrink-0 flex-col border-r md:w-[320px] xl:w-[360px]">
+      <aside aria-label="Lista de conversas" className="wa-conversations flex min-h-0 w-full shrink-0 flex-col border-r md:w-[42%] md:min-w-[360px] md:max-w-[480px] xl:w-[40%]">
     <div className="flex flex-wrap items-center gap-1.5 border-b bg-wa-panel px-3 py-2">
       <div className="flex rounded-lg bg-background p-1">
         <Button size="sm" variant={period === 'today' ? 'secondary' : 'ghost'} aria-pressed={period === 'today'} onClick={() => changePeriod('today')}>Hoje</Button>
