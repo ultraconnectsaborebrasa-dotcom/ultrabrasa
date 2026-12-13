@@ -341,3 +341,12 @@ button:active:not(:disabled) { transform: translateY(1px); }
 @media (max-width: 767px) {
   .wa-interface { min-height: 520px; }
 }
+
+/* Produto aberto: ampliação suave, mantendo a descrição inteira legível. */
+.menu-detail-trigger { cursor: zoom-in; }
+.menu-detail-trigger:focus-visible { outline: 3px solid var(--primary); outline-offset: -5px; }
+@keyframes menu-detail-zoom { from { transform: scale(.92); opacity: .6; } to { transform: scale(1); opacity: 1; } }
+.menu-detail-photo { animation: menu-detail-zoom 480ms cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .menu-detail-photo, .menu-product-dialog { animation: none !important; }
+}

@@ -6,6 +6,7 @@ import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { getPublicCatalog } from '@/lib/catalog.functions';
 import { catalogEditorialProducts, catalogSpotlight, catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Brand } from '@/components/pdv/Brand';
 import { brl } from '@/lib/pdv-store';
 import { checkoutDrinkRecommendations } from '@/lib/order-beverages';
@@ -40,6 +41,7 @@ function CardapioPage() {
   const [activeCategory, setActiveCategory] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const s = data.settings;
   const stockExhausted = data.stockExhausted;
 
@@ -97,6 +99,7 @@ function CardapioPage() {
   const heroTitle = spotlight === 'lunch' ? 'Marmita do Dia. Seu almoço na brasa.' : spotlight === 'burgers' ? 'Hambúrgueres na brasa. Escolha o seu.' : 'Seu favorito está aqui.';
   const heroDescription = dailyBanner ? dailyBanner.description : spotlight === 'burgers' ? 'Escolha seu hambúrguer. Pedidos a partir das 16h e preparo às 18h.' : 'Escolha seu favorito, monte o pedido e confirme pelo WhatsApp.';
   const currentCategory = activeCategory || (groups[0] ? slug(groups[0][0]) : '');
+  const selectedProduct = data.products.find(product => product.id === selectedId);
   const hasHighlights = featured.length > 0 || Boolean(data.dailyOffer?.active && marmitasVisible);
 
   return (
@@ -142,6 +145,7 @@ function CardapioPage() {
               </div>
             </div>
             <div className="menu-hero-image menu-premium-visual menu-gold-halo relative order-first min-h-[285px] overflow-hidden sm:min-h-[390px] lg:order-none lg:min-h-full">
+              {!dailyBanner && heroProduct && <button type="button" aria-label={`Ver detalhes de ${heroProduct.name}`} onClick={() => setSelectedId(heroProduct.id)} className="menu-detail-trigger absolute inset-0 z-10 rounded-[2rem]" />}
               <MenuImage src={heroProduct?.image} alt={heroProduct?.name ?? 'Sabor e Brasa'} eager className="absolute inset-0 h-full w-full object-cover" />
               <div className="menu-premium-photo-shade absolute inset-0" />
               <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-2 text-xs font-extrabold text-primary shadow-glow backdrop-blur-xl sm:right-6 sm:top-6"><Sparkles className="h-4 w-4" />{spotlight === 'lunch' ? 'Marmita do Dia · 08h–14h' : spotlight === 'burgers' ? 'Hambúrgueres em destaque' : 'Escolha da casa'}</div>
@@ -173,7 +177,7 @@ function CardapioPage() {
               <div className="menu-feature-overlay absolute inset-0" />
               <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-extrabold text-primary-foreground"><Flame className="h-3.5 w-3.5" />Marmita do dia</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">Oferta de hoje</p><h3 className="font-display text-3xl font-extrabold">{data.dailyOffer.title}</h3><p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{data.dailyOffer.description}</p><div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><b className="font-display text-3xl text-primary">{brl(data.dailyOffer.price)}</b><span className="flex items-center gap-1 text-sm font-bold">Conhecer a marmita<ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span></div></div>
             </Link>}
-            {featured.map((product, index) => <FeaturedProductCard key={product.id} product={product} index={index} qty={inCart(product.id)} canOrder={canAdd(product)} orderingDisabled={stockExhausted} onAdd={() => add(product)} />)}
+            {featured.map((product, index) => <FeaturedProductCard key={product.id} product={product} index={index} qty={inCart(product.id)} canOrder={canAdd(product)} orderingDisabled={stockExhausted} onAdd={() => add(product)} onDetails={() => setSelectedId(product.id)} />)}
           </div>
         </section>}
 
@@ -198,12 +202,32 @@ function CardapioPage() {
         {visibleGroups.map(([category, items], categoryIndex) => <section key={category} id={slug(category)} className="scroll-mt-40 pt-12" aria-labelledby={`${slug(category)}-title`}>
           <div className="mb-5 flex items-end gap-3"><span className="mb-1 hidden font-display text-sm font-bold text-primary/60 sm:inline">{String(categoryIndex + 1).padStart(2, '0')}</span><div><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary">Explore e escolha</p><h2 id={`${slug(category)}-title`} className="mt-1 font-display text-3xl font-extrabold sm:text-4xl">{category}</h2></div><span className="mb-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-bold text-muted-foreground">{items.length} {items.length === 1 ? 'opção' : 'opções'}</span><span className="mb-2 h-px flex-1 bg-gradient-to-r from-border to-transparent" /></div>
           <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
-            {items.map((product, index) => <ProductCard key={product.id} index={index} product={product} scheduled={now !== null && catalogScheduleAvailable(product.category, s, now)} orderingDisabled={stockExhausted} qty={inCart(product.id)} onAdd={() => add(product)} />)}
+            {items.map((product, index) => <ProductCard key={product.id} index={index} product={product} scheduled={now !== null && catalogScheduleAvailable(product.category, s, now)} orderingDisabled={stockExhausted} qty={inCart(product.id)} onAdd={() => add(product)} onDetails={() => setSelectedId(product.id)} />)}
           </div>
         </section>)}
 
         {searching && resultCount === 0 && <div className="py-16 text-center"><span className="mx-auto grid size-16 place-items-center rounded-full bg-secondary text-muted-foreground"><Search className="h-7 w-7" /></span><h2 className="mt-4 font-display text-2xl font-bold">Nada encontrado por aqui</h2><p className="mt-2 text-muted-foreground">Tente outro nome ou explore todas as categorias.</p><Button variant="outline" className="mt-5 rounded-full" onClick={() => setSearch('')}>Ver cardápio completo</Button></div>}
       </main>
+      <Dialog open={Boolean(selectedProduct)} onOpenChange={value => { if (!value) setSelectedId(null); }}>
+        <DialogContent className="menu-product-dialog max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-2xl gap-0 overflow-y-auto rounded-[1.75rem] border-primary/30 p-0 [&>button]:z-20 [&>button]:rounded-full [&>button]:bg-background/90 [&>button]:p-2" >
+          {selectedProduct && <>
+            <div className="menu-gold-halo relative aspect-[4/3] overflow-hidden rounded-t-[1.75rem] bg-muted sm:aspect-[16/10]">
+              <MenuImage src={selectedProduct.image} alt={selectedProduct.name} className="menu-detail-photo h-full w-full object-cover" />
+            </div>
+            <div className="p-5 sm:p-7">
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.16em] text-primary">{selectedProduct.category}</p>
+              <DialogTitle className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{selectedProduct.name}</DialogTitle>
+              <DialogDescription className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">{selectedProduct.description?.trim() || 'Este produto ainda não tem descrição cadastrada.'}</DialogDescription>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
+                <span className="font-display text-3xl font-extrabold text-primary">{brl(selectedProduct.price)}</span>
+                <Button disabled={!canAdd(selectedProduct)} className="menu-cta rounded-full px-6" onClick={() => { add(selectedProduct); setSelectedId(null); }}>
+                  <Plus className="h-4 w-4" />{canAdd(selectedProduct) ? 'Adicionar ao pedido' : stockExhausted ? 'Pedidos pausados' : !selectedProduct.available ? 'Esgotado' : 'Fora do horário'}
+                </Button>
+              </div>
+            </div>
+          </>}
+        </DialogContent>
+      </Dialog>
       <CatalogCheckout cart={cart} setCart={setCart} open={open} setOpen={setOpen} orderingDisabled={stockExhausted} drinks={drinks} />
     </div>
   );
@@ -220,17 +244,19 @@ function MenuStep({ number, icon, title, text }: { number: string; icon: ReactNo
   return <li className="menu-step group relative overflow-hidden rounded-2xl border border-border/80 bg-background/45 p-4 sm:p-5"><span className="absolute right-3 top-1 font-display text-5xl font-extrabold text-secondary/80">{number}</span><span className="menu-step-icon grid size-11 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">{icon}</span><h3 className="mt-4 font-display font-extrabold">{title}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{text}</p></li>;
 }
 
-function FeaturedProductCard({ product, index, qty, canOrder, orderingDisabled, onAdd }: { product: CatalogProduct; index: number; qty: number; canOrder: boolean; orderingDisabled: boolean; onAdd: () => void }) {
+function FeaturedProductCard({ product, index, qty, canOrder, orderingDisabled, onAdd, onDetails }: { product: CatalogProduct; index: number; qty: number; canOrder: boolean; orderingDisabled: boolean; onAdd: () => void; onDetails: () => void }) {
   return <article style={{ animationDelay: `${index * 80}ms` }} className="menu-feature-card menu-premium-feature menu-gold-halo menu-rise group relative min-h-[390px] min-w-[84vw] snap-start overflow-hidden rounded-[1.75rem] border border-primary/30 bg-card sm:min-w-[380px] md:min-w-0">
+    <button type="button" aria-label={`Ver detalhes de ${product.name}`} onClick={onDetails} className="menu-detail-trigger absolute inset-0 z-10 rounded-[1.75rem]" />
     <MenuImage src={product.image} alt={product.name} className="absolute inset-0 h-full w-full object-cover" />
     <div className="menu-feature-overlay absolute inset-0" />
-    <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-1.5 text-xs font-extrabold text-primary backdrop-blur-xl"><Sparkles className="h-3.5 w-3.5" />Destaque da casa</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{product.category}</p><h3 className="line-clamp-2 font-display text-3xl font-extrabold">{product.name}</h3>{product.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>}<div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><b className="font-display text-3xl text-primary">{brl(product.price)}</b>{canOrder ? <Button onClick={onAdd} className="menu-cta menu-buy-pulse rounded-full px-5" aria-label={`Adicionar destaque ${product.name}`}><Plus className="h-4 w-4" />{qty ? `Adicionar mais · ${qty}` : 'Quero este'}</Button> : <span className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground">{orderingDisabled ? 'Pedidos pausados' : !product.available ? 'Esgotado' : 'Fora do horário'}</span>}</div></div>
+    <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-1.5 text-xs font-extrabold text-primary backdrop-blur-xl"><Sparkles className="h-3.5 w-3.5" />Destaque da casa</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{product.category}</p><h3 className="line-clamp-2 font-display text-3xl font-extrabold">{product.name}</h3>{product.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>}<div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><b className="font-display text-3xl text-primary">{brl(product.price)}</b>{canOrder ? <Button onClick={onAdd} className="menu-cta menu-buy-pulse relative z-20 rounded-full px-5" aria-label={`Adicionar destaque ${product.name}`}><Plus className="h-4 w-4" />{qty ? `Adicionar mais · ${qty}` : 'Quero este'}</Button> : <span className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground">{orderingDisabled ? 'Pedidos pausados' : !product.available ? 'Esgotado' : 'Fora do horário'}</span>}</div></div>
   </article>;
 }
 
-function ProductCard({ product: p, index, scheduled, orderingDisabled, qty, onAdd }: { product: CatalogProduct; index: number; scheduled: boolean; orderingDisabled: boolean; qty: number; onAdd: () => void }) {
+function ProductCard({ product: p, index, scheduled, orderingDisabled, qty, onAdd, onDetails }: { product: CatalogProduct; index: number; scheduled: boolean; orderingDisabled: boolean; qty: number; onAdd: () => void; onDetails: () => void }) {
   const canOrder = p.available && scheduled && !orderingDisabled;
-  return <article style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }} className={`menu-product menu-premium-product menu-rise group flex min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-border bg-card ${canOrder ? '' : 'opacity-60'}`}>
+  return <article style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }} className={`menu-product menu-premium-product menu-rise group relative flex min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-border bg-card ${canOrder ? '' : 'opacity-60'}`}>
+    <button type="button" aria-label={`Ver detalhes de ${p.name}`} onClick={onDetails} className="menu-detail-trigger absolute inset-0 z-10 rounded-[1.35rem]" />
     <div className="relative aspect-[1.08] overflow-hidden bg-muted">
       <MenuImage src={p.image} alt={p.name} className="h-full w-full object-cover" />
       <div className="menu-product-shade absolute inset-0" />
@@ -243,7 +269,7 @@ function ProductCard({ product: p, index, scheduled, orderingDisabled, qty, onAd
       {p.description && <p className="mt-1.5 line-clamp-2 min-h-8 text-[11px] leading-relaxed text-muted-foreground sm:min-h-10 sm:text-xs">{p.description}</p>}
       <div className="mt-auto flex min-h-12 items-end justify-between gap-2 pt-3">
         <span className="font-display text-lg font-extrabold text-primary sm:text-xl">{brl(p.price)}</span>
-        {canOrder ? <Button onClick={onAdd} aria-label={`Adicionar ${p.name}`} size="icon" className="menu-add-button menu-cta menu-buy-pulse size-10 shrink-0 rounded-full shadow-glow sm:size-11"><Plus className="h-5 w-5" /></Button> : <span className="pb-1 text-[10px] font-bold text-muted-foreground">No momento, indisponível</span>}
+        {canOrder ? <Button onClick={onAdd} aria-label={`Adicionar ${p.name}`} size="icon" className="menu-add-button menu-cta menu-buy-pulse relative z-20 size-10 shrink-0 rounded-full shadow-glow sm:size-11"><Plus className="h-5 w-5" /></Button> : <span className="pb-1 text-[10px] font-bold text-muted-foreground">No momento, indisponível</span>}
       </div>
     </div>
   </article>;
