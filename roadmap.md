@@ -1,3 +1,9 @@
+## WhatsApp com proporções mais práticas
+- [x] Reduzir cabeçalhos, lista e mensagens; conversa ocupa o espaço disponível com rolagem própria.
+- [x] Agrupar ferramentas e ações secundárias, preservando filtros, robô e atendimento.
+- [x] Computador 1280×1800, tela 890×674 e celular 390×844: busca, conversa e campo de mensagem visível conferidos sem envio; 34 testes das filas/consentimento aprovados e build OK.
+- [ ] Publicar para aparecer no site oficial; depende da publicação.
+
 ## Encerramento temporário de estoque
 - [x] Manter botão de encerramento manual e adicionar opção separada com retorno automático em três horas.
 - [x] Prazo exato de três horas, ausência de retorno antecipado, troca para manual, desligamento e expiração única validados em transação desfeita; limites e permissões também testados. Controles conferidos na tela sem alterar o estado real.

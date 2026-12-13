@@ -295,27 +295,27 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
     setSelectedQueue('all');
   }
 
-  return <section className="wa-interface mx-auto flex min-h-full max-w-[1800px] flex-col gap-3 text-foreground">
-    <header className="flex flex-wrap items-center gap-3 rounded-xl border bg-wa-panel p-3">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-success/10 text-success"><MessageCircle size={23} /></span>
+  return <section className="wa-interface mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-2 text-foreground">
+    <header className="flex shrink-0 flex-wrap items-center gap-2 rounded-lg border bg-wa-panel px-3 py-2">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-success/10 text-success"><MessageCircle size={23} /></span>
       <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">WhatsApp</h1>
-        <p className="text-xs text-muted-foreground">Conversas, pedidos e equipe em um só lugar.</p>
+        <h1 className="text-base font-semibold tracking-tight">WhatsApp</h1>
+        
       </div>
       <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', status?.connected ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground')}>
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
         {status === null ? 'Verificando conexão' : status.connected ? `Conectado · ${status.phone}` : 'Desconectado'}
       </span>
       {cfg?.account_state === 'blocked' && <span className="flex items-center gap-1 text-xs text-destructive"><AlertTriangle size={14} /> Conta bloqueada pela Meta</span>}
-      <div className="ml-auto flex flex-wrap items-center gap-2">
+      <details className="relative ml-auto"><summary className="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium hover:bg-wa-surface">Ferramentas</summary><div className="absolute right-0 top-full z-30 mt-2 flex w-64 flex-col gap-2 rounded-lg border bg-wa-panel p-3 shadow-lg">
         <Button variant="outline" size="sm" onClick={() => { void checkStatus(); void loadConvs(); void loadCfg(); }}><RefreshCw /> Atualizar</Button>
         {isAdmin && status?.connected && <Button variant="outline" size="sm" disabled={busy} onClick={() => void syncHistory()}><History /> Importar</Button>}
         {isAdmin && <WhatsAppContactExport />}
         {isAdmin && <Button variant="outline" size="sm" onClick={() => setShowCfg(v => !v)}><Settings2 /> Configurações</Button>}
       </div>
-    </header>
+    </details></header>
 
-    {cfg && <div className="rounded-xl border bg-wa-panel px-3 py-2"><WhatsAppRobotToggle stockUntil={cfg.stock_exhausted_until} enabled={cfg.auto_reply_enabled} stockExhausted={cfg.business.stockExhausted} circuitPaused={cfg.business.circuitPaused} circuitReason={cfg.business.circuitReason} onChange={({ enabled, stockExhausted, circuitPaused, stockUntil }) => setCfg(current => current ? { ...current, stock_exhausted_until: stockUntil ?? null, auto_reply_enabled: enabled, business: { ...current.business, stockExhausted, circuitPaused, circuitReason: circuitPaused ? current.business.circuitReason : '' } } : current)} /></div>}
+    {cfg && <details className="shrink-0 rounded-lg border bg-wa-panel px-3 py-1.5"><summary className="cursor-pointer text-xs font-medium">Controles do robô · {cfg.business.stockExhausted ? 'Estoque encerrado' : cfg.auto_reply_enabled ? 'Ligado' : 'Desligado'}</summary><div className="pt-2"><WhatsAppRobotToggle stockUntil={cfg.stock_exhausted_until} enabled={cfg.auto_reply_enabled} stockExhausted={cfg.business.stockExhausted} circuitPaused={cfg.business.circuitPaused} circuitReason={cfg.business.circuitReason} onChange={({ enabled, stockExhausted, circuitPaused, stockUntil }) => setCfg(current => current ? { ...current, stock_exhausted_until: stockUntil ?? null, auto_reply_enabled: enabled, business: { ...current.business, stockExhausted, circuitPaused, circuitReason: circuitPaused ? current.business.circuitReason : '' } } : current)} /></div></details>}
 
     {status && !status.connected && <p className="rounded-xl border-l-2 border-l-warning bg-warning/10 p-3 text-sm">O WhatsApp da loja não está conectado. A conexão é feita uma vez pela conta da Meta e fica salva. {status.reason}</p>}
     {isAdmin && showCfg && cfg && <WhatsAppBusinessSettings initial={cfg.business} enabled={cfg.auto_reply_enabled} quick={cfg.quick_replies} onSaved={() => { void loadCfg(); setShowCfg(false); }} />}
@@ -335,17 +335,17 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
       </details>}
     </div>}
 
-    <div className="wa-workspace flex min-h-0 overflow-hidden rounded-xl border bg-wa-panel shadow-sm">
-      <aside aria-label="Lista de conversas" className="wa-conversations flex min-h-0 w-full shrink-0 flex-col border-r md:w-[360px] xl:w-[400px]">
-    <div className="flex flex-wrap items-center gap-2 border-b bg-wa-panel p-3">
+    <div className="wa-workspace flex min-h-0 flex-1 overflow-hidden rounded-lg border bg-wa-panel shadow-sm">
+      <aside aria-label="Lista de conversas" className="wa-conversations flex min-h-0 w-full shrink-0 flex-col border-r md:w-[320px] xl:w-[360px]">
+    <div className="flex flex-wrap items-center gap-1.5 border-b bg-wa-panel px-3 py-2">
       <div className="flex rounded-lg bg-background p-1">
         <Button size="sm" variant={period === 'today' ? 'secondary' : 'ghost'} aria-pressed={period === 'today'} onClick={() => changePeriod('today')}>Hoje</Button>
         <Button size="sm" variant={period === 'history' ? 'secondary' : 'ghost'} aria-pressed={period === 'history'} onClick={() => changePeriod('history')}><History /> Histórico</Button>
       </div>
       <div className="relative order-last w-full">
         <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input aria-label="Buscar conversas" className="field h-10 rounded-lg border-transparent bg-wa-surface pl-9 pr-10" placeholder="Buscar nome, telefone ou mensagem" value={search} onChange={e => setSearch(e.target.value)} />
-        {search && <Button variant="ghost" size="icon" aria-label="Limpar busca" className="absolute right-0.5 top-0.5 h-9 w-9" onClick={() => setSearch('')}><X /></Button>}
+        <input aria-label="Buscar conversas" className="field h-9 rounded-lg border-transparent bg-wa-surface pl-9 pr-10" placeholder="Buscar nome, telefone ou mensagem" value={search} onChange={e => setSearch(e.target.value)} />
+        {search && <Button variant="ghost" size="icon" aria-label="Limpar busca" className="absolute right-0.5 top-0.5 h-8 w-8" onClick={() => setSearch('')}><X /></Button>}
       </div>
       <span className="text-xs text-muted-foreground">{totalVisible} {totalVisible === 1 ? 'conversa' : 'conversas'}</span>
       {period === 'today' && <Button size="sm" variant={showArchived ? 'secondary' : 'outline'} onClick={() => setShowArchived(v => !v)}><Archive /> {showArchived ? 'Ocultar arquivadas' : 'Ver arquivadas'}</Button>}
@@ -359,9 +359,9 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
     </div>}
 
 
-        <div aria-label="Filtrar conversas por etapa" className="flex flex-wrap gap-1.5 border-b p-3">
-          <Button size="sm" variant="ghost" aria-pressed={selectedQueue === 'all'} className={cn('h-8 rounded-full px-3 text-xs', selectedQueue === 'all' && 'bg-wa-active text-wa-accent')} onClick={() => setSelectedQueue('all')}>Todas <span className="text-[10px] opacity-70">{totalVisible}</span></Button>
-          {columns.map(column => <Button key={column.key} size="sm" variant="ghost" aria-pressed={selectedQueue === column.key} className={cn('h-8 rounded-full px-3 text-xs', selectedQueue === column.key ? 'bg-wa-active text-wa-accent' : 'bg-wa-surface text-muted-foreground')} onClick={() => setSelectedQueue(column.key)}><column.icon size={13} />{column.label}<span className="text-[10px]">{itemsFor(column.key).length}</span></Button>)}
+        <div aria-label="Filtrar conversas por etapa" className="flex shrink-0 flex-wrap gap-1 border-b px-3 py-2">
+          <Button size="sm" variant="ghost" aria-pressed={selectedQueue === 'all'} className={cn('h-7 rounded-full px-2.5 text-xs', selectedQueue === 'all' && 'bg-wa-active text-wa-accent')} onClick={() => setSelectedQueue('all')}>Todas <span className="text-[10px] opacity-70">{totalVisible}</span></Button>
+          {columns.map(column => <Button key={column.key} size="sm" variant="ghost" aria-pressed={selectedQueue === column.key} className={cn('h-7 rounded-full px-2.5 text-xs', selectedQueue === column.key ? 'bg-wa-active text-wa-accent' : 'bg-wa-surface text-muted-foreground')} onClick={() => setSelectedQueue(column.key)}><column.icon size={13} />{column.label}<span className="text-[10px]">{itemsFor(column.key).length}</span></Button>)}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {columns.filter(column => selectedQueue === 'all' || (selectedQueue === 'archived' && !showArchived && period === 'today') || selectedQueue === column.key).map(column => {
@@ -378,12 +378,12 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
                 return <Fragment key={c.phone}>
                   {startsOlder && <p className="border-b bg-wa-surface px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Conversas anteriores</p>}
                   <article draggable={column.key !== 'archived'} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.phone); setDragPhone(c.phone); }} onDragEnd={() => { setDragPhone(null); setDropTarget(null); }} className={cn('border-b transition-colors hover:bg-wa-surface', active === c.phone && 'bg-wa-active', cardBusy === c.phone && 'pointer-events-none opacity-60')}>
-                    <button type="button" className={cn('flex w-full gap-3 px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', compact ? 'py-2.5' : 'py-4')} onClick={() => openConversation(c.phone)} aria-label={`Abrir conversa com ${c.name || c.phone}`} aria-current={active === c.phone ? 'true' : undefined}>
-                      <span className={cn('grid shrink-0 place-items-center rounded-full bg-wa-avatar font-semibold text-wa-accent', compact ? 'h-9 w-9 text-sm' : 'h-12 w-12 text-lg')}>{(c.name || c.phone).trim().slice(0, 1).toUpperCase()}</span>
+                    <button type="button" className={cn('flex w-full gap-3 px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', compact ? 'py-2' : 'py-2.5')} onClick={() => openConversation(c.phone)} aria-label={`Abrir conversa com ${c.name || c.phone}`} aria-current={active === c.phone ? 'true' : undefined}>
+                      <span className={cn('grid shrink-0 place-items-center rounded-full bg-wa-avatar font-semibold text-wa-accent', compact ? 'h-9 w-9 text-sm' : 'h-10 w-10 text-base')}>{(c.name || c.phone).trim().slice(0, 1).toUpperCase()}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2"><span className={cn('truncate', compact ? 'text-sm font-medium' : 'text-base font-semibold')}>{c.name || `+${c.phone}`}</span><time className={cn('shrink-0 text-[10px]', c.unread > 0 ? 'text-wa-accent' : 'text-muted-foreground')}>{messageTime(c.last_message_at)}</time></span>
-                        <span className="mt-1 flex items-start justify-between gap-2"><span className={cn('text-sm leading-5', compact ? 'line-clamp-1' : 'line-clamp-2', c.unread > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>{c.last_message || 'Nenhuma mensagem'}</span>{c.unread > 0 && <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-wa-accent px-1 text-[10px] font-bold text-wa-accent-foreground">{c.unread}</span>}</span>
-                        {!compact && <span className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">{needsStaffReply(c) && <span className="rounded bg-warning/10 px-1.5 py-0.5 text-warning">Aguardando resposta</span>}{c.assigned_name && <span>{c.assigned_name} · </span>}<Bot size={11} />{c.automation_paused ? 'Robô pausado' : 'Robô ativo'}</span>}
+                        <span className="flex items-center justify-between gap-2"><span className={cn('truncate', compact ? 'text-sm font-medium' : 'text-sm font-semibold')}>{c.name || `+${c.phone}`}</span><time className={cn('shrink-0 text-[10px]', c.unread > 0 ? 'text-wa-accent' : 'text-muted-foreground')}>{messageTime(c.last_message_at)}</time></span>
+                        <span className="mt-1 flex items-start justify-between gap-2"><span className={cn('text-sm leading-5', 'line-clamp-1', c.unread > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>{c.last_message || 'Nenhuma mensagem'}</span>{c.unread > 0 && <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-wa-accent px-1 text-[10px] font-bold text-wa-accent-foreground">{c.unread}</span>}</span>
+                        {!compact && <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">{needsStaffReply(c) && <span className="rounded bg-warning/10 px-1.5 py-0.5 text-warning">Aguardando resposta</span>}{c.assigned_name && <span>{c.assigned_name} · </span>}<Bot size={11} />{c.automation_paused ? 'Robô pausado' : 'Robô ativo'}</span>}
                         {req && <span className="mt-2 block text-xs font-semibold text-warning">Conferir pedido · {brl(req.quoted_total)}</span>}
                       </span>
                     </button>
@@ -407,7 +407,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
 
     {active && <div className="fixed inset-0 z-50 flex min-h-0 min-w-0 flex-1 bg-wa-panel md:static md:z-auto">
       <section aria-label={`Conversa com ${conv?.name || active}`} className="flex h-full min-w-0 w-full flex-col overflow-hidden bg-wa-panel">
-        <header className="shrink-0 border-b bg-wa-surface p-3">
+        <header className="shrink-0 border-b bg-wa-surface px-3 py-2">
           <div className="flex items-center gap-2.5">
             <Button variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="Voltar às conversas" onClick={() => setActive(null)}><ArrowLeft /></Button>
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary font-bold text-secondary-foreground">{(conv?.name || active).trim().slice(0, 1).toUpperCase()}</span>
@@ -416,14 +416,16 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
             <Button variant="outline" size="sm" aria-pressed={showDetails} onClick={() => setShowDetails(v => !v)}><PanelRight /> Detalhes</Button>
             <Button variant="ghost" size="icon" aria-label="Fechar conversa" onClick={() => setActive(null)}><X /></Button>
           </div>
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => void action('take')}><UserRound /> Assumir</Button>
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => void action('resume')}><Bot /> Retomar robô</Button>
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => void action('waiting')}><Clock3 /> Aguardar cliente</Button>
             {onBuildOrder && active && conv?.assigned_name && <Button size="sm" className="shrink-0" onClick={() => onBuildOrder(blankManualOrder(active))}><ShoppingBag /> Montar pedido</Button>}
+            <details className="shrink-0"><summary className="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium">Mais ações</summary><div className="mt-2 flex flex-wrap gap-2">
             <select aria-label="Transferir para" className="field h-8 w-auto min-w-36 shrink-0 py-0 text-xs" value={transferTo} onChange={e => setTransferTo(e.target.value)}><option value="">Transferir para…</option>{staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
             <Button size="sm" variant="outline" className="shrink-0" disabled={!transferTo} onClick={() => void action('transfer')}>Transferir</Button>
             <Button size="sm" variant="ghost" className="shrink-0" onClick={() => void action('finish')}><Archive /> Arquivar</Button>
+            </div></details>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{conv?.assigned_name || 'Sem responsável'} · Robô {conv?.automation_paused ? 'pausado durante o atendimento humano' : 'disponível'}</p>
         </header>
@@ -439,7 +441,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
             <div className="wa-chat-canvas min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
               <div className="mx-auto max-w-3xl space-y-2.5">
                 {!msgs.length && <p className="py-16 text-center text-sm text-muted-foreground">Nenhuma mensagem neste período.</p>}
-                {msgs.map(m => <div key={m.id} className={cn('max-w-[92%] rounded-lg px-3 py-2 text-base leading-relaxed shadow-sm sm:max-w-[85%]', m.direction === 'in' ? 'rounded-tl-none bg-wa-incoming' : 'ml-auto rounded-tr-none bg-wa-outgoing')}>
+                {msgs.map(m => <div key={m.id} className={cn('w-fit max-w-[92%] rounded-lg px-3 py-1.5 text-sm leading-5 shadow-sm sm:max-w-[78%]', m.direction === 'in' ? 'rounded-tl-none bg-wa-incoming' : 'ml-auto rounded-tr-none bg-wa-outgoing')}>
                   <div className="whitespace-pre-wrap break-words">{m.body}</div>
                   <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
                     {m.source === 'auto' && 'automática · '}{m.sent_by_name && `${m.sent_by_name} · `}{m.source === 'phone' && 'pelo celular · '}{m.source === 'history' && 'importada · '}{new Date(m.provider_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
@@ -453,15 +455,17 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
                 <div ref={messagesEnd} />
               </div>
             </div>
+            <details className="relative shrink-0 border-t bg-wa-panel px-3 py-1"><summary className="cursor-pointer text-xs text-muted-foreground">Respostas rápidas e promoções</summary><div className="absolute bottom-full left-2 right-2 z-20 rounded-lg border bg-wa-panel p-2 shadow-lg">
             {cfg && cfg.quick_replies.length > 0 && <div className="flex shrink-0 gap-1.5 overflow-x-auto border-t bg-wa-panel px-3 py-2">{cfg.quick_replies.map((q, i) => <Button key={i} variant="outline" size="sm" className="shrink-0" onClick={() => write(q)}>{q.slice(0, 38)}</Button>)}</div>}
-            <div className="flex shrink-0 items-center gap-2 border-t bg-wa-panel px-3 py-2">
+            <div className="flex shrink-0 items-center gap-2 border-t bg-wa-panel px-3 py-1">
               <Button size="sm" variant="outline" disabled={busy} onClick={() => write(PROMOTION_INVITATION)}>Pedir autorização de promoções</Button>
-              <span className="hidden text-xs text-muted-foreground sm:inline">Revise e toque em Enviar. Não é automático.</span>
+              
             </div>
-            <div className="flex shrink-0 items-end gap-2 bg-wa-surface p-3">
-              <textarea aria-label="Mensagem" className="field max-h-40 min-h-12 flex-1 resize-y rounded-xl border-transparent bg-wa-panel text-base" rows={1} maxLength={4000} value={text} onChange={e => write(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Escreva uma mensagem" />
-              <Button aria-label="Enviar mensagem" className="h-11 rounded-full bg-wa-accent text-wa-accent-foreground hover:bg-wa-accent/90" disabled={busy || !text.trim() || !status?.connected} onClick={() => void send()}><Send /> <span className="hidden sm:inline">Enviar</span></Button>
-              <Button className="h-11 w-11" size="icon" variant="outline" title="Enviar cardápio PDF" aria-label="Enviar cardápio PDF" disabled={!cfg?.business.pdfPath || busy} onClick={() => { void pdfFn({ data: { phone: active } }).then(() => toast.message('PDF na fila de envio')).catch(e => toast.error(e.message)); }}><FileText /></Button>
+            </div></details>
+            <div className="flex shrink-0 items-end gap-2 bg-wa-surface px-3 py-2">
+              <textarea aria-label="Mensagem" className="field max-h-40 min-h-10 min-w-0 flex-1 resize-y rounded-lg border-transparent bg-wa-panel text-sm" rows={1} maxLength={4000} value={text} onChange={e => write(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Escreva uma mensagem" />
+              <Button aria-label="Enviar mensagem" className="h-10 w-10 rounded-full bg-wa-accent text-wa-accent-foreground hover:bg-wa-accent/90" disabled={busy || !text.trim() || !status?.connected} onClick={() => void send()}><Send /></Button>
+              <Button className="h-10 w-10" size="icon" variant="outline" title="Enviar cardápio PDF" aria-label="Enviar cardápio PDF" disabled={!cfg?.business.pdfPath || busy} onClick={() => { void pdfFn({ data: { phone: active } }).then(() => toast.message('PDF na fila de envio')).catch(e => toast.error(e.message)); }}><FileText /></Button>
             </div>
           </div>
 
@@ -480,6 +484,6 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
       </section>
     </div>}
     </div>
-    <details className="rounded-xl border bg-wa-panel p-3"><summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><ReceiptText size={16} /> Comprovantes e conferência de pagamento</summary><div className="mt-3"><ReceiptReview /></div></details>
+    <details className="wa-receipt-review shrink-0 rounded-lg border bg-wa-panel px-3 py-2"><summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><ReceiptText size={16} /> Comprovantes e conferência de pagamento</summary><div className="mt-3"><ReceiptReview /></div></details>
   </section>;
 }

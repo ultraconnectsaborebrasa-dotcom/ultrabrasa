@@ -325,7 +325,9 @@ button:active:not(:disabled) { transform: translateY(1px); }
 }
 
 /* Atendimento: superfícies independentes preservam o tema do PDV. */
-.wa-workspace { height: clamp(640px, calc(100dvh - 280px), 1200px); }
+.wa-workspace { flex: 1 1 0; }
+.wa-interface > header, .wa-conversations > div:not(:last-child) { flex-shrink: 0; }
+.wa-receipt-review[open] { max-height: 45%; overflow-y: auto; }
 .wa-chat-canvas {
   background-color: var(--wa-canvas);
   background-image: radial-gradient(circle, color-mix(in oklab, var(--wa-avatar) 28%, transparent) 1px, transparent 1px);
@@ -333,5 +335,5 @@ button:active:not(:disabled) { transform: translateY(1px); }
 }
 .wa-interface { --ring: var(--wa-accent); }
 @media (max-width: 767px) {
-  .wa-workspace { height: max(600px, calc(100dvh - 250px)); }
+  .wa-interface { min-height: 520px; }
 }
