@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, ChefHat, Clock3, Flame, MapPin, MessageCircle, Plus, Search, ShoppingBag, Sparkles, Truck, Utensils, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, ChefHat, Clock3, Flame, MapPin, MessageCircle, Plus, Search, ShoppingBag, Sparkles, Truck, Utensils, X } from 'lucide-react';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { getPublicCatalog } from '@/lib/catalog.functions';
 import { catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
@@ -103,7 +103,7 @@ function CardapioPage() {
   const cartCount = cart.reduce((total, line) => total + line.qty, 0);
   const resultCount = visibleGroups.reduce((total, [, items]) => total + items.length, 0);
   const periodLabel = stockExhausted ? 'Pedidos pausados' : period === 'closed' ? 'Loja fechada agora' : period === 'lunch' ? 'Almoço em andamento' : period === 'night' ? 'Noite na brasa' : 'Cardápio digital';
-  const heroTitle = period === 'lunch' ? 'Seu almoço merece uma experiência especial.' : period === 'night' ? 'Sabor marcante. Noite memorável.' : 'Seu próximo favorito começa na brasa.';
+  const heroTitle = period === 'lunch' ? 'Seu almoço favorito está aqui.' : period === 'night' ? 'Sabor na brasa. Peça o seu.' : 'Seu favorito está aqui.';
   const currentCategory = activeCategory || (groups[0] ? slug(groups[0][0]) : '');
   const hasHighlights = featured.length > 0 || Boolean(data.dailyOffer?.active && marmitasVisible);
 
@@ -132,24 +132,20 @@ function CardapioPage() {
       <main className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8">
         <section className="menu-hero menu-premium-hero relative mt-5 overflow-hidden rounded-[2rem] border border-primary/25 bg-card sm:mt-7">
           <span aria-hidden className="menu-ember menu-ember-one" /><span aria-hidden className="menu-ember menu-ember-two" /><span aria-hidden className="menu-ember menu-ember-three" />
-          <div className="relative grid lg:min-h-[560px] lg:grid-cols-[1.02fr_.98fr]">
-            <div className="menu-hero-copy relative z-10 flex flex-col justify-center p-6 sm:p-10 lg:p-14">
+          <div className="relative grid lg:min-h-[500px] lg:grid-cols-[1.02fr_.98fr]">
+            <div className="menu-hero-copy relative z-10 order-last flex flex-col justify-center p-6 sm:p-10 lg:order-none lg:p-14">
               <div className="flex flex-wrap items-center gap-3">
-                <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-primary"><Flame className="h-4 w-4" />Sabor, brasa e personalidade</p>
+                <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-primary"><Flame className="h-4 w-4" />Ultraconnect · Eunápolis</p>
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px] font-bold text-muted-foreground">{periodLabel}</span>
               </div>
-              <h2 className="menu-premium-title mt-5 max-w-xl font-display text-[2.65rem] font-extrabold leading-[.98] sm:text-6xl lg:text-[4.35rem]">{heroTitle}</h2>
-              <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">Descubra os sabores da casa, monte seu pedido do seu jeito e finalize em poucos toques pelo WhatsApp.</p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <a href={hasHighlights ? '#destaques' : `#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="btn btn-primary menu-cta h-13 rounded-full px-7 text-base">Escolher meu pedido<ArrowDown className="h-4 w-4" /></a>
-                <a href={`#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="btn menu-secondary-cta h-13 rounded-full px-6 text-base">Explorar cardápio<ArrowUpRight className="h-4 w-4" /></a>
-              </div>
-              <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-muted-foreground">
-                <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-success" />Preços e estoque atualizados</span>
-                <span className="flex items-center gap-1.5"><MessageCircle className="h-4 w-4 text-success" />Confirmação pelo WhatsApp</span>
+              <h2 className="menu-premium-title mt-4 max-w-xl font-display text-[2.55rem] font-extrabold leading-[.98] sm:text-6xl lg:text-[4.15rem]">{heroTitle}</h2>
+              <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">Escolha seu favorito, monte o pedido e confirme pelo WhatsApp.</p>
+              <div className="mt-6 flex flex-wrap items-center gap-4">
+                <a href={hasHighlights ? '#destaques' : `#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="btn btn-primary menu-cta h-13 rounded-full px-7 text-base">{stockExhausted ? 'Ver cardápio' : 'Quero pedir agora'}<ArrowDown className="h-4 w-4" /></a>
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><MessageCircle className="h-4 w-4 text-success" />Pedido fácil pelo celular</span>
               </div>
             </div>
-            <div className="menu-hero-image menu-premium-visual relative min-h-[330px] overflow-hidden sm:min-h-[420px] lg:min-h-full">
+            <div className="menu-hero-image menu-premium-visual menu-gold-halo relative order-first min-h-[285px] overflow-hidden sm:min-h-[390px] lg:order-none lg:min-h-full">
               <MenuImage src={heroProduct?.image} alt={heroProduct?.name ?? 'Sabor e Brasa'} eager className="absolute inset-0 h-full w-full object-cover" />
               <div className="menu-premium-photo-shade absolute inset-0" />
               <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-2 text-xs font-extrabold text-primary shadow-glow backdrop-blur-xl sm:right-6 sm:top-6"><Sparkles className="h-4 w-4" />Escolha da casa</div>
@@ -172,11 +168,11 @@ function CardapioPage() {
 
         {!searching && hasHighlights && <section id="destaques" className="scroll-mt-40 pt-12" aria-labelledby="highlights-title">
           <div className="mb-5 flex items-end justify-between gap-4">
-            <div><p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-primary"><Sparkles className="h-4 w-4" />Curadoria da casa</p><h2 id="highlights-title" className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Destaques que merecem sua atenção</h2><p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">Uma seleção especial para você encontrar seu próximo favorito.</p></div>
+            <div><p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-primary"><Sparkles className="h-4 w-4" />Curadoria da casa</p><h2 id="highlights-title" className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Destaques da casa</h2><p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">Escolha seu favorito e adicione ao pedido.</p></div>
             <span className="hidden items-center gap-2 text-xs font-semibold text-muted-foreground md:flex">Deslize para descobrir<ArrowRight className="h-4 w-4 text-primary" /></span>
           </div>
           <div className="menu-highlight-rail menu-scrollbar-none flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 md:grid md:grid-cols-2 md:overflow-visible xl:grid-cols-3">
-            {data.dailyOffer?.active && marmitasVisible && <Link to="/marmita-do-dia" className="menu-feature-card menu-premium-feature group relative min-h-[390px] min-w-[84vw] snap-start overflow-hidden rounded-[1.75rem] border border-primary/30 bg-card sm:min-w-[380px] md:min-w-0">
+            {data.dailyOffer?.active && marmitasVisible && <Link to="/marmita-do-dia" className="menu-feature-card menu-premium-feature menu-gold-halo group relative min-h-[390px] min-w-[84vw] snap-start overflow-hidden rounded-[1.75rem] border border-primary/30 bg-card sm:min-w-[380px] md:min-w-0">
               <MenuImage src={data.dailyOffer.image} alt="Marmita do dia" className="absolute inset-0 h-full w-full object-cover" />
               <div className="menu-feature-overlay absolute inset-0" />
               <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-extrabold text-primary-foreground"><Flame className="h-3.5 w-3.5" />Marmita do dia</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">Oferta de hoje</p><h3 className="font-display text-3xl font-extrabold">{data.dailyOffer.title}</h3><p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{data.dailyOffer.description}</p><div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><b className="font-display text-3xl text-primary">{brl(data.dailyOffer.price)}</b><span className="flex items-center gap-1 text-sm font-bold">Conhecer a marmita<ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span></div></div>
@@ -187,7 +183,7 @@ function CardapioPage() {
 
         {!searching && <section id="como-pedir" className="scroll-mt-40 pt-12" aria-labelledby="how-title">
           <div className="menu-how-panel rounded-[1.75rem] border border-border bg-card/60 p-5 sm:p-7">
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-primary">Simples de verdade</p><h2 id="how-title" className="mt-2 font-display text-2xl font-extrabold sm:text-3xl">Do desejo ao pedido em três passos</h2></div><span className="text-xs font-semibold text-muted-foreground">Você no controle, sem complicação.</span></div>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-primary">Simples de verdade</p><h2 id="how-title" className="mt-2 font-display text-2xl font-extrabold sm:text-3xl">Peça em três passos</h2></div><span className="text-xs font-semibold text-muted-foreground">Rápido e sem complicação.</span></div>
             <ol className="grid gap-3 sm:grid-cols-3">
               <MenuStep number="01" icon={<Utensils className="h-5 w-5" />} title="Escolha seus favoritos" text="Toque no botão + para montar seu carrinho." />
               <MenuStep number="02" icon={<ShoppingBag className="h-5 w-5" />} title="Revise e finalize" text="Informe entrega ou retirada e como quer pagar." />
@@ -229,10 +225,10 @@ function MenuStep({ number, icon, title, text }: { number: string; icon: ReactNo
 }
 
 function FeaturedProductCard({ product, index, qty, canOrder, orderingDisabled, onAdd }: { product: CatalogProduct; index: number; qty: number; canOrder: boolean; orderingDisabled: boolean; onAdd: () => void }) {
-  return <article style={{ animationDelay: `${index * 80}ms` }} className="menu-feature-card menu-premium-feature menu-rise group relative min-h-[390px] min-w-[84vw] snap-start overflow-hidden rounded-[1.75rem] border border-primary/30 bg-card sm:min-w-[380px] md:min-w-0">
+  return <article style={{ animationDelay: `${index * 80}ms` }} className="menu-feature-card menu-premium-feature menu-gold-halo menu-rise group relative min-h-[390px] min-w-[84vw] snap-start overflow-hidden rounded-[1.75rem] border border-primary/30 bg-card sm:min-w-[380px] md:min-w-0">
     <MenuImage src={product.image} alt={product.name} className="absolute inset-0 h-full w-full object-cover" />
     <div className="menu-feature-overlay absolute inset-0" />
-    <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-1.5 text-xs font-extrabold text-primary backdrop-blur-xl"><Sparkles className="h-3.5 w-3.5" />Destaque da casa</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{product.category}</p><h3 className="line-clamp-2 font-display text-3xl font-extrabold">{product.name}</h3>{product.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>}<div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><b className="font-display text-3xl text-primary">{brl(product.price)}</b>{canOrder ? <Button onClick={onAdd} className="rounded-full px-5" aria-label={`Adicionar destaque ${product.name}`}><Plus className="h-4 w-4" />{qty ? `Adicionar mais · ${qty}` : 'Adicionar'}</Button> : <span className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground">{orderingDisabled ? 'Pedidos pausados' : !product.available ? 'Esgotado' : 'Fora do horário'}</span>}</div></div>
+    <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-1.5 text-xs font-extrabold text-primary backdrop-blur-xl"><Sparkles className="h-3.5 w-3.5" />Destaque da casa</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{product.category}</p><h3 className="line-clamp-2 font-display text-3xl font-extrabold">{product.name}</h3>{product.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>}<div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><b className="font-display text-3xl text-primary">{brl(product.price)}</b>{canOrder ? <Button onClick={onAdd} className="rounded-full px-5" aria-label={`Adicionar destaque ${product.name}`}><Plus className="h-4 w-4" />{qty ? `Adicionar mais · ${qty}` : 'Quero este'}</Button> : <span className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground">{orderingDisabled ? 'Pedidos pausados' : !product.available ? 'Esgotado' : 'Fora do horário'}</span>}</div></div>
   </article>;
 }
 

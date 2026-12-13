@@ -5,7 +5,7 @@
 - [ ] Publicar para aparecer no site oficial e nos aplicativos; depende da publicação.
 
 ## Cardápio digital premium e didático
-- [x] Vitrine editorial com fotos reais ampliadas, curadoria de destaques mesmo com pedidos pausados, busca, categorias, efeitos sutis e explicação em três passos; preços, estoque, horários e bebidas somente no carrinho preservados.
+- [x] Vitrine editorial direta com fotos reais ampliadas, produto em primeiro lugar no celular, chamada única para pedir, contorno dourado pulsante nos destaques, busca, categorias e três passos; preços, estoque, horários e bebidas somente no carrinho preservados.
 - [x] Imagens externas com falha passam a usar apresentação reserva, sem foto quebrada; nenhum produto, preço ou disponibilidade foi alterado.
 - [x] Computador e celular conferidos sem erros ou rolagem lateral; três destaques reais, busca com um resultado para “Banana” e 64 produtos conferidos. Vinte e seis testes aprovados; publicação necessária para o endereço oficial.
 
