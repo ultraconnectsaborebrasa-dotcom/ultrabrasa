@@ -1,3 +1,8 @@
+## Brilho giratório e botões do cardápio
+- [x] Contorno dourado giratório nos destaques e pulsação suave nos botões de compra, com movimento reduzido respeitado.
+- [x] Computador e celular confirmaram giro dourado, pulso da chamada, navegação, busca e ausência de rolagem lateral; movimento reduzido desliga animações. 21 testes das regras do cardápio aprovados. Estado real de pedidos pausados preservado.
+- [ ] Publicar para aparecer no site oficial; depende da publicação.
+
 ## Pagamentos mensais e ponto manual em Rotas
 - [x] Área administrativa por entregador e mês com dias, pontos, valores editáveis e pago/parcial/pendente.
 - [x] Registro/correção manual administrativa com justificativa, auditoria, revisão e bloqueio de duplicidade/sobreposição; saída mantém regras existentes.

@@ -284,17 +284,35 @@ button:active:not(:disabled) { transform: translateY(1px); }
   .menu-premium-title { text-wrap: pretty; }
   .menu-highlight-rail { margin-right: -1rem; padding-right: 1rem; }
 }
-@keyframes menu-gold-glow {
-  0%, 100% { opacity: .55; box-shadow: inset 0 0 14px color-mix(in oklab, var(--primary) 12%, transparent), 0 0 18px color-mix(in oklab, var(--primary) 12%, transparent); }
-  50% { opacity: 1; box-shadow: inset 0 0 24px color-mix(in oklab, var(--primary) 22%, transparent), 0 0 34px color-mix(in oklab, var(--primary) 30%, transparent); }
+@property --menu-gold-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes menu-gold-orbit { to { --menu-gold-angle: 360deg; } }
+@keyframes menu-buy-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 25%, transparent), 0 6px 20px -8px color-mix(in oklab, var(--primary) 55%, transparent); }
+  45% { transform: scale(1.025); box-shadow: 0 0 0 7px transparent, 0 8px 28px -7px color-mix(in oklab, var(--primary) 70%, transparent); }
+  65% { transform: scale(1); }
 }
 .menu-gold-halo { position: relative; }
 .menu-gold-halo::before {
-  content: ""; position: absolute; z-index: 1; inset: 10px; pointer-events: none; border-radius: 1.35rem;
-  border: 1px solid color-mix(in oklab, var(--primary) 72%, transparent);
-  animation: menu-gold-glow 3.2s ease-in-out infinite;
+  content: ""; position: absolute; z-index: 2; inset: 10px; pointer-events: none; border-radius: 1.35rem;
+  padding: 2px;
+  background: conic-gradient(from var(--menu-gold-angle), color-mix(in oklab, var(--primary) 18%, transparent) 0deg, var(--primary) 45deg, var(--foreground) 65deg, var(--accent) 85deg, color-mix(in oklab, var(--primary) 18%, transparent) 125deg, color-mix(in oklab, var(--primary) 18%, transparent) 180deg, var(--primary) 225deg, var(--foreground) 245deg, var(--accent) 265deg, color-mix(in oklab, var(--primary) 18%, transparent) 305deg);
+  mask: linear-gradient(var(--foreground) 0 0) content-box, linear-gradient(var(--foreground) 0 0);
+  mask-composite: exclude;
+  animation: menu-gold-orbit 5s linear infinite;
 }
+.menu-gold-halo { box-shadow: inset 0 0 24px color-mix(in oklab, var(--primary) 8%, transparent), 0 0 28px -12px color-mix(in oklab, var(--primary) 35%, transparent); }
 .menu-premium-feature.menu-gold-halo::before { inset: 7px; border-radius: 1.55rem; }
+.menu-buy-pulse:not(:disabled) { animation: menu-buy-pulse 3s ease-in-out infinite; }
+.menu-premium-feature:nth-child(2) .menu-buy-pulse { animation-delay: -.8s; }
+.menu-premium-feature:nth-child(3) .menu-buy-pulse { animation-delay: -1.6s; }
+.menu-product:nth-child(3n + 2) .menu-buy-pulse { animation-delay: -1s; }
+.menu-product:nth-child(3n) .menu-buy-pulse { animation-delay: -2s; }
+.menu-buy-pulse:hover, .menu-buy-pulse:focus-visible { animation-play-state: paused; }
+.menu-buy-pulse > svg { position: relative; z-index: 1; }
 .menu-premium-feature > .relative { z-index: 2; }
 .menu-premium-feature .font-display.text-3xl.text-primary, .menu-hero-product .text-primary:last-child { text-shadow: 0 0 22px color-mix(in oklab, var(--primary) 30%, transparent); }
 @media (max-width: 1023px) {
@@ -302,7 +320,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
   .menu-premium-hero .menu-hero-copy { padding-top: 1.5rem; padding-bottom: 1.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu-premium-hero, .menu-premium-title, .menu-premium-hero::after, .menu-gold-halo::before { animation: none; }
+  .menu-premium-hero, .menu-premium-title, .menu-premium-hero::after, .menu-gold-halo::before, .menu-buy-pulse:not(:disabled) { animation: none; }
   .menu-premium-hero:hover .menu-premium-visual > img, .menu-premium-feature:hover > img, .menu-premium-product:hover > div:first-child > img { transform: none; }
 }
 
