@@ -1,7 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Check, ChefHat, Clock, Flame, MapPin, ShoppingBag, Truck } from 'lucide-react';
+import { ArrowRight, Check, ChefHat, Clock3, Flame, MapPin, MessageCircle, ShoppingBag, Sparkles, Truck, Utensils } from 'lucide-react';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { Brand } from '@/components/pdv/Brand';
 import { Button } from '@/components/ui/button';
@@ -55,56 +55,67 @@ function DailyMenuPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
+    <div className="menu-page min-h-screen bg-background text-foreground">
+      {data.settings?.freeDeliveryEunapolis && <div className="border-b border-primary/20 bg-primary/10 px-4 py-2 text-center text-xs font-bold text-primary sm:text-sm"><span className="inline-flex items-center gap-2"><Truck className="h-4 w-4" />Entrega grátis em Eunápolis</span></div>}
+      <header className="border-b border-border bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:px-6">
           <Brand />
-          <div><p className="font-display font-bold leading-tight">Ultraconnect Sabor e Brasa</p><p className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />Eunápolis · BA</p></div>
+          <div className="min-w-0 flex-1"><p className="truncate font-display text-lg font-extrabold leading-tight">Ultraconnect <span className="text-ember-gradient">Sabor e Brasa</span></p><p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />Eunápolis · Bahia</p></div>
+          <Link to="/cardapio" className="hidden items-center gap-1 text-sm font-bold text-primary sm:flex">Cardápio completo<ArrowRight className="h-4 w-4" /></Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl px-4 pb-32 pt-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-primary"><Flame className="h-4 w-4" />Marmita do dia</span>
-          <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-4 w-4" />08:00 às 14:00</span>
+      <main className="mx-auto max-w-5xl px-4 pb-36 pt-5 sm:px-6 sm:pt-8">
+        <section className="menu-hero menu-rise relative overflow-hidden rounded-[2rem] border border-primary/25 bg-card shadow-glow">
+          <span aria-hidden className="menu-ember menu-ember-one" /><span aria-hidden className="menu-ember menu-ember-two" />
+          <div className="relative grid md:grid-cols-2">
+            <div className="relative z-10 flex flex-col justify-center p-6 sm:p-9">
+              <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-primary"><Flame className="h-4 w-4" />Marmita do dia</p>
+              <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.04] sm:text-5xl">Comida caseira com <span className="text-ember-gradient">sabor de brasa.</span></h1>
+              <p className="mt-4 text-lg font-semibold">{offer.title}</p>
+              <p className="mt-2 leading-relaxed text-muted-foreground">{offer.description}</p>
+              <div className="mt-5 flex items-center gap-2 text-sm font-bold text-muted-foreground"><Clock3 className="h-4 w-4 text-primary" />Pedidos das 08:00 às 14:00</div>
+              <Button className="menu-cta mt-6 hidden h-13 w-fit rounded-full px-6 text-base md:flex" disabled={state !== 'available'} onClick={order}>{BUTTON_LABEL[state]}<ArrowRight className="h-4 w-4" /></Button>
+            </div>
+            <div className="menu-hero-image relative min-h-[310px] overflow-hidden sm:min-h-[390px]">
+              {offer.image && <img src={offer.image} alt="Marmita do dia com carnes e acompanhamentos" width={700} height={700} fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />}
+              <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-extrabold text-primary-foreground shadow-glow"><Sparkles className="h-4 w-4" />Promoção de hoje</span>
+              <div className="absolute bottom-4 left-4 rounded-2xl border border-primary/30 bg-background/85 px-5 py-3 shadow-glow backdrop-blur-xl"><p className="text-xs font-bold text-muted-foreground">Cada marmita</p><p className="font-display text-4xl font-extrabold text-primary">{brl(offer.price)}</p></div>
+            </div>
+          </div>
+        </section>
+
+        <div className="mt-6 grid gap-6 md:grid-cols-[1fr_.8fr]">
+          <section className="rounded-3xl border border-border bg-card p-5 sm:p-6" aria-labelledby="sides-title">
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-primary">Tudo isso no seu prato</p>
+            <h2 id="sides-title" className="mt-2 flex items-center gap-2 font-display text-2xl font-extrabold"><ChefHat className="h-6 w-6 text-primary" />Acompanha</h2>
+            <ul className="mt-4 grid grid-cols-2 gap-3">
+              {offer.accompaniments.map(item => <li key={item} className="flex items-center gap-2 rounded-xl bg-secondary/70 px-3 py-3 text-sm font-semibold"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-success/15 text-success"><Check className="h-3.5 w-3.5" /></span>{item}</li>)}
+            </ul>
+          </section>
+
+          <section className="rounded-3xl border border-border bg-card p-5 sm:p-6" aria-labelledby="daily-how-title">
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-primary">Sem complicação</p>
+            <h2 id="daily-how-title" className="mt-2 font-display text-2xl font-extrabold">Como pedir</h2>
+            <ol className="mt-4 space-y-4 text-sm">
+              <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Utensils className="h-4 w-4" /></span><span><b className="block">1. Toque em pedir</b><span className="text-muted-foreground">Sua marmita vai para o carrinho.</span></span></li>
+              <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><ShoppingBag className="h-4 w-4" /></span><span><b className="block">2. Complete seus dados</b><span className="text-muted-foreground">Escolha entrega ou retirada e pagamento.</span></span></li>
+              <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><MessageCircle className="h-4 w-4" /></span><span><b className="block">3. Envie no WhatsApp</b><span className="text-muted-foreground">Nossa equipe confirma o pedido por lá.</span></span></li>
+            </ol>
+          </section>
         </div>
 
-        {offer.image && <div className="relative mb-5 aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-muted shadow-glow">
-          <img src={offer.image} alt="Marmita do dia com carnes e acompanhamentos" className="h-full w-full object-cover" />
-          <div className="absolute inset-x-0 bottom-0 bg-background/90 px-4 py-3 backdrop-blur">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Hoje na Ultraconnect</p>
-            <p className="font-display text-lg font-bold">Comida caseira com sabor de brasa</p>
-          </div>
-        </div>}
-
-        <section aria-labelledby="daily-title">
-          <h1 id="daily-title" className="font-display text-4xl font-extrabold leading-tight">{offer.title}</h1>
-          <p className="mt-3 text-lg leading-relaxed text-muted-foreground">{offer.description}</p>
-        </section>
-
-        <section className="mt-5 rounded-xl border border-border bg-card p-4" aria-labelledby="sides-title">
-          <h2 id="sides-title" className="flex items-center gap-2 font-display text-lg font-bold"><ChefHat className="h-5 w-5 text-primary" />Acompanha</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-2">
-            {offer.accompaniments.map((item) => <li key={item} className="flex items-center gap-2 text-sm"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-success/15 text-success"><Check className="h-3 w-3" /></span>{item}</li>)}
-          </ul>
-        </section>
-
-        <section className="mt-5 flex items-end justify-between gap-4 rounded-xl border border-primary/40 bg-primary/10 p-4">
-          <div><p className="text-sm font-semibold text-muted-foreground">Promoção de hoje</p><p className="font-display text-4xl font-extrabold text-primary">{brl(offer.price)}</p><p className="text-xs text-muted-foreground">cada marmita</p></div>
-          <div className="text-right text-xs text-muted-foreground">Pagamento na entrega<br />ou retirada</div>
-        </section>
-
-        {data.settings?.freeDeliveryEunapolis && <div className="mt-4 flex items-center gap-3 rounded-xl border border-success/40 bg-success/10 p-4 text-success"><Truck className="h-6 w-6 shrink-0" /><div><p className="font-bold">Entrega grátis para todo Eunápolis</p><p className="text-sm">Você também pode escolher retirada.</p></div></div>}
-        {data.stockExhausted && <p role="status" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-center font-bold text-destructive">Cardápio indisponível no momento. Não estamos recebendo novos pedidos.</p>}
-        {lowStock && <p role="status" className="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-center text-sm font-bold text-warning">Poucas unidades disponíveis hoje.</p>}
-        {state === 'sold-out' && <p role="status" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-center font-bold text-destructive">Esgotado por hoje</p>}
+        {data.settings?.freeDeliveryEunapolis && <div className="mt-6 flex items-center gap-4 rounded-2xl border border-success/35 bg-success/10 p-4 text-success"><Truck className="h-7 w-7 shrink-0" /><div><p className="font-extrabold">Entrega grátis para todo Eunápolis</p><p className="text-sm text-muted-foreground">Você também pode escolher retirada.</p></div></div>}
+        {data.stockExhausted && <p role="status" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-center font-bold text-destructive">Cardápio indisponível no momento. Não estamos recebendo novos pedidos.</p>}
+        {lowStock && <p role="status" className="mt-4 rounded-xl border border-warning/40 bg-warning/10 p-3 text-center text-sm font-bold text-warning">Poucas unidades disponíveis hoje.</p>}
+        {state === 'sold-out' && <p role="status" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-center font-bold text-destructive">Esgotado por hoje</p>}
         {state === 'closed' && <p className="mt-4 text-center text-sm text-muted-foreground">Pedidos da marmita disponíveis das 08:00 às 14:00.</p>}
-
-        <div className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"><ShoppingBag className="mt-0.5 h-4 w-4 shrink-0" /><p>Seu pedido entra direto no sistema da loja. A equipe confirma o pedido e o pagamento pelo WhatsApp.</p></div>
+        <div className="mt-5 flex items-start justify-center gap-2 text-center text-xs leading-relaxed text-muted-foreground"><ShoppingBag className="mt-0.5 h-4 w-4 shrink-0" /><p>Seu pedido entra direto no sistema da loja. A equipe confirma o pedido e o pagamento pelo WhatsApp.</p></div>
+        <Link to="/cardapio" className="mx-auto mt-6 flex w-fit items-center gap-2 text-sm font-bold text-primary">Ver cardápio completo<ArrowRight className="h-4 w-4" /></Link>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-4 backdrop-blur">
-        <Button className="mx-auto flex h-14 w-full max-w-xl text-lg font-extrabold shadow-glow" disabled={state !== 'available'} onClick={order}>{BUTTON_LABEL[state]}</Button>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 p-4 backdrop-blur-xl md:hidden">
+        <Button className="menu-cta mx-auto flex h-14 w-full max-w-xl rounded-full text-lg font-extrabold shadow-glow" disabled={state !== 'available'} onClick={order}>{BUTTON_LABEL[state]}<ArrowRight className="h-5 w-5" /></Button>
       </div>
       <CatalogCheckout cart={cart} setCart={setCart} open={open} setOpen={setOpen} channel="daily-menu" orderingDisabled={data.stockExhausted} drinks={now && !data.stockExhausted ? checkoutDrinkRecommendations(data.products).filter(product => catalogScheduleAvailable(product.category, data.settings, now)) : []} />
     </div>

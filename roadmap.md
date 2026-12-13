@@ -1,3 +1,7 @@
+## Cardápio digital moderno e didático
+- [x] Nova vitrine com fotos em evidência, destaques reais, busca, categorias e explicação em três passos; sugestão de bebidas permanece somente no carrinho.
+- [x] Computador e celular conferidos sem erros ou rolagem lateral; busca, adição, carrinho e bebida após o total exercitados sem enviar pedido real. Dezessete testes das regras aprovados e build OK; publicação necessária para o endereço oficial.
+
 ## Recebimento na finalização e retomada da conta
 - [x] Abrir conferência de recebimento diretamente ao confirmar entrega pendente; selecionar forma ou relato e só depois confirmar a entrega.
 - [x] Retomar renovação de sessão ao voltar da tela bloqueada ou reconectar; falha de rede não deve pedir novo login como se a conta tivesse saído.
