@@ -1170,6 +1170,20 @@
       "when": 1797132369626,
       "tag": "0166_courier_monthly_payments_manual_clock",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1797134254103,
+      "tag": "0167_manual_promotion_invitation_yes_no",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1797134534491,
+      "tag": "0168_temporary_whatsapp_stock_closure",
+      "breakpoints": true
     }
   ]
 }

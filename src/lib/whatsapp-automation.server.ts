@@ -9,7 +9,6 @@ import { ATTACHMENT_ACK, ATTACHMENT_GROUP_MS, hasRecentReply } from './whatsapp-
 import { isOrderConfirmationJob, canSendOrderConfirmation, orderConfirmedMessage } from './whatsapp-confirmation';
 import { pixPaymentMessage } from './whatsapp-payment';
 import { STOCK_EXHAUSTED_MESSAGE, isStockExhaustedJob } from './whatsapp-stock-exhausted';
-import { promotionConfirmationText, recordPromotionInvitation } from './whatsapp-promotion-consent.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
 type Job = {id:string;phone:string;kind:string;payload:unknown};
 const jobPayload=z.object({text:z.string().max(4000).optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().optional(),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
@@ -187,7 +186,11 @@ async function interpret(db:Admin,j:Job){
 }
 export async function processJobs(db:Admin,limit=2){
   for(let n=0;n<limit;n++){
-    const cfg=check(await db.from('whatsapp_settings').select('business,account_state,auto_reply_enabled').eq('id',1).single());
+    let cfg=check(await db.from('whatsapp_settings').select('business,account_state,auto_reply_enabled,stock_exhausted_until').eq('id',1).single());
+    if(cfg.stock_exhausted_until && new Date(cfg.stock_exhausted_until).getTime() <= Date.now()) {
+      check(await db.rpc('expire_whatsapp_stock_exhausted'));
+      cfg=check(await db.from('whatsapp_settings').select('business,account_state,auto_reply_enabled,stock_exhausted_until').eq('id',1).single());
+    }
     // Receive attachments even when automatic replies are paused. Sending stays gated separately.
     const claimed=check(await db.rpc('wa_claim_job'));const j=claimed?.[0];if(!j)return;
     try{
@@ -277,7 +280,7 @@ export async function processJobs(db:Admin,limit=2){
           continue;
         }
         const pre=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id,status').eq('reply_to',j.id).maybeSingle());
-        if(pre?.wa_message_id){await recordPromotionInvitation(db,j.phone,j.id,j.dedup_key,pre.wa_message_id);checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
+        if(pre?.wa_message_id){checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
         if(pre)throw new Error('Envio anterior requer revisão');
         let providerId:string|undefined;
         if(j.kind==='text'){
@@ -311,11 +314,9 @@ export async function processJobs(db:Admin,limit=2){
             const wrongMode=!isStoreLocationJob(j.dedup_key)&&liveStockExhausted!==isStockExhaustedJob(j.dedup_key);
             if((live.automation_paused&&!handoffNotice)||!liveCfg.auto_reply_enabled||wrongMode){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;}
           }
-          if(confirmation)text=await promotionConfirmationText(db,j.phone,j.id,j.dedup_key,text);
           providerId=p.location
             ?await sendLocation(db,j.phone,p.location,{fallbackText:STORE_LOCATION_MAPS_MESSAGE,source:p.automatic?'auto':'pdv',replyTo:j.id})
             :await sendText(db,j.phone,text,{source:p.automatic?'auto':'pdv',replyTo:j.id,orderId:p.orderId??null});
-          await recordPromotionInvitation(db,j.phone,j.id,j.dedup_key,providerId);
           if(p.automatic&&p.inboundId&&p.attendanceStartedAt&&isFirstContactJob(j.dedup_key)&&!isFirstContactReminderJob(j.dedup_key)){
             await queueJob(db,`first-contact-reminder:${p.attendanceStartedAt}:${j.phone}`,j.phone,'text',{text:FIRST_CONTACT_REMINDER_MESSAGE,automatic:true,inboundId:p.inboundId,attendanceStartedAt:p.attendanceStartedAt},{delayMs:FIRST_CONTACT_REMINDER_DELAY_MS});
           }

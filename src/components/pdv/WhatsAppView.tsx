@@ -30,10 +30,11 @@ import { WhatsAppManualOrderCard, blankManualOrder } from './WhatsAppManualOrder
 import type { WhatsAppManualOrder } from '@/lib/whatsapp-manual-order';
 import { stableRefresh } from '@/lib/stable-refresh';
 import { WhatsAppContactExport } from './WhatsAppContactExport';
+import { PROMOTION_INVITATION } from '@/lib/whatsapp-promotion-consent';
 
 type Conv = { phone: string; name: string | null; last_message: string | null; last_message_at: string; unread: number; last_inbound_at: string | null; attendance_status: string; assigned_name: string | null; automation_paused: boolean; awaiting_since: string | null };
 type Msg = { id: string; direction: string; source: string; kind: string; body: string | null; sent_by_name?: string | null; status: string; error: string | null; provider_at: string; order_id: string | null };
-type Cfg = { auto_reply_enabled: boolean; auto_reply_text: string; quick_replies: string[]; account_state: string; account_event: string | null; business: Business };
+type Cfg = { stock_exhausted_until: string | null; auto_reply_enabled: boolean; auto_reply_text: string; quick_replies: string[]; account_state: string; account_event: string | null; business: Business };
 type Status = Awaited<ReturnType<typeof whatsappStatus>>;
 type RequestItem = { id: string; phone: string; quoted_total: number; request: unknown; created_at: string; public_code: string | null };
 type Tab = 'new' | 'in_service' | 'ordered' | 'paid' | 'archived';
@@ -164,7 +165,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
     if (!r.error) setMsgs(previous => stableRefresh(previous, [...r.data].reverse()));
   };
   const loadCfg = async () => {
-    const r = await supabase.from('whatsapp_settings').select('auto_reply_enabled,auto_reply_text,quick_replies,account_state,account_event,business').eq('id', 1).single();
+    const r = await supabase.from('whatsapp_settings').select('stock_exhausted_until,auto_reply_enabled,auto_reply_text,quick_replies,account_state,account_event,business').eq('id', 1).single();
     if (!r.error) setCfg(previous => stableRefresh(previous, { ...r.data, business: businessSchema.parse(r.data.business), quick_replies: Array.isArray(r.data.quick_replies) ? r.data.quick_replies as string[] : [] }));
   };
 
@@ -314,7 +315,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
       </div>
     </header>
 
-    {cfg && <div className="rounded-xl border bg-wa-panel px-3 py-2"><WhatsAppRobotToggle enabled={cfg.auto_reply_enabled} stockExhausted={cfg.business.stockExhausted} circuitPaused={cfg.business.circuitPaused} circuitReason={cfg.business.circuitReason} onChange={({ enabled, stockExhausted, circuitPaused }) => setCfg(current => current ? { ...current, auto_reply_enabled: enabled, business: { ...current.business, stockExhausted, circuitPaused, circuitReason: circuitPaused ? current.business.circuitReason : '' } } : current)} /></div>}
+    {cfg && <div className="rounded-xl border bg-wa-panel px-3 py-2"><WhatsAppRobotToggle stockUntil={cfg.stock_exhausted_until} enabled={cfg.auto_reply_enabled} stockExhausted={cfg.business.stockExhausted} circuitPaused={cfg.business.circuitPaused} circuitReason={cfg.business.circuitReason} onChange={({ enabled, stockExhausted, circuitPaused, stockUntil }) => setCfg(current => current ? { ...current, stock_exhausted_until: stockUntil ?? null, auto_reply_enabled: enabled, business: { ...current.business, stockExhausted, circuitPaused, circuitReason: circuitPaused ? current.business.circuitReason : '' } } : current)} /></div>}
 
     {status && !status.connected && <p className="rounded-xl border-l-2 border-l-warning bg-warning/10 p-3 text-sm">O WhatsApp da loja não está conectado. A conexão é feita uma vez pela conta da Meta e fica salva. {status.reason}</p>}
     {isAdmin && showCfg && cfg && <WhatsAppBusinessSettings initial={cfg.business} enabled={cfg.auto_reply_enabled} quick={cfg.quick_replies} onSaved={() => { void loadCfg(); setShowCfg(false); }} />}
@@ -453,6 +454,10 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
               </div>
             </div>
             {cfg && cfg.quick_replies.length > 0 && <div className="flex shrink-0 gap-1.5 overflow-x-auto border-t bg-wa-panel px-3 py-2">{cfg.quick_replies.map((q, i) => <Button key={i} variant="outline" size="sm" className="shrink-0" onClick={() => write(q)}>{q.slice(0, 38)}</Button>)}</div>}
+            <div className="flex shrink-0 items-center gap-2 border-t bg-wa-panel px-3 py-2">
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => write(PROMOTION_INVITATION)}>Pedir autorização de promoções</Button>
+              <span className="hidden text-xs text-muted-foreground sm:inline">Revise e toque em Enviar. Não é automático.</span>
+            </div>
             <div className="flex shrink-0 items-end gap-2 bg-wa-surface p-3">
               <textarea aria-label="Mensagem" className="field max-h-40 min-h-12 flex-1 resize-y rounded-xl border-transparent bg-wa-panel text-base" rows={1} maxLength={4000} value={text} onChange={e => write(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Escreva uma mensagem" />
               <Button aria-label="Enviar mensagem" className="h-11 rounded-full bg-wa-accent text-wa-accent-foreground hover:bg-wa-accent/90" disabled={busy || !text.trim() || !status?.connected} onClick={() => void send()}><Send /> <span className="hidden sm:inline">Enviar</span></Button>

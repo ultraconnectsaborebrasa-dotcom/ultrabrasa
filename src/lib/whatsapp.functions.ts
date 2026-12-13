@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { PROMOTION_INVITATION } from './whatsapp-promotion-consent';
 
 async function requireAdmin(context: { supabase: any; userId: string }) {
   const { data, error } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
@@ -41,7 +42,18 @@ export const whatsappSend = createServerFn({ method: 'POST' })
     const take=await context.supabase.rpc('wa_conversation_action',{_phone:data.phone.replace(/\D/g,''),_action:'take'});
     if(take.error)throw new Error(take.error.message);
     const { sendText } = await import('@/lib/whatsapp.server');
-    const id = await sendText(db, data.phone, data.text, { orderId: data.orderId, sentBy: context.userId, sentByName: (await context.supabase.from('profiles').select('display_name').eq('id', context.userId).maybeSingle()).data?.display_name ?? null });
+    const phone = data.phone.replace(/\D/g, '');
+    const promotionKey = data.text === PROMOTION_INVITATION ? `manual-promotion:${crypto.randomUUID()}` : null;
+    if (promotionKey) {
+      const prepared = await db.rpc('wa_prepare_manual_promotion_invitation', { _phone: phone, _key: promotionKey, _text: PROMOTION_INVITATION });
+      if (prepared.error) throw new Error(prepared.error.message);
+      if (!prepared.data) throw new Error('Este cliente já recebeu o convite ou respondeu. Confira também se enviou mensagem nas últimas 24 horas.');
+    }
+    const id = await sendText(db, phone, data.text, { orderId: data.orderId, replyTo: promotionKey, sentBy: context.userId, sentByName: (await context.supabase.from('profiles').select('display_name').eq('id', context.userId).maybeSingle()).data?.display_name ?? null });
+    if (promotionKey) {
+      const recorded = await db.rpc('wa_record_promotion_invitation', { _phone: phone, _job: promotionKey, _provider_id: id });
+      if (recorded.error) throw new Error('Mensagem enviada, mas não foi possível registrar o convite. Confira a conversa antes de tentar novamente.');
+    }
     const waiting=await context.supabase.rpc('wa_conversation_action',{_phone:data.phone.replace(/\D/g,''),_action:'waiting'});
     if(waiting.error)throw new Error(waiting.error.message);
     return { id };

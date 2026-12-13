@@ -1,3 +1,14 @@
+## Encerramento temporário de estoque
+- [x] Manter botão de encerramento manual e adicionar opção separada com retorno automático em três horas.
+- [x] Prazo exato de três horas, ausência de retorno antecipado, troca para manual, desligamento e expiração única validados em transação desfeita; limites e permissões também testados. Controles conferidos na tela sem alterar o estado real.
+- [ ] Publicar para a rotina existente executar o retorno no site oficial; a verificação pode variar cerca de um minuto.
+
+## Convite manual de promoções
+- [x] Saudação noturna preservada sem promoções; confirmação automática também sem convite.
+- [x] Atalho individual para revisar convite humano e enviar manualmente; sim/não só com contexto comprovado.
+- [x] 107 testes combinados do atendimento/controles e cinco cenários transacionais de consentimento revertidos aprovados; atalho conferido no computador/celular sem envio real.
+- [ ] Publicar para o site oficial e conferir uma resposta real; depende da publicação e do cliente.
+
 ## Brilho giratório e botões do cardápio
 - [x] Contorno dourado giratório nos destaques e pulsação suave nos botões de compra, com movimento reduzido respeitado.
 - [x] Computador e celular confirmaram giro dourado, pulso da chamada, navegação, busca e ausência de rolagem lateral; movimento reduzido desliga animações. 21 testes das regras do cardápio aprovados. Estado real de pedidos pausados preservado.

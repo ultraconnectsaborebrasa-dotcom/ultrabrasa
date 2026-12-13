@@ -1,13 +1,12 @@
-import { isOrderConfirmationJob } from './whatsapp-confirmation';
-
-/** Deliberately explicit commands: a generic SIM may confirm an order, never marketing. */
-export const PROMOTION_INVITATION = 'Você quer receber novidades e promoções da Ultraconnect Sabor e Brasa pelo WhatsApp? É opcional e não interfere no seu pedido.\n\nPara autorizar, responda: QUERO PROMOÇÕES\nPara recusar: NÃO QUERO PROMOÇÕES\nPara cancelar depois: SAIR PROMOÇÕES';
+/** Generic answers are candidates only; the database must verify invitation context. */
+export const PROMOTION_INVITATION = 'Podemos te enviar novidades e promoções da Ultraconnect Sabor e Brasa por aqui? 😊\n\nÉ opcional e não muda nada no seu pedido. Responda sim ou não.\n\nSe mudar de ideia depois, é só responder SAIR PROMOÇÕES.';
 
 export function isPromotionChoice(text: string): boolean {
   const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
   return ['quero promocoes', 'nao quero promocoes', 'sair promocoes'].includes(normalized);
 }
 
-export function isPromotionConfirmation(key: string): boolean {
-  return isOrderConfirmationJob(key);
+export function isPromotionReplyCandidate(text: string): boolean {
+  const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  return isPromotionChoice(text) || normalized === 'sim' || normalized === 'nao';
 }

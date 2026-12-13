@@ -1784,6 +1784,7 @@ export type Database = {
           business: NonNullable<Json>
           id: number
           quick_replies: NonNullable<Json>
+          stock_exhausted_until: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1795,6 +1796,7 @@ export type Database = {
           business?: NonNullable<Json>
           id?: number
           quick_replies?: NonNullable<Json>
+          stock_exhausted_until?: string | null
           updated_at?: string
         }
         Update: {
@@ -1805,6 +1807,7 @@ export type Database = {
           business?: NonNullable<Json>
           id?: number
           quick_replies?: NonNullable<Json>
+          stock_exhausted_until?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -2018,6 +2021,10 @@ export type Database = {
           p_second_delivery: string
         }
         Returns: undefined
+      }
+      expire_whatsapp_stock_exhausted: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       finish_delivery_route: {
         Args: { new_status: string; route_id: string }
@@ -2318,6 +2325,10 @@ export type Database = {
         Args: { _enabled: boolean }
         Returns: boolean
       }
+      set_whatsapp_stock_exhausted_three_hours: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       start_delivery_route: { Args: { route_id: string }; Returns: undefined }
       submit_pdv_cashier_adjusted: {
         Args: { p_direct?: boolean; p_payment_method?: string; request: Json }
@@ -2441,6 +2452,10 @@ export type Database = {
       }
       wa_customer_card: { Args: { _phone: string }; Returns: Json }
       wa_edit_request: { Args: { _id: string; _patch: Json }; Returns: Json }
+      wa_prepare_manual_promotion_invitation: {
+        Args: { _key: string; _phone: string; _text: string }
+        Returns: boolean
+      }
       wa_prepare_promotion_invitation: {
         Args: { _job: string; _phone: string; _text: string }
         Returns: boolean

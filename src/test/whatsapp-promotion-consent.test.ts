@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isPromotionChoice, isPromotionConfirmation, PROMOTION_INVITATION } from '@/lib/whatsapp-promotion-consent';
-import { promotionConfirmationText, recordPromotionInvitation } from '@/lib/whatsapp-promotion-consent.server';
+import { isPromotionChoice, isPromotionReplyCandidate } from '@/lib/whatsapp-promotion-consent';
 import { processEvent } from '@/lib/whatsapp.server';
 import * as whatsapp from '@/lib/whatsapp.server';
 import { processJobs } from '@/lib/whatsapp-automation.server';
@@ -26,41 +25,25 @@ describe('Autorização explícita de promoções', () => {
     expect(parsed.extracted).toBe(false);
     expect(parsed.confirms).toBe(false);
   });
-  it.each(['accepted:order', 'accepted:catalog-order'])('inclui convite somente após aceite %s', key => expect(isPromotionConfirmation(key)).toBe(true));
-  it.each(['first-contact:today', 'night:wamid', 'delivery-time-menu:wamid', 'campaign:today:afternoon:1:phone', 'first-contact-reminder:today', 'accepted:order:pix-key', 'attachment-ack:wamid', 'reply:wamid', 'confirmation-reminder:version', 'store-location-pin:wamid'])('preserva %s sem convite', key => expect(isPromotionConfirmation(key)).toBe(false));
-
-  it('acrescenta o convite opcional à mensagem existente, sem criar outro envio', async () => {
-    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-12T14:00:00Z'));
+  it.each(['sim', 'SIM', 'não', 'nao'])('considera %s somente para verificação de contexto', text => {
+    expect(isPromotionReplyCandidate(text)).toBe(true);
+    expect(isPromotionChoice(text)).toBe(false);
+  });
+  it.each(['sim, pode confirmar o pedido', 'não quero cebola', 'sim e 2 marmitas'])('não confunde %s com resposta ao convite', text => {
+    expect(isPromotionReplyCandidate(text)).toBe(false);
+  });
+  it.each(['sim', 'não'])('consome %s apenas quando o convite é comprovado', async text => {
     const { db, rpc } = dbWithRpc(true);
-    expect(await promotionConfirmationText(db, '5573999990000', 'job', 'accepted:order', 'Olá! Cardápio')).toBe(`Olá! Cardápio\n\n${PROMOTION_INVITATION}`);
-    expect(rpc).toHaveBeenCalledWith('wa_prepare_promotion_invitation', { _phone: '5573999990000', _job: 'job', _text: PROMOTION_INVITATION });
+    await processEvent(db, 'whatsapp.message', { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.choice', from: '5573999990000', type: 'text', timestamp: '1797073200', text: { body: text } }] } }] }] });
+    expect(rpc.mock.calls.map(call => call[0])).toEqual(['wa_store_inbound', 'wa_record_promotion_choice']);
   });
-  it.each(['first-contact:today', 'night:wamid', 'delivery-time-menu:wamid', 'reply:wamid', 'accepted:order:pix-key'])('não prepara nem registra convite em %s', async key => {
-    const { db, rpc } = dbWithRpc(true);
-    expect(await promotionConfirmationText(db, 'phone', 'job', key, 'Mensagem')).toBe('Mensagem');
-    await recordPromotionInvitation(db, 'phone', 'job', key, 'wamid.sent');
-    expect(rpc).not.toHaveBeenCalled();
-  });
-  it('não repete o convite para cliente já consultado ou autorizado', async () => {
-    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-12T14:00:00Z'));
-    const { db } = dbWithRpc(false);
-    expect(await promotionConfirmationText(db, 'phone', 'job', 'accepted:order', 'Olá')).toBe('Olá');
-  });
-  it('não pede autorização com loja fechada', async () => {
-    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-13T02:00:00Z'));
-    const { db, rpc } = dbWithRpc(true);
-    expect(await promotionConfirmationText(db, 'phone', 'job', 'accepted:order', 'Olá')).toBe('Olá');
-    expect(rpc).not.toHaveBeenCalled();
-  });
-  it('recupera a prova do convite pelo envio já aceito, sem reenviar', async () => {
-    const { db, rpc } = dbWithRpc(true);
-    await recordPromotionInvitation(db, 'phone', 'job', 'accepted:order', 'wamid.sent');
-    expect(rpc).toHaveBeenCalledWith('wa_record_promotion_invitation', { _phone: 'phone', _job: 'job', _provider_id: 'wamid.sent' });
-  });
-  it('não oculta falha ao preparar a autorização', async () => {
-    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-12T14:00:00Z'));
-    const db = { rpc: async () => ({ data: null, error: { message: 'Falha de armazenamento' } }) } as unknown as Db;
-    await expect(promotionConfirmationText(db, 'phone', 'job', 'accepted:order', 'Olá')).rejects.toThrow('Falha de armazenamento');
+  it('sim sem convite continua o fluxo normal sem registrar autorização', async () => {
+    const rpc = vi.fn(async () => ({ data: false, error: null }));
+    const q = { select: () => q, eq: () => q, single: async () => ({ data: { auto_reply_enabled: false }, error: null }) };
+    const db = { rpc, from: () => q } as unknown as Db;
+    await processEvent(db, 'whatsapp.message', { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.order', from: '5573999990000', type: 'text', timestamp: '1797073200', text: { body: 'sim' } }] } }] }] });
+    expect(rpc).toHaveBeenCalledWith('wa_record_promotion_choice', { _phone: '5573999990000', _inbound_id: 'wamid.order' });
+    expect(rpc).not.toHaveBeenCalledWith('wa_record_promotion_invitation', expect.anything());
   });
 
   it.each(['QUERO PROMOÇÕES', 'NÃO QUERO PROMOÇÕES', 'SAIR PROMOÇÕES'])('grava %s sem interpretar como pedido nem depender do robô ligado', async text => {
@@ -70,7 +53,7 @@ describe('Autorização explícita de promoções', () => {
     expect(rpc).toHaveBeenLastCalledWith('wa_record_promotion_choice', { _phone: '5573999990000', _inbound_id: 'wamid.choice' });
   });
 
-  it.each([false, true])('o processador só inclui promoções na confirmação (aceite=%s)', async confirmation => {
+  it.each([false, true])('o processador nunca inclui convite automático (aceite=%s)', async confirmation => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-12T14:00:00Z'));
     const send = vi.spyOn(whatsapp, 'sendText').mockResolvedValue('wamid.opening');
     vi.spyOn(whatsapp, 'sendTyping').mockResolvedValue();
@@ -95,9 +78,9 @@ describe('Autorização explícita de promoções', () => {
     await vi.advanceTimersByTimeAsync(4000);
     await processing;
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith(db, job.phone, confirmation ? `${orderConfirmedMessage()}\n\n${PROMOTION_INVITATION}` : FIRST_CONTACT_MESSAGE, { source: confirmation ? 'pdv' : 'auto', replyTo: 'job', orderId: confirmation ? 'order' : null });
-    expect(rpc.mock.calls.some(call => call[0] === 'wa_prepare_promotion_invitation')).toBe(confirmation);
-    expect(rpc.mock.calls.some(call => call[0] === 'wa_record_promotion_invitation')).toBe(confirmation);
+    expect(send).toHaveBeenCalledWith(db, job.phone, confirmation ? orderConfirmedMessage() : FIRST_CONTACT_MESSAGE, { source: confirmation ? 'pdv' : 'auto', replyTo: 'job', orderId: confirmation ? 'order' : null });
+    expect(rpc.mock.calls.some(call => call[0] === 'wa_prepare_promotion_invitation')).toBe(false);
+    expect(rpc.mock.calls.some(call => call[0] === 'wa_record_promotion_invitation')).toBe(false);
     expect(queued).toHaveLength(confirmation ? 0 : 1);
   });
 });
