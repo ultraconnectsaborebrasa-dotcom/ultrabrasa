@@ -149,6 +149,25 @@ describe('marmitas: atendimento por regras', () => {
     expect(flow.queued.at(-1)?.payload.text).toContain('Nome: Lurdes');
     expect(flow.queued.at(-1)?.payload.text).not.toContain('Ok Tbem');
   });
+  it('preenche o perfil antes da coleta sem interpretar observação como nome', async () => {
+    vi.useFakeTimers();
+    const flow = attendance('Ana Elisa');
+    flow.seedDraft({ items: [{ productId: 'm', qty: 1, note: '' }] });
+    await flow.receive('Sem cebola', '11:00', 'profile-before-parse');
+    expect(flow.draft().customer).toBe('Ana Elisa');
+    expect(flow.queued.at(-1)?.payload.text).not.toMatch(/seu nome|o nome/);
+    await flow.receive('Rua do Comércio, 214, bairro Centauro, Pix', '11:01', 'profile-summary');
+    expect(flow.queued.at(-1)?.payload.text).toContain('Nome: Ana Elisa');
+    expect(flow.draft().summarySent).toBe(true);
+  });
+  it('permite que o cliente corrija explicitamente o nome do perfil', async () => {
+    vi.useFakeTimers();
+    const flow = attendance('Ana Elisa');
+    flow.seedDraft({ items: [{ productId: 'm', qty: 1, note: '' }] });
+    await flow.receive('Meu nome é Maria Silva, Rua do Comércio, 214, bairro Centauro, Pix', '11:00', 'profile-correction');
+    expect(flow.draft().customer).toBe('Maria Silva');
+    expect(flow.queued.at(-1)?.payload.text).toContain('Nome: Maria Silva');
+  });
   it('não transforma Ok Tbem em nome quando não há perfil válido', async () => {
     vi.useFakeTimers();
     const flow = attendance();

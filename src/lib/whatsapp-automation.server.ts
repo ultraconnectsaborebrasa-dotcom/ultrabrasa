@@ -86,12 +86,14 @@ async function interpret(db:Admin,j:Job){
   if(openReq?.length){await handoff(db,j.phone,'Cliente escreveu com pedido aguardando aceite');return;}
   const inProgress=previous.items.length>0||!!previous.address.street||!!previous.payment;
   const manualByChat=prefersManualOrder(text);
-  const missingBefore=missingOrderFields(previous);
+  // O perfil já identifica o cliente antes da coleta: respostas soltas não viram um novo nome.
+  const identifiedPrevious={...previous,customer:customerNameWithProfile(previous.customer,c.name)};
+  const missingBefore=missingOrderFields(identifiedPrevious);
   // Lê a sequência atual sem reprocesar mensagens antigas nem sobrescrever correções do cliente.
   const chunks=previous.summarySent?[text]:recentInboundChunks(messages,payload.inboundId,since);
-  let folded=previous;
+  let folded=identifiedPrevious;
   for(const chunk of chunks){folded=ruleParse(chunk,folded,lunchP?.id??'',missingOrderFields(folded)).draft;}
-  const whole=ruleParse(text,previous,lunchP?.id??'',missingBefore);
+  const whole=ruleParse(text,identifiedPrevious,lunchP?.id??'',missingBefore);
   const foldedChanged=JSON.stringify(folded)!==JSON.stringify(previous);
   const parsed={...whole,draft:foldedChanged?folded:whole.draft,extracted:whole.extracted||foldedChanged};
   parsed.draft.customer=customerNameWithProfile(parsed.draft.customer,c.name);
