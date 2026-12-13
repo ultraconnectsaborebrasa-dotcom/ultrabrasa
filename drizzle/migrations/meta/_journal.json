@@ -1163,6 +1163,13 @@
       "when": 1797122000928,
       "tag": "0165_promotion_invitation_after_order_acceptance",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1797132369626,
+      "tag": "0166_courier_monthly_payments_manual_clock",
+      "breakpoints": true
     }
   ]
 }

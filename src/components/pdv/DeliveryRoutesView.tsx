@@ -10,6 +10,7 @@ import { printDeliveryTicket, printRouteSheet } from '@/services/thermalPrinter'
 import { CourierOperationsPanel } from './CourierOperationsPanel';
 import { TransferDeliveryControl } from './TransferDeliveryControl';
 import { ReleaseDeliveryControl } from './ReleaseDeliveryControl';
+import { CourierMonthlyPayments } from './CourierMonthlyPayments';
 
 type EditorRoute = { id: string; name: string; courier: string; origin: string; stops: string[] };
 
@@ -34,6 +35,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   onRelease?: ((delivery: Delivery) => Promise<boolean>) | undefined;
   onExchange?: ((first: Delivery, second: Delivery) => Promise<boolean>) | undefined;
 }) {
+  const [section, setSection] = useState<'routes' | 'payments'>('routes');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null | undefined>(undefined);
   const [limit, setLimit] = useState(20);
@@ -63,6 +65,9 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   }
 
   return <div className="space-y-5">
+    {admin && <div className="flex gap-2 rounded-xl border bg-card p-2" aria-label="Áreas de Rotas"><Button variant={section === 'routes' ? 'default' : 'ghost'} onClick={() => setSection('routes')}><RouteIcon size={16} />Entregas e mapa</Button><Button variant={section === 'payments' ? 'default' : 'ghost'} onClick={() => setSection('payments')}><CircleDollarSign size={16} />Pagamentos e pontos</Button></div>}
+    {admin && section === 'payments' ? <CourierMonthlyPayments couriers={couriers} /> : <>
+
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
       <div><h3 className="flex items-center gap-2 font-bold"><Map size={20} className="text-primary" />Mapa e designação</h3><p className="mt-1 text-xs text-muted-foreground">Selecione as entregas, escolha o motoboy e acompanhe a saída.</p></div>
       <Button variant="outline" size="sm" onClick={() => setMapOpen(open => !open)}>{mapOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{mapOpen ? 'Recolher mapa' : 'Abrir mapa e equipe'}</Button>
@@ -139,5 +144,6 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
       </article>;
     })}</div>
     {visibleRoutes.length > displayedRoutes.length && <div className="text-center"><Button variant="outline" onClick={() => setLimit(current => current + 20)}>Mostrar mais rotas · restam {visibleRoutes.length - displayedRoutes.length}</Button></div>}
+    </>}
   </div>;
 }

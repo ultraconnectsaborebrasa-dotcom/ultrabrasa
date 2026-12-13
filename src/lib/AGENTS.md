@@ -18,3 +18,4 @@
 - Promotion permission is appended only to a persisted accepted-order confirmation in an inbound service window, never openings or Pix-key jobs; service-only RPCs retain invitation/choice evidence, normalize phones, and synchronize customer consent. Explicit commands bypass order interpretation even when automation is paused, preventing accidental order confirmation.
 
 - Manual courier unassignment uses release_delivery_assignment with the expected courier ID and admin/cashier authorization; it returns only the selected open stop to assignment, pins existing payment associations and audits the action without cancelling the sale or changing physical stock.
+- Monthly courier payroll reads existing time entries through admin-only bounded RPCs; manual clock/payment edits are locked, revision-checked and audited, preserving shift-exit side effects and customer receipt separation.

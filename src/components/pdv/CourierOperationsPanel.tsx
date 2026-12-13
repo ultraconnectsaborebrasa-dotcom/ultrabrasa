@@ -312,7 +312,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
       {canManage && operations.base && <DeliveryOperatingHours base={operations.base} admin={admin} />}
       {courier && <DeliveryOperationsReport courier />}
 
-      {canManage && <details className="rounded-xl border bg-background p-4"><summary className="cursor-pointer font-semibold">Ponto, turnos e pagamentos dos entregadores</summary><section className="mt-5 space-y-4 border-t pt-5">
+      {canManage && !admin && <details className="rounded-xl border bg-background p-4"><summary className="cursor-pointer font-semibold">Ponto, turnos e pagamentos dos entregadores</summary><section className="mt-5 space-y-4 border-t pt-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><h3 className="flex items-center gap-2 text-lg font-semibold"><Clock3 size={18} /> Ponto da equipe</h3><p className="text-sm text-muted-foreground">Entradas, saídas e valores por turno</p></div>
           <label className="text-sm">Dia<input aria-label="Dia do ponto" className="field ml-2 w-auto" type="date" value={day} onChange={event => setDay(event.target.value)} /></label>

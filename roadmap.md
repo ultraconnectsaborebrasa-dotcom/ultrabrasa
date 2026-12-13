@@ -1,3 +1,9 @@
+## Pagamentos mensais e ponto manual em Rotas
+- [x] Área administrativa por entregador e mês com dias, pontos, valores editáveis e pago/parcial/pendente.
+- [x] Registro/correção manual administrativa com justificativa, auditoria, revisão e bloqueio de duplicidade/sobreposição; saída mantém regras existentes.
+- [x] 20 testes aprovados; computador/celular com entregador temporário confirmou ponto manual, ajuste R$ 70, parcial R$ 20, pago/pendente, persistência e duplicidade bloqueada. Dados temporários removidos; nenhum acerto real alterado.
+- [ ] Publicar para aparecer no site oficial e nos aplicativos; depende da publicação.
+
 ## Cardápio digital moderno e didático
 - [x] Nova vitrine com fotos em evidência, destaques reais, busca, categorias e explicação em três passos; sugestão de bebidas permanece somente no carrinho.
 - [x] Computador e celular conferidos sem erros ou rolagem lateral; busca, adição, carrinho e bebida após o total exercitados sem enviar pedido real. Dezessete testes das regras aprovados e build OK; publicação necessária para o endereço oficial.

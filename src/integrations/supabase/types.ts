@@ -410,6 +410,7 @@ export type Database = {
           entry_at: string
           exit_at: string | null
           id: string
+          management_audit: NonNullable<Json>
           paid_amount: number
           paid_at: string | null
           paid_by: string | null
@@ -429,6 +430,7 @@ export type Database = {
           entry_at?: string
           exit_at?: string | null
           id?: string
+          management_audit?: NonNullable<Json>
           paid_amount?: number
           paid_at?: string | null
           paid_by?: string | null
@@ -447,6 +449,7 @@ export type Database = {
           entry_at?: string
           exit_at?: string | null
           id?: string
+          management_audit?: NonNullable<Json>
           paid_amount?: number
           paid_at?: string | null
           paid_by?: string | null
@@ -2057,6 +2060,21 @@ export type Database = {
         Args: { phone_query: string }
         Returns: Json
       }
+      manage_courier_time: {
+        Args: {
+          p_amount: number
+          p_courier_id: string
+          p_day: string
+          p_entry_at: string
+          p_entry_id: string
+          p_exit_at: string
+          p_expected_updated_at?: string
+          p_paid_amount: number
+          p_reason: string
+          p_shift: string
+        }
+        Returns: string
+      }
       mark_courier_arrival: {
         Args: { delivery_id: string }
         Returns: undefined
@@ -2114,6 +2132,10 @@ export type Database = {
           p_id: string
           p_kind: string
         }
+        Returns: Json
+      }
+      read_courier_month: {
+        Args: { p_courier_id: string; p_month: string }
         Returns: Json
       }
       read_courier_operations: {
