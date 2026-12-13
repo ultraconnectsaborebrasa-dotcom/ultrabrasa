@@ -6,7 +6,7 @@ import { isPromotionChoice } from './whatsapp-promotion-consent';
 export const GREETING_MESSAGE = 'Olá, tudo bem?';
 export const LUNCH_CLOSED_MESSAGE = 'Infelizmente, os pedidos de marmitas de hoje já foram encerrados!\n\nAgradecemos muito pela procura e pela preferência.\n\nAmanhã estaremos recebendo novos pedidos a partir das 08:00.\n\nSerá um prazer atender você!';
 export const NIGHT_MESSAGE = 'Olá, tudo bem?\n\nJá estamos nos preparando para atender você nesta noite!\n\nA partir das 16:00 temos salgados, acompanhamentos e hambúrgueres disponíveis. Os preparos começam às 18:00.\n\nMe conta o que você gostaria de pedir!';
-export const NIGHT_MENU_MESSAGE = 'Boa noite, tudo bem? 😊\n\nJá estamos atendendo! Confira nosso cardápio digital: https://ultraconnectbrasa.com.br/cardapio\n\nDá uma olhadinha e me conta o que você gostaria de pedir.';
+export const NIGHT_MENU_MESSAGE = 'Boa noite! Tudo bem? 😊\n\nJá estamos atendendo e temos uma promoção especial esperando por você! ❤️\n\nPeça hoje e aproveite entrega grátis para qualquer bairro de Eunápolis! 🛵\n\nConfira nosso cardápio e escolha seu favorito. Vai ser um prazer preparar seu pedido com todo carinho!\n\n👉 https://ultraconnectbrasa.com.br/cardapio\n\nEstamos esperando seu pedido! 🔥';
 /** Resposta curta "já estamos atendendo" com o link do cardápio, usada a partir das 18:00. */
 export const NIGHT_SERVING_MENU_MESSAGE = 'Já estamos atendendo! Confira nosso cardápio digital: https://ultraconnectbrasa.com.br/cardapio e me conta o que você gostaria de pedir.';
 export const nightOpeningMessage = (now = new Date()) => spHM(now) >= '18:00' ? NIGHT_MENU_MESSAGE : NIGHT_MESSAGE;
