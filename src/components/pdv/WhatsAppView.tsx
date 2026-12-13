@@ -420,7 +420,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => void action('take')}><UserRound /> Assumir</Button>
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => void action('resume')}><Bot /> Retomar robô</Button>
             <Button size="sm" variant="outline" className="shrink-0" onClick={() => void action('waiting')}><Clock3 /> Aguardar cliente</Button>
-            {onBuildOrder && active && conv?.assigned_name && <Button size="sm" className="shrink-0" onClick={() => onBuildOrder(blankManualOrder(active))}><ShoppingBag /> Montar pedido</Button>}
+            {onBuildOrder && active && conv?.assigned_name && <Button size="sm" className="shrink-0" onClick={() => onBuildOrder(blankManualOrder(active, conv.name))}><ShoppingBag /> Montar pedido</Button>}
             <details className="shrink-0"><summary className="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium">Mais ações</summary><div className="mt-2 flex flex-wrap gap-2">
             <select aria-label="Transferir para" className="field h-8 w-auto min-w-36 shrink-0 py-0 text-xs" value={transferTo} onChange={e => setTransferTo(e.target.value)}><option value="">Transferir para…</option>{staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
             <Button size="sm" variant="outline" className="shrink-0" disabled={!transferTo} onClick={() => void action('transfer')}>Transferir</Button>
@@ -437,7 +437,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
               <details className="mt-2"><summary className="cursor-pointer text-xs font-semibold">Conferir dados do pedido</summary><pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-card p-2 text-xs">{JSON.stringify(activeRequest.request, null, 2)}</pre></details>
               <div className="mt-3 flex gap-2"><EditWhatsAppRequest key={activeRequest.id + activeRequest.quoted_total} id={activeRequest.id} request={activeRequest.request} whatsappName={conv?.name} onSaved={() => void loadRequests()} /><Button size="sm" disabled={busy} onClick={() => void accept(activeRequest.id, true)}>Confirmar e enviar</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void accept(activeRequest.id, false)}>Recusar pedido</Button></div>
             </div>}
-            {!activeRequest && onBuildOrder && active && conv?.assigned_name && <div className="m-3 mb-0 shrink-0"><WhatsAppManualOrderCard phone={active} onBuildOrder={onBuildOrder} /></div>}
+            {!activeRequest && onBuildOrder && active && conv?.assigned_name && <div className="m-3 mb-0 shrink-0"><WhatsAppManualOrderCard phone={active} whatsappName={conv.name} onBuildOrder={onBuildOrder} /></div>}
             <div className="wa-chat-canvas min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
               <div className="mx-auto max-w-3xl space-y-2.5">
                 {!msgs.length && <p className="py-16 text-center text-sm text-muted-foreground">Nenhuma mensagem neste período.</p>}

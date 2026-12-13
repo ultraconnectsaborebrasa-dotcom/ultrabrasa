@@ -4,9 +4,15 @@ import { WhatsAppManualOrderCard } from '@/components/pdv/WhatsAppManualOrderCar
 
 describe('pedido manual pelo WhatsApp', () => {
   afterEach(cleanup);
-  it('abre o pedido em branco, sem preencher dados automaticamente', () => {
+  it('preenche o nome do WhatsApp e telefone, sem inventar outros dados', () => {
     const build = vi.fn();
-    render(<WhatsAppManualOrderCard phone="5573999990000" onBuildOrder={build} />);
+    render(<WhatsAppManualOrderCard phone="5573999990000" whatsappName="  Ana Elisa  " onBuildOrder={build} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Montar pedido' }));
+    expect(build).toHaveBeenCalledWith({ phone: '5573999990000', customer: 'Ana Elisa', type: null, delivery: undefined, paymentLabel: '' });
+  });
+  it.each([undefined, null, '', 'ok tbem', '5573999990000'])('deixa o nome em branco quando o perfil não fornece nome válido: %s', (whatsappName) => {
+    const build = vi.fn();
+    render(<WhatsAppManualOrderCard phone="5573999990000" whatsappName={whatsappName} onBuildOrder={build} />);
     fireEvent.click(screen.getByRole('button', { name: 'Montar pedido' }));
     expect(build).toHaveBeenCalledWith({ phone: '5573999990000', customer: '', type: null, delivery: undefined, paymentLabel: '' });
   });
