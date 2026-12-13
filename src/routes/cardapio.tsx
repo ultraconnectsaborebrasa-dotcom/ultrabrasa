@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, ChefHat, Clock3, Flame, MapPin, MessageCircle, Plus, Search, ShoppingBag, Sparkles, Truck, Utensils, X } from 'lucide-react';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { getPublicCatalog } from '@/lib/catalog.functions';
-import { catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
+import { catalogEditorialProducts, catalogSpotlight, catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
 import { Button } from '@/components/ui/button';
 import { Brand } from '@/components/pdv/Brand';
 import { brl } from '@/lib/pdv-store';
@@ -31,7 +31,6 @@ export const Route = createFileRoute('/cardapio')({
 
 const slug = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-');
 const normalizeSearch = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const hasMenuImage = (product: CatalogProduct) => Boolean(product.image);
 
 function CardapioPage() {
   const { data } = useSuspenseQuery(catalogQuery);
@@ -87,23 +86,16 @@ function CardapioPage() {
   };
   const inCart = (id: string) => cart.find(line => line.productId === id)?.qty ?? 0;
   const drinks = now && !stockExhausted ? checkoutDrinkRecommendations(data.products).filter(product => catalogScheduleAvailable(product.category, s, now)) : [];
-  const editorialProducts = useMemo(() => data.products
-    .filter(product => product.category !== 'Bebidas' && product.available)
-    .map((product, index) => ({ product, index }))
-    .sort((a, b) => {
-      const score = ({ product }: { product: CatalogProduct }) => Number(hasMenuImage(product)) * 4
-        + Number(Boolean(product.image?.includes('/api/public/catalog-photo/') || product.image?.includes('/__l5e/'))) * 2
-        + Number(product.featured);
-      return score(b) - score(a) || a.index - b.index;
-    })
-    .map(({ product }) => product)
-    .slice(0, 4), [data.products]);
-  const heroProduct = editorialProducts.find(hasMenuImage) ?? editorialProducts[0];
+  const spotlight = catalogSpotlight(now);
+  const dailyBanner = spotlight === 'lunch' && data.dailyOffer?.active ? data.dailyOffer : null;
+  const editorialProducts = useMemo(() => catalogEditorialProducts(data.products, now), [data.products, now]);
+  const heroProduct = dailyBanner ? { image: dailyBanner.image, name: dailyBanner.title, category: 'Marmita do Dia', price: dailyBanner.price, id: dailyBanner.productId } : editorialProducts[0];
   const featured = editorialProducts.filter(product => product.id !== heroProduct?.id).slice(0, 3);
   const cartCount = cart.reduce((total, line) => total + line.qty, 0);
   const resultCount = visibleGroups.reduce((total, [, items]) => total + items.length, 0);
   const periodLabel = stockExhausted ? 'Pedidos pausados' : period === 'closed' ? 'Loja fechada agora' : period === 'lunch' ? 'Almoço em andamento' : period === 'night' ? 'Noite na brasa' : 'Cardápio digital';
-  const heroTitle = period === 'lunch' ? 'Seu almoço favorito está aqui.' : period === 'night' ? 'Sabor na brasa. Peça o seu.' : 'Seu favorito está aqui.';
+  const heroTitle = spotlight === 'lunch' ? 'Marmita do Dia. Seu almoço na brasa.' : spotlight === 'burgers' ? 'Hambúrgueres na brasa. Escolha o seu.' : 'Seu favorito está aqui.';
+  const heroDescription = dailyBanner ? dailyBanner.description : spotlight === 'burgers' ? 'Escolha seu hambúrguer. Pedidos a partir das 16h e preparo às 18h.' : 'Escolha seu favorito, monte o pedido e confirme pelo WhatsApp.';
   const currentCategory = activeCategory || (groups[0] ? slug(groups[0][0]) : '');
   const hasHighlights = featured.length > 0 || Boolean(data.dailyOffer?.active && marmitasVisible);
 
@@ -130,7 +122,7 @@ function CardapioPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8">
-        <section className="menu-hero menu-premium-hero relative mt-5 overflow-hidden rounded-[2rem] border border-primary/25 bg-card sm:mt-7">
+        <section aria-label="Destaque principal do cardápio" className="menu-hero menu-premium-hero relative mt-5 overflow-hidden rounded-[2rem] border border-primary/25 bg-card sm:mt-7">
           <span aria-hidden className="menu-ember menu-ember-one" /><span aria-hidden className="menu-ember menu-ember-two" /><span aria-hidden className="menu-ember menu-ember-three" />
           <div className="relative grid lg:min-h-[500px] lg:grid-cols-[1.02fr_.98fr]">
             <div className="menu-hero-copy relative z-10 order-last flex flex-col justify-center p-6 sm:p-10 lg:order-none lg:p-14">
@@ -139,16 +131,16 @@ function CardapioPage() {
                 <span className="rounded-full border border-border px-2.5 py-1 text-[10px] font-bold text-muted-foreground">{periodLabel}</span>
               </div>
               <h2 className="menu-premium-title mt-4 max-w-xl font-display text-[2.55rem] font-extrabold leading-[.98] sm:text-6xl lg:text-[4.15rem]">{heroTitle}</h2>
-              <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">Escolha seu favorito, monte o pedido e confirme pelo WhatsApp.</p>
+              <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">{heroDescription}</p>
               <div className="mt-6 flex flex-wrap items-center gap-4">
-                <a href={hasHighlights ? '#destaques' : `#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="btn btn-primary menu-cta menu-buy-pulse h-13 rounded-full px-7 text-base">{stockExhausted ? 'Ver cardápio' : 'Quero pedir agora'}<ArrowDown className="h-4 w-4" /></a>
+                {dailyBanner ? <Link to="/marmita-do-dia" className="btn btn-primary menu-cta menu-buy-pulse h-13 rounded-full px-7 text-base">{stockExhausted || !dailyBanner.available ? 'Ver marmita do dia' : 'Pedir minha marmita'}<ArrowUpRight className="h-4 w-4" /></Link> : <a href={spotlight === 'burgers' && groups.some(([category]) => category === 'Hambúrgueres') ? '#hamburgueres' : hasHighlights ? '#destaques' : `#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="btn btn-primary menu-cta menu-buy-pulse h-13 rounded-full px-7 text-base">{spotlight === 'burgers' ? 'Ver hambúrgueres' : stockExhausted ? 'Ver cardápio' : 'Quero pedir agora'}<ArrowDown className="h-4 w-4" /></a>}
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><MessageCircle className="h-4 w-4 text-success" />Pedido fácil pelo celular</span>
               </div>
             </div>
             <div className="menu-hero-image menu-premium-visual menu-gold-halo relative order-first min-h-[285px] overflow-hidden sm:min-h-[390px] lg:order-none lg:min-h-full">
               <MenuImage src={heroProduct?.image} alt={heroProduct?.name ?? 'Sabor e Brasa'} eager className="absolute inset-0 h-full w-full object-cover" />
               <div className="menu-premium-photo-shade absolute inset-0" />
-              <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-2 text-xs font-extrabold text-primary shadow-glow backdrop-blur-xl sm:right-6 sm:top-6"><Sparkles className="h-4 w-4" />Escolha da casa</div>
+              <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-2 text-xs font-extrabold text-primary shadow-glow backdrop-blur-xl sm:right-6 sm:top-6"><Sparkles className="h-4 w-4" />{spotlight === 'lunch' ? 'Marmita do Dia · 08h–14h' : spotlight === 'burgers' ? 'Hambúrgueres em destaque' : 'Escolha da casa'}</div>
               {heroProduct && <div className="menu-hero-product absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 rounded-2xl border border-primary/20 bg-background/80 p-4 backdrop-blur-2xl sm:inset-x-6 sm:bottom-6 sm:p-5">
                 <div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{heroProduct.category}</p><p className="mt-1 line-clamp-2 font-display text-xl font-extrabold leading-tight sm:text-2xl">{heroProduct.name}</p></div>
                 <span className="shrink-0 font-display text-2xl font-extrabold text-primary sm:text-3xl">{brl(heroProduct.price)}</span>

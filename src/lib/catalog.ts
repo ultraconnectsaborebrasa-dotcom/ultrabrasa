@@ -62,6 +62,29 @@ export function bahiaMinutes(now = new Date()) {
 }
 
 export type Period = 'lunch' | 'night' | 'closed';
+/** Editorial emphasis is independent from checkout opening hours. */
+export function catalogSpotlight(now: Date | null): 'lunch' | 'burgers' | 'general' {
+  if (!now) return 'general';
+  const minutes = bahiaMinutes(now);
+  if (minutes >= 8 * 60 && minutes < 14 * 60) return 'lunch';
+  return minutes >= 15 * 60 ? 'burgers' : 'general';
+}
+
+export function catalogEditorialProducts(products: CatalogProduct[], now: Date | null) {
+  const spotlight = catalogSpotlight(now);
+  const category = spotlight === 'lunch' ? 'Marmitas' : spotlight === 'burgers' ? 'Hambúrgueres' : null;
+  return products.filter(product => normalizeCategory(product.category) !== 'Bebidas'
+    && (normalizeCategory(product.category) !== 'Marmitas' || spotlight === 'lunch') && product.available)
+    .map((product, index) => ({ product, index }))
+    .sort((a, b) => {
+      const score = (product: CatalogProduct) => Number(normalizeCategory(product.category) === category) * 16
+        + Number(Boolean(product.image)) * 4
+        + Number(Boolean(product.image?.includes('/api/public/catalog-photo/') || product.image?.includes('/__l5e/'))) * 2
+        + Number(product.featured);
+      return score(b.product) - score(a.product) || a.index - b.index;
+    }).map(({ product }) => product).slice(0, 4);
+}
+
 export function currentPeriod(s: CatalogSettings | null, now = new Date()): Period {
   const t = bahiaMinutes(now);
   if (t >= 8 * 60 && t < 14 * 60) return 'lunch';
