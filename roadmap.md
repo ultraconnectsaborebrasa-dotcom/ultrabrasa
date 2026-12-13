@@ -4,9 +4,10 @@
 - [x] 20 testes aprovados; computador/celular com entregador temporário confirmou ponto manual, ajuste R$ 70, parcial R$ 20, pago/pendente, persistência e duplicidade bloqueada. Dados temporários removidos; nenhum acerto real alterado.
 - [ ] Publicar para aparecer no site oficial e nos aplicativos; depende da publicação.
 
-## Cardápio digital moderno e didático
-- [x] Nova vitrine com fotos em evidência, destaques reais, busca, categorias e explicação em três passos; sugestão de bebidas permanece somente no carrinho.
-- [x] Computador e celular conferidos sem erros ou rolagem lateral; busca, adição, carrinho e bebida após o total exercitados sem enviar pedido real. Dezessete testes das regras aprovados e build OK; publicação necessária para o endereço oficial.
+## Cardápio digital premium e didático
+- [x] Vitrine editorial com fotos reais ampliadas, curadoria de destaques mesmo com pedidos pausados, busca, categorias, efeitos sutis e explicação em três passos; preços, estoque, horários e bebidas somente no carrinho preservados.
+- [x] Imagens externas com falha passam a usar apresentação reserva, sem foto quebrada; nenhum produto, preço ou disponibilidade foi alterado.
+- [x] Computador e celular conferidos sem erros ou rolagem lateral; três destaques reais, busca com um resultado para “Banana” e 64 produtos conferidos. Vinte e seis testes aprovados; publicação necessária para o endereço oficial.
 
 ## Recebimento na finalização e retomada da conta
 - [x] Abrir conferência de recebimento diretamente ao confirmar entrega pendente; selecionar forma ou relato e só depois confirmar a entrega.
