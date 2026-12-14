@@ -2,6 +2,7 @@
 - [x] Registrar somente novos contatos que chamaram durante o encerramento, sem importar listas antigas; captura persistida e deduplicada por próximo expediente.
 - [x] Retorno fixo sem promoção pelo agendamento existente; checagem antes e após digitação, janela estrita de 24 horas, próximo expediente, pausas, pedidos e controles preservados. Resultados ambíguos não são reenviados.
 - [x] 75 testes aprovados e verificações transacionais de horários, captura, deduplicação e privacidade desfeitas; processamento sem autenticação retornou 401 e build OK. Nenhuma mensagem real enviada.
+- [x] Link obrigatório do cardápio incluído no aviso sem oferta; 41 testes do processamento aprovados e build OK, sem mensagem real enviada.
 - [ ] Publicar e conferir retorno real; depende da publicação e de nova mensagem do cliente.
 
 ## NFC-e pelo Brasil NFe em homologação
