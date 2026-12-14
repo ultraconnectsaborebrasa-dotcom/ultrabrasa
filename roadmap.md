@@ -1,3 +1,9 @@
+## NFC-e pelo Brasil NFe em homologação
+- [x] Emissão de teste protegida com reserva única, consulta manual e arquivos, sem alterar vendas.
+- [x] Área de notas no Administrador e Caixa; cadastro de CST PIS/COFINS com histórico administrativo.
+- [x] 30 testes passaram, incluindo envio simulado, ausência de reenvio, dados fiscais e valores; tela administrativa no computador/celular conferida com pedido real e bloqueio fiscal, sem transmissão ou alteração.
+- [ ] Publicar e efetuar a primeira transmissão em homologação: depende de produtos validados pelo contador (incluindo PIS/COFINS), dados completos do destinatário no Delivery e empresa habilitada no Brasil NFe. Esta versão não contempla tributação com crédito, alíquotas ou ST; exige configuração complementar quando aplicável. Produção não habilitada.
+
 ## WhatsApp com proporções mais práticas
 - [x] Reduzir cabeçalhos, lista e mensagens; conversa ocupa o espaço disponível com rolagem própria.
 - [x] Agrupar ferramentas e ações secundárias, preservando filtros, robô e atendimento.

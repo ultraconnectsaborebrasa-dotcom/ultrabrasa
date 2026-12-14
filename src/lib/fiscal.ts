@@ -2,6 +2,7 @@ export type FiscalStatus = 'provisional' | 'pending' | 'validated';
 export type FiscalProfile = {
   product_id: string; product_name: string; supply_type: 'own' | 'resale';
   ncm: string | null; cest: string | null; cfop: string | null; csosn: string | null;
+  pis_cst?: string | null; cofins_cst?: string | null;
   origin: string; status: FiscalStatus; notes: string; updated_at?: string; updated_by_name?: string | null;
 };
 export const FISCAL_STATUS_LABELS: Record<FiscalStatus, string> = { provisional: 'Provisório', pending: 'Pendente de revisão', validated: 'Validado pelo contador' };

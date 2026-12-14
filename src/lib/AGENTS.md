@@ -21,3 +21,5 @@
 - Monthly courier payroll reads existing time entries through admin-only bounded RPCs; manual clock/payment edits are locked, revision-checked and audited, preserving shift-exit side effects and customer receipt separation.
 
 - Temporary stock closure stores a Cloud expiry and is cleared only by the existing job processor after the deadline; manual robot/stock changes clear expiry so stale timers cannot override staff decisions.
+
+- Brasil NFe issuance is homologation-only in a separate per-order ledger; claim a frozen paid order once, authorize admin/cashier before privileged calls, and consult ambiguous sends without replay. Tax codes must be validated and supported; test authorization never sets the production invoice marker.

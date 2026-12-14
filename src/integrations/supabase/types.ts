@@ -983,6 +983,67 @@ export type Database = {
         }
         Relationships: []
       }
+      order_fiscal_issues: {
+        Row: {
+          access_key: string | null
+          created_at: string
+          document_base64: string | null
+          environment: number
+          frozen_order: NonNullable<Json>
+          frozen_profiles: NonNullable<Json>
+          id: string
+          message: string
+          number: string | null
+          order_id: string
+          protocol: string | null
+          reference: string
+          requested_by: string
+          sefaz_code: number | null
+          status: string
+          updated_at: string
+          xml_base64: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          access_key?: string | null
+          created_at?: string
+          document_base64?: string | null
+          environment?: number
+          frozen_order: NonNullable<Json>
+          frozen_profiles: NonNullable<Json>
+          id?: string
+          message?: string
+          number?: string | null
+          order_id: string
+          protocol?: string | null
+          reference: string
+          requested_by: string
+          sefaz_code?: number | null
+          status: string
+          updated_at?: string
+          xml_base64?: string | null
+        }
+        Update: {
+          access_key?: string | null
+          created_at?: string
+          document_base64?: string | null
+          environment?: number
+          frozen_order?: NonNullable<Json>
+          frozen_profiles?: NonNullable<Json>
+          id?: string
+          message?: string
+          number?: string | null
+          order_id?: string
+          protocol?: string | null
+          reference?: string
+          requested_by?: string
+          sefaz_code?: number | null
+          status?: string
+          updated_at?: string
+          xml_base64?: string | null
+        }
+        Relationships: []
+      }
       payment_receipt_events: {
         Row: {
           action: string
@@ -1272,10 +1333,12 @@ export type Database = {
         Row: {
           cest: string | null
           cfop: string | null
+          cofins_cst: string | null
           csosn: string | null
           ncm: string | null
           notes: string
           origin: string
+          pis_cst: string | null
           product_id: string
           product_name: string
           status: string
@@ -1288,10 +1351,12 @@ export type Database = {
         Insert: {
           cest?: string | null
           cfop?: string | null
+          cofins_cst?: string | null
           csosn?: string | null
           ncm?: string | null
           notes?: string
           origin?: string
+          pis_cst?: string | null
           product_id: string
           product_name: string
           status?: string
@@ -1303,10 +1368,12 @@ export type Database = {
         Update: {
           cest?: string | null
           cfop?: string | null
+          cofins_cst?: string | null
           csosn?: string | null
           ncm?: string | null
           notes?: string
           origin?: string
+          pis_cst?: string | null
           product_id?: string
           product_name?: string
           status?: string
@@ -2132,6 +2199,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      prepare_fiscal_test_order: {
+        Args: { p_claim?: boolean; p_order_id: string; p_user_id: string }
+        Returns: Json
+      }
       purge_person_history: {
         Args: {
           p_confirmation?: string
@@ -2157,6 +2228,10 @@ export type Database = {
       }
       read_delivery_payment_review: { Args: { p_day?: string }; Returns: Json }
       read_delivery_receivables: { Args: { p_day?: string }; Returns: Json }
+      read_fiscal_order_candidates: {
+        Args: { p_search?: string }
+        Returns: Json
+      }
       read_pdv_cashier: { Args: Record<PropertyKey, never>; Returns: Json }
       read_pdv_operator: { Args: Record<PropertyKey, never>; Returns: Json }
       read_public_catalog: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -2275,6 +2350,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_product_fiscal_emission_profile: {
+        Args: { input: Json }
+        Returns: Json
       }
       save_product_fiscal_profile: { Args: { input: Json }; Returns: Json }
       set_courier_availability: {
