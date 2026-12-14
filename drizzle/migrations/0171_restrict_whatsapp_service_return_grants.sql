@@ -1,0 +1,1 @@
+REVOKE ALL ON TABLE public.whatsapp_service_returns FROM PUBLIC,anon,authenticated; GRANT ALL ON TABLE public.whatsapp_service_returns TO service_role;

@@ -1191,6 +1191,20 @@
       "when": 1797208940707,
       "tag": "0169_nfce_homologation_issuance",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1797211261035,
+      "tag": "0170_whatsapp_next_shift_service_return",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1797211395586,
+      "tag": "0171_restrict_whatsapp_service_return_grants",
+      "breakpoints": true
     }
   ]
 }

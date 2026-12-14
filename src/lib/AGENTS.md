@@ -21,5 +21,6 @@
 - Monthly courier payroll reads existing time entries through admin-only bounded RPCs; manual clock/payment edits are locked, revision-checked and audited, preserving shift-exit side effects and customer receipt separation.
 
 - Temporary stock closure stores a Cloud expiry and is cleared only by the existing job processor after the deadline; manual robot/stock changes clear expiry so stale timers cannot override staff decisions.
+- Next-shift service returns use a private inbound-triggered ledger and the existing managed WhatsApp recovery schedule, never contact-list backfill; deduplicate through leased jobs and recheck the exact next shift, strict 24-hour window, human activity and active orders before sending fixed nonpromotional text. Ambiguous sends remain unresolved, not replayed.
 
 - Brasil NFe issuance is homologation-only in a separate per-order ledger; claim a frozen paid order once, authorize admin/cashier before privileged calls, and consult ambiguous sends without replay. Tax codes must be validated and supported; test authorization never sets the production invoice marker.

@@ -1842,6 +1842,45 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_service_returns: {
+        Row: {
+          created_at: string
+          id: string
+          inbound_at: string
+          job_id: string | null
+          phone: string
+          state: string
+          target_shift: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          inbound_at: string
+          job_id?: string | null
+          phone: string
+          state?: string
+          target_shift: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inbound_at?: string
+          job_id?: string | null
+          phone?: string
+          state?: string
+          target_shift?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_service_returns_phone_fkey"
+            columns: ["phone"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_conversations"
+            referencedColumns: ["phone"]
+          },
+        ]
+      }
       whatsapp_settings: {
         Row: {
           account_event: string | null
@@ -2531,6 +2570,7 @@ export type Database = {
       }
       wa_customer_card: { Args: { _phone: string }; Returns: Json }
       wa_edit_request: { Args: { _id: string; _patch: Json }; Returns: Json }
+      wa_next_service_shift: { Args: { _at: string }; Returns: string }
       wa_prepare_manual_promotion_invitation: {
         Args: { _key: string; _phone: string; _text: string }
         Returns: boolean
@@ -2538,6 +2578,10 @@ export type Database = {
       wa_prepare_promotion_invitation: {
         Args: { _job: string; _phone: string; _text: string }
         Returns: boolean
+      }
+      wa_prepare_service_returns: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       wa_prune_history: { Args: Record<PropertyKey, never>; Returns: undefined }
       wa_reconcile: { Args: { _id: string }; Returns: undefined }
@@ -2550,6 +2594,11 @@ export type Database = {
         Returns: undefined
       }
       wa_reject_request: { Args: { _id: string }; Returns: undefined }
+      wa_service_return_allowed: { Args: { _id: string }; Returns: boolean }
+      wa_service_return_window: {
+        Args: { _inbound: string; _now: string; _target: string }
+        Returns: boolean
+      }
       wa_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       wa_staff_list: {
         Args: Record<PropertyKey, never>
