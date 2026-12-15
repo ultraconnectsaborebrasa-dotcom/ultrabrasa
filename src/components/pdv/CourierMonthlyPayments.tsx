@@ -9,6 +9,7 @@ import { brl } from '@/lib/pdv-store';
 import { saoPauloDay, COURIER_SHIFTS, type CourierShiftCode } from '@/lib/courier-operations';
 import { courierMonthSummary, courierTimeStatus, courierTimeIso, localCourierDateTime, type MonthlyCourierEntry } from '@/lib/courier-month';
 import type { Courier } from '@/lib/delivery';
+const rpcCall = (name: string, args: Record<string, unknown>) => (supabase.rpc as unknown as (fn: string, params: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)(name, args);
 
 type Form = { id: string | null; updated: string | null; day: string; shift: CourierShiftCode; entry: string; exit: string; amount: string; paid: string; reason: string };
 type Deduction = { id: string; entry_date: string; description: string; amount: number; created_at: string; created_by_name: string | null; cancelled_at: string | null; cancel_reason: string | null };
@@ -39,7 +40,7 @@ export function CourierMonthlyPayments({ couriers }: { couriers: Courier[] }) {
   const query = useQuery({ queryKey: ['courier-month', courierId, month], enabled: Boolean(courierId && monthOk), staleTime: 30_000,
     queryFn: async () => { const { data, error } = await supabase.rpc('read_courier_month', { p_courier_id: courierId, p_month: `${month}-01` }); if (error) throw new Error(error.message); return data as unknown as MonthlyCourierEntry[]; } });
   const deductionQuery = useQuery({ queryKey: ['courier-deductions', courierId, month], enabled: Boolean(courierId && monthOk), staleTime: 30_000,
-    queryFn: async () => { const { data, error } = await supabase.rpc('read_courier_deductions', { p_courier_id: courierId, p_month: `${month}-01` }); if (error) throw new Error(error.message); return data as unknown as Deduction[]; } });
+    queryFn: async () => { const { data, error } = await rpcCall('read_courier_deductions', { p_courier_id: courierId, p_month: `${month}-01` }); if (error) throw new Error(error.message); return data as unknown as Deduction[]; } });
   const entries = query.data ?? [];
   const summary = courierMonthSummary(entries);
   const rows = entries.filter(entry => status === 'all' || courierTimeStatus(entry) === status);
@@ -67,11 +68,11 @@ export function CourierMonthlyPayments({ couriers }: { couriers: Courier[] }) {
   const addDeduction = useMutation({ mutationFn: async (value: DeductionForm) => {
     const amount = money(value.amount);
     if (!Number.isFinite(amount) || amount <= 0) throw new Error('Informe um valor maior que zero.');
-    const { error } = await supabase.rpc('add_courier_deduction', { p_courier_id: courierId, p_date: value.date, p_description: value.description.trim(), p_amount: amount });
+    const { error } = await rpcCall('add_courier_deduction', { p_courier_id: courierId, p_date: value.date, p_description: value.description.trim(), p_amount: amount });
     if (error) throw new Error(error.message);
   }, onSuccess: async () => { toast.success('Desconto registrado.'); setDeduction(null); await client.invalidateQueries({ queryKey: ['courier-deductions'] }); }, onError: (error: Error) => toast.error(error.message) });
   const cancelDeduction = useMutation({ mutationFn: async (value: { id: string; reason: string }) => {
-    const { error } = await supabase.rpc('cancel_courier_deduction', { p_id: value.id, p_reason: value.reason.trim() });
+    const { error } = await rpcCall('cancel_courier_deduction', { p_id: value.id, p_reason: value.reason.trim() });
     if (error) throw new Error(error.message);
   }, onSuccess: async () => { toast.success('Desconto removido.'); setCancelling(null); setCancelReason(''); await client.invalidateQueries({ queryKey: ['courier-deductions'] }); }, onError: (error: Error) => toast.error(error.message) });
   function edit(entry: MonthlyCourierEntry, payment?: 'paid' | 'pending') {
