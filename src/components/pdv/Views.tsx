@@ -7,7 +7,7 @@ import {
 } from "@/lib/pdv-store";
 import { EditProduct } from "./EditProduct";
 import { SalesHistory } from "./SalesHistory";
-import { paidSalesSince, summarizeSales } from '@/lib/sales-history';
+import { paidSalesSince, received, summarizeSales } from '@/lib/sales-history';
 import { kitchenTone } from "@/lib/pdv-settings";
 import { tableLabel } from '@/lib/pdv-tables';
 import { Button } from '@/components/ui/button';
@@ -209,7 +209,7 @@ export function CashView() {
     paidOrders.forEach((o) => o.payments.filter(p=>p.verification!=='unverified').forEach((p) => (m[p.method] = (m[p.method] ?? 0) + p.amount)));
     return m;
   }, [paidOrders]);
-  const revenue = Object.values(byMethod).reduce((a, b) => a + b, 0);
+  const revenue = paidOrders.reduce((sum, order) => sum + received(order), 0);
   const ticket = paidOrders.length ? revenue / paidOrders.length : 0;
   const cmv = paidOrders.reduce((a, o) => a + o.items.reduce((x, i) => x + (products.find((p) => p.id === i.productId)?.cost ?? 0) * i.qty, 0), 0);
   const moves = cash.moves.reduce((a, m) => a + (m.kind === "sangria" ? -m.amount : m.amount), 0);

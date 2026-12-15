@@ -1,4 +1,8 @@
-import { paid, type Order } from './pdv-store';
+import { type Order } from './pdv-store';
+import { isEmployeeConsumptionMethod } from './employee-consumption';
+
+// Settlement of an order is not necessarily a cash receipt. Keep paid() for balances.
+export const received = (o: Order) => o.payments.reduce((sum, p) => sum + (p.verification === 'unverified' || isEmployeeConsumptionMethod(p.method) ? 0 : p.amount), 0);
 export const saleTime = (o: Order) => o.paidAt ?? o.createdAt;
 export const paidSalesSince = (orders: Order[], since: number) => orders.filter(o => (o.status === 'pago' || o.paymentStatus === 'pago') && o.status !== 'cancelado' && saleTime(o) >= since);
 export function filterSales(orders: Order[], from: string, to: string) {
@@ -19,13 +23,13 @@ export function summarizeSales(orders: Order[]) {
     row.qty += i.qty; row.amount += i.qty*i.price; products.set(i.productId,row);
   }));
   sales.forEach(o => {
-    o.payments.filter(p=>p.verification!=='unverified').forEach(p => methods.set(p.method, (methods.get(p.method) ?? 0) + p.amount));
+    o.payments.filter(p=>p.verification!=='unverified'&&!isEmployeeConsumptionMethod(p.method)).forEach(p => methods.set(p.method, (methods.get(p.method) ?? 0) + p.amount));
     const date = dateInput(new Date(saleTime(o)));
     const day = days.get(date) ?? {date, count:0, units:0, revenue:0};
-    day.count += 1; day.units += o.items.reduce((n,i) => n+i.qty,0); day.revenue += paid(o);
+    day.count += 1; day.units += o.items.reduce((n,i) => n+i.qty,0); day.revenue += received(o);
     days.set(date, day);
   });
-  const revenue = sales.reduce((n,o) => n+paid(o),0);
+  const revenue = sales.reduce((n,o) => n+received(o),0);
   return {count:sales.length,revenue,unverified,units:sales.reduce((n,o) => n+o.items.reduce((v,i)=>v+i.qty,0),0),ticket:sales.length?revenue/sales.length:0,products:[...products.values()].sort((a,b)=>b.qty-a.qty),payments:[...methods].map(([method,amount])=>({method,amount})).sort((a,b)=>b.amount-a.amount),days:[...days.values()].sort((a,b)=>b.date.localeCompare(a.date))};
 }
 export const dateInput = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;

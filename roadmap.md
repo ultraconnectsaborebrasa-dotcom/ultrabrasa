@@ -680,3 +680,8 @@
 - [x] Pagamento e débito em uma operação única, com descrição dos itens, idempotência, valores negativos na planilha geral e semanal/mensal do entregador.
 - [x] 37 testes aprovados; verificação transacional desfeita confirmou R$ 39,80, permissões, duplicidade e gaveta inalterada. Fluxo real temporário pela tela confirmou comanda #971, Lucas teste, −R$ 39,80 e separação fora da gaveta; dados fictícios removidos e ausência conferida. Build OK.
 - [ ] Publicar para aparecer no site oficial e nos aplicativos; depende da publicação.
+
+## Consumo de Lucas fora das entradas
+- [x] Conferir comanda #966 e excluir consumo da equipe dos totais recebidos do Caixa, cabeçalho e histórico, preservando quitação e débito.
+- [x] 14 testes aprovados; tela real confirmou R$ 120,77 fora do faturamento do turno e R$ 0,00 recebido na comanda #966, com débito preservado. Nenhum registro real alterado.
+- [ ] Publicar para atualizar o site oficial; depende da publicação.

@@ -25,3 +25,5 @@
 
 - Brasil NFe issuance is homologation-only in a separate per-order ledger; claim a frozen paid order once, authorize admin/cashier before privileged calls, and consult ambiguous sends without replay. Tax codes must be validated and supported; test authorization never sets the production invoice marker.
 - Custom WhatsApp flows use admin-only definitions and private media; exact-keyword inbound triggers or manual individual runs snapshot validated steps, use a locked persistent cursor and the existing recovery worker, and never replay ambiguous sends. Delays are minimums, typing is cosmetic, and every step rechecks the service window, store hours and assigned operator.
+
+- Cash receipt summaries use received() from sales-history, excluding employee consumption; paid() remains order settlement for balance guards so employee debits never reopen a paid order.
