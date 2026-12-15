@@ -115,6 +115,57 @@ export type Database = {
           },
         ]
       }
+      courier_deductions: {
+        Row: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by_name: string | null
+          courier_id: string
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          description: string
+          entry_date: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by_name?: string | null
+          courier_id: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          description: string
+          entry_date: string
+          id?: string
+        }
+        Update: {
+          amount?: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by_name?: string | null
+          courier_id?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          description?: string
+          entry_date?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "courier_deductions_courier_id_fkey"
+            columns: ["courier_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_couriers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       courier_device_pairs: {
         Row: {
           code_hash: string
@@ -1556,6 +1607,98 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_flow_runs: {
+        Row: {
+          automatic: boolean
+          created_at: string
+          due_at: string
+          error: string | null
+          flow_id: string
+          id: string
+          inbound_id: string | null
+          phone: string
+          started_by: string
+          state: string
+          step_index: number
+          steps: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          automatic?: boolean
+          created_at?: string
+          due_at: string
+          error?: string | null
+          flow_id: string
+          id: string
+          inbound_id?: string | null
+          phone: string
+          started_by: string
+          state?: string
+          step_index?: number
+          steps: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          automatic?: boolean
+          created_at?: string
+          due_at?: string
+          error?: string | null
+          flow_id?: string
+          id?: string
+          inbound_id?: string | null
+          phone?: string
+          started_by?: string
+          state?: string
+          step_index?: number
+          steps?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_flow_runs_flow_id_fkey"
+            columns: ["flow_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_flows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_flow_runs_phone_fkey"
+            columns: ["phone"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_conversations"
+            referencedColumns: ["phone"]
+          },
+        ]
+      }
+      whatsapp_flows: {
+        Row: {
+          enabled: boolean
+          id: string
+          keyword: string
+          name: string
+          steps: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: string
+          keyword?: string
+          name: string
+          steps: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          id?: string
+          keyword?: string
+          name?: string
+          steps?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
       whatsapp_jobs: {
         Row: {
           attempts: number
@@ -1963,6 +2106,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_courier_deduction: {
+        Args: {
+          p_amount: number
+          p_courier_id: string
+          p_date: string
+          p_description: string
+        }
+        Returns: string
+      }
       add_pdv_cashier_items: {
         Args: { items: Json; order_id: string }
         Returns: undefined
@@ -2022,6 +2174,10 @@ export type Database = {
       bulk_depart_ready_orders: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      cancel_courier_deduction: {
+        Args: { p_id: string; p_reason: string }
+        Returns: string
       }
       cancel_pdv_cashier_order: {
         Args: { order_id: string }
@@ -2249,6 +2405,10 @@ export type Database = {
           p_id: string
           p_kind: string
         }
+        Returns: Json
+      }
+      read_courier_deductions: {
+        Args: { p_courier_id: string; p_month: string }
         Returns: Json
       }
       read_courier_month: {
@@ -2529,6 +2689,30 @@ export type Database = {
           _reason: string
         }
         Returns: boolean
+      }
+      wa_claim_flow_run: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          automatic: boolean
+          created_at: string
+          due_at: string
+          error: string | null
+          flow_id: string
+          id: string
+          inbound_id: string | null
+          phone: string
+          started_by: string
+          state: string
+          step_index: number
+          steps: NonNullable<Json>
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_flow_runs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       wa_claim_job: {
         Args: Record<PropertyKey, never>

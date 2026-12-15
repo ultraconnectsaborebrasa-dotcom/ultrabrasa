@@ -1219,6 +1219,34 @@
       "when": 1797293849100,
       "tag": "0173_courier_deductions_reload",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1797295990103,
+      "tag": "0174_whatsapp_custom_flows",
+      "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1797296011286,
+      "tag": "0175_whatsapp_flow_media_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1797296319896,
+      "tag": "0176_whatsapp_flow_keyword_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1797296451922,
+      "tag": "0177_restrict_whatsapp_flow_grants",
+      "breakpoints": true
     }
   ]
 }

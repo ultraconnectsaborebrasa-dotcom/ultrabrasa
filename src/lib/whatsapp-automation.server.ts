@@ -55,6 +55,8 @@ async function interpret(db:Admin,j:Job){
   // Depois de qualquer pedido, só um novo atendimento iniciado pela equipe pode reabrir o robô.
   if(c.automation_paused)return;
   if(!c.last_inbound_at||Date.now()-Date.parse(c.last_inbound_at)>86400000)return;
+  const {startKeywordFlow}=await import('./whatsapp-flows.server');
+  if(payload.inboundId&&await startKeywordFlow(db,j.phone,payload.inboundId,text))return;
   const now=new Date();const win=botWindow(now);const since=windowStart(now);
   const attendanceStartedAt=c.attendance_started_at??c.last_inbound_at;
   const sentSince=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',since)) ?? [];

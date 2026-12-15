@@ -1,3 +1,4 @@
+import { WhatsAppFlows } from './WhatsAppFlows';
 import { EditWhatsAppRequest } from './EditWhatsAppRequest';
 import { confirmAction, promptAction } from '@/lib/confirm-action';
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
@@ -71,6 +72,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
   const [orderId, setOrderId] = useState('');
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [showCfg, setShowCfg] = useState(false);
+  const [showFlows, setShowFlows] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cardBusy, setCardBusy] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -295,6 +297,8 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
     setSelectedQueue('all');
   }
 
+  if(showFlows&&isAdmin)return <WhatsAppFlows onBack={()=>setShowFlows(false)} phone={active} builtins={{enabled:cfg?.auto_reply_enabled??false,stock:cfg?.business.stockExhausted??false,temporary:!!cfg?.stock_exhausted_until}}/>;
+
   return <section className="wa-interface mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-2 text-foreground">
     <header className="flex shrink-0 flex-wrap items-center gap-2 rounded-lg border bg-wa-panel px-3 py-2">
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-success/10 text-success"><MessageCircle size={23} /></span>
@@ -307,7 +311,8 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
         {status === null ? 'Verificando conexão' : status.connected ? `Conectado · ${status.phone}` : 'Desconectado'}
       </span>
       {cfg?.account_state === 'blocked' && <span className="flex items-center gap-1 text-xs text-destructive"><AlertTriangle size={14} /> Conta bloqueada pela Meta</span>}
-      <details className="relative ml-auto"><summary className="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium hover:bg-wa-surface">Ferramentas</summary><div className="absolute right-0 top-full z-30 mt-2 flex w-64 flex-col gap-2 rounded-lg border bg-wa-panel p-3 shadow-lg">
+      {isAdmin && <Button variant="outline" size="sm" className="ml-auto" onClick={()=>setShowFlows(true)}><Bot/> Fluxos</Button>}
+      <details className="relative"><summary className="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium hover:bg-wa-surface">Ferramentas</summary><div className="absolute right-0 top-full z-30 mt-2 flex w-64 flex-col gap-2 rounded-lg border bg-wa-panel p-3 shadow-lg">
         <Button variant="outline" size="sm" onClick={() => { void checkStatus(); void loadConvs(); void loadCfg(); }}><RefreshCw /> Atualizar</Button>
         {isAdmin && status?.connected && <Button variant="outline" size="sm" disabled={busy} onClick={() => void syncHistory()}><History /> Importar</Button>}
         {isAdmin && <WhatsAppContactExport />}

@@ -1,0 +1,1 @@
+REVOKE ALL ON public.whatsapp_flows,public.whatsapp_flow_runs FROM anon; REVOKE INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER ON public.whatsapp_flow_runs FROM authenticated; REVOKE TRUNCATE,REFERENCES,TRIGGER ON public.whatsapp_flows FROM authenticated;

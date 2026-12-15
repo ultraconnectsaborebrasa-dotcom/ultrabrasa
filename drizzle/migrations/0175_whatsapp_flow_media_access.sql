@@ -1,0 +1,3 @@
+CREATE POLICY flow_media_read ON storage.objects FOR SELECT TO authenticated USING (bucket_id='whatsapp-flow-media' AND (select public.has_role((select auth.uid()),'admin')));
+CREATE POLICY flow_media_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='whatsapp-flow-media' AND (select public.has_role((select auth.uid()),'admin')));
+CREATE POLICY flow_media_delete ON storage.objects FOR DELETE TO authenticated USING (bucket_id='whatsapp-flow-media' AND (select public.has_role((select auth.uid()),'admin')));

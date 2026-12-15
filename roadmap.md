@@ -661,3 +661,10 @@
 ## Histórico das entregas concluídas pelo motoboy
 - [x] Mostrar cada entrega concluída na própria conta, com data e horário da finalização, busca, filtro por dia e detalhes de endereço e itens.
 - [x] Preservar a autorização atual do banco, sem expor outros entregadores, valores históricos ou novas baixas; 10 testes aprovados e fluxo móvel verificado com dados fictícios isolados, sem erros, rolagem lateral ou alteração de entregas reais. Publicação necessária para atualizar o site e o aplicativo.
+
+## Editor de fluxos WhatsApp
+- [x] Área de fluxos atuais e novos, edição por etapas, mídia privada e prévia; criação e persistência conferidas no computador/celular.
+- [x] Execução individual persistida, espera e digitação pelo envio oficial, com horários e janela de 24h; execução testada com envio simulado.
+- [x] 61 testes aprovados, tela conferida, permissões restritas e atualização obrigatória de pacote aplicada. Envio real de mídia e indicador no aparelho não verificados.
+- [ ] Publicar e conferir envio em aparelho real; depende da publicação e de contato escolhido pelo responsável.
+- [x] Início por palavra-chave exata ou manual; identidade de mensagem única e pausas humanas preservadas.
