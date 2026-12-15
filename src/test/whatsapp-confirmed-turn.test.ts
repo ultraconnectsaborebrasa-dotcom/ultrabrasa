@@ -25,6 +25,10 @@ describe('Pedido confirmado no turno com telefones equivalentes',()=>{
     expect(await confirmedThisTurn(f.db,phone,now)).toBe(true);
     expect(f.queriedPhones[0]).toEqual([phone,other]);
   });
+  it('caso Elza C1497: confirmado com nono dígito bloqueia a mensagem sem ele no mesmo almoço',async()=>{
+    const f=fixture([{phone:'5573999960702',order_confirmed_at:'2026-12-15T14:29:29Z'}]);
+    expect(await confirmedThisTurn(f.db,'557399960702',new Date('2026-12-15T15:37:00Z'))).toBe(true);
+  });
   it('mantém bloqueio mesmo se finalizar atendimento apagou a data da conversa',async()=>{
     const f=fixture([], [{phone:'5573981291386',status:'accepted',updated_at:'2026-12-15T15:20:44Z'}]);
     expect(await confirmedThisTurn(f.db,'557381291386',now)).toBe(true);
