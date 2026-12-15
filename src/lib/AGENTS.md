@@ -27,3 +27,5 @@
 - Custom WhatsApp flows use admin-only definitions and private media; exact-keyword inbound triggers or manual individual runs snapshot validated steps, use a locked persistent cursor and the existing recovery worker, and never replay ambiguous sends. Delays are minimums, typing is cosmetic, and every step rechecks the service window, store hours and assigned operator.
 
 - Cash receipt summaries use received() from sales-history, excluding employee consumption; paid() remains order settlement for balance guards so employee debits never reopen a paid order.
+
+- Native WhatsApp message overrides live in business.robotMessages and are edited per key through an admin-authorized atomic RPC; resolve only allowlisted fixed texts, preserve old/new deduplication and keep keyword aliases inside existing service and human/order guards.

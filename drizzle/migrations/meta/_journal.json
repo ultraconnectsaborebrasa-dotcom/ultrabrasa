@@ -1254,6 +1254,13 @@
       "when": 1797298123024,
       "tag": "0178_employee_consumption_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1797335643796,
+      "tag": "0179_edit_native_robot_messages",
+      "breakpoints": true
     }
   ]
 }

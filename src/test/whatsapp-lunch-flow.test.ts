@@ -47,7 +47,7 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
           if (update && 'attendance_started_at' in update) attendanceStartedAt = update['attendance_started_at'] as string;
           if (update && table === 'whatsapp_jobs' && update['state'] === 'cancelled') cancelledAutomaticJobs.push(update);
           const messages = direction === 'out' ? outbound.filter(message => (!body || message.body === body) && (!bodyPrefix || message.body.startsWith(bodyPrefix)) && (!createdAfter || Date.parse(message.created_at) >= Date.parse(createdAfter))) : [inbound];
-          return Promise.resolve({ error: null, data: update ? [{ phone: 'test' }] : table === 'whatsapp_order_requests' ? [] : messages }).then(resolve);
+          return Promise.resolve({ error: null, data: update ? [{ phone: 'test' }] : ['whatsapp_order_requests','whatsapp_flows','whatsapp_flow_runs'].includes(table) ? [] : messages }).then(resolve);
         },
       };
       return q;

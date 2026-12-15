@@ -685,3 +685,8 @@
 - [x] Conferir comanda #966 e excluir consumo da equipe dos totais recebidos do Caixa, cabeçalho e histórico, preservando quitação e débito.
 - [x] 14 testes aprovados; tela real confirmou R$ 120,77 fora do faturamento do turno e R$ 0,00 recebido na comanda #966, com débito preservado. Nenhum registro real alterado.
 - [ ] Publicar para atualizar o site oficial; depende da publicação.
+
+## Textos nativos do robô nos fluxos
+- [x] Exibir 13 mensagens nativas reais com edição de texto/palavras-chave e restauração, sem recriar o atendimento.
+- [x] Salvamento por mensagem em função administrativa instalado; acesso anônimo bloqueado e autorização administrativa conferidos. 116 testes passaram; tela no computador/celular conferida sem alterar textos reais nem enviar mensagens.
+- [ ] Publicar e conferir o primeiro texto salvo/envio no aparelho; depende da publicação e de uma alteração real escolhida pelo administrador.

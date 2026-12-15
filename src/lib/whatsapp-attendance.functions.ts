@@ -20,7 +20,10 @@ export const whatsappSaveBusiness=createServerFn({method:'POST'}).middleware([re
   if(data.enabled&&!data.business.lunchProductId)throw new Error('Escolha o produto da marmita no PDV antes de ativar');
   if(new Set(data.business.hours.map(h=>h.day)).size!==data.business.hours.length)throw new Error('Dias da semana repetidos');
   if(data.business.hours.some(h=>h.lunchEnd&&h.lunchEnd<=data.business.advanceFrom))throw new Error('O almoço precisa terminar depois de abrir');
-  const r=await context.supabase.from('whatsapp_settings').update({business:data.business,auto_reply_enabled:data.enabled,quick_replies:data.quickReplies,updated_at:new Date().toISOString()}).eq('id',1);if(r.error)throw new Error(r.error.message);return {ok:true};
+  const current=await context.supabase.from('whatsapp_settings').select('business').eq('id',1).single();
+  if(current.error)throw new Error('Não foi possível preservar os textos do robô.');
+  const robotMessages=businessSchema.parse(current.data.business).robotMessages;
+  const r=await context.supabase.from('whatsapp_settings').update({business:{...data.business,robotMessages},auto_reply_enabled:data.enabled,quick_replies:data.quickReplies,updated_at:new Date().toISOString()}).eq('id',1);if(r.error)throw new Error(r.error.message);return {ok:true};
 });
 export const whatsappSendPdf=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({phone:z.string().regex(/^[1-9]\d{9,14}$/)}).parse(input)).handler(async({data,context})=>{
   await staff(context);const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const {queueJob}=await import('./whatsapp-automation.server');

@@ -10,6 +10,7 @@ import { isOrderConfirmationJob, canSendOrderConfirmation, orderConfirmedMessage
 import { pixPaymentMessage } from './whatsapp-payment';
 import { STOCK_EXHAUSTED_MESSAGE, isStockExhaustedJob } from './whatsapp-stock-exhausted';
 import { SERVICE_RETURN_MESSAGE, isServiceReturnJob } from './whatsapp-service-return';
+import { nativeText, nativeKeyword, nativeKeywordReply } from './whatsapp-native-flows';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
 type Job = {id:string;phone:string;kind:string;payload:unknown};
 const jobPayload=z.object({text:z.string().max(4000).optional(),serviceReturnId:z.string().uuid().optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().optional(),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
@@ -60,11 +61,12 @@ async function interpret(db:Admin,j:Job){
   const now=new Date();const win=botWindow(now);const since=windowStart(now);
   const attendanceStartedAt=c.attendance_started_at??c.last_inbound_at;
   const sentSince=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',since)) ?? [];
-  const firstContactRows=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').like('body',`${FIRST_CONTACT_MESSAGE}%`).gte('created_at',attendanceStartedAt).limit(1)) ?? [];
+  const firstContactCandidates=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',attendanceStartedAt).order('created_at',{ascending:true}).limit(100)) ?? [];
+  const firstContactRows=firstContactCandidates.filter(m=>[FIRST_CONTACT_MESSAGE,nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE)].some(t=>m.body?.startsWith(t)));
   const firstContactSeen=firstContactRows.length>0||(!c.attendance_started_at&&sentSince.some(m=>m.body?.startsWith(FIRST_CONTACT_MESSAGE)));
-  const already=(t:string)=>sentSince.some(m=>(m.body??'').startsWith(t.slice(0,40)));
+  const already=(t:string)=>sentSince.some(m=>[t,nativeText(b.robotMessages,t)].some(v=>(m.body??'').startsWith(v.slice(0,40))));
   // Loja fechada: perguntas de prazo/localização ficam sem resposta automática.
-  if(win!=='closed'&&isStoreLocationQuestion(text)){
+  if(win!=='closed'&&(isStoreLocationQuestion(text)||nativeKeyword(b.robotMessages,'location',text))){
     if(!already(STORE_LOCATION_MESSAGE)){
       const inbound=payload.inboundId??j.id;
       await queueJob(db,`store-location:${inbound}`,j.phone,'text',{text:STORE_LOCATION_MESSAGE,automatic:true,inboundId:payload.inboundId});
@@ -72,7 +74,7 @@ async function interpret(db:Admin,j:Job){
     }
     return;
   }
-  if(win!=='closed'&&isDeliveryTimeQuestion(text)){
+  if(win!=='closed'&&(isDeliveryTimeQuestion(text)||nativeKeyword(b.robotMessages,'delivery-time',text))){
     const inbound=payload.inboundId??j.id;
     if(!already(DELIVERY_TIME_MESSAGE)){
       await queueJob(db,`delivery-time:${inbound}`,j.phone,'text',{text:DELIVERY_TIME_MESSAGE,automatic:true,inboundId:payload.inboundId});
@@ -92,6 +94,14 @@ async function interpret(db:Admin,j:Job){
   const openReq=checkEmpty(await db.from('whatsapp_order_requests').select('id').eq('phone',j.phone).eq('status','awaiting_acceptance').limit(1));
   if(openReq?.length){await handoff(db,j.phone,'Cliente escreveu com pedido aguardando aceite');return;}
   const inProgress=previous.items.length>0||!!previous.address.street||!!previous.payment;
+  const keywordReply=!inProgress?nativeKeywordReply(b.robotMessages,text,win,now):null;
+  if(keywordReply){
+    if(!already(keywordReply)){
+      const key=win==='lunch'?`first-contact:${attendanceStartedAt}:${j.phone}`:`native-keyword:${payload.inboundId??j.id}`;
+      await queueJob(db,key,j.phone,'text',{text:keywordReply,automatic:true,inboundId:payload.inboundId,attendanceStartedAt});
+    }
+    return;
+  }
   const manualByChat=prefersManualOrder(text);
   // O perfil já identifica o cliente antes da coleta: respostas soltas não viram um novo nome.
   const identifiedPrevious={...previous,customer:customerNameWithProfile(previous.customer,c.name)};
@@ -298,6 +308,7 @@ export async function processJobs(db:Admin,limit=2){
         let providerId:string|undefined;
         if(j.kind==='text'){
           let text=serviceReturn?SERVICE_RETURN_MESSAGE:confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
+          if(p.automatic&&!serviceReturn&&!confirmation)text=nativeText(business.robotMessages,text);
           if(p.automatic&&(j.dedup_key.startsWith('campaign:')||isFirstContactJob(j.dedup_key)||isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key))&&p.inboundId){
             const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
             if(latest[0]?.wa_message_id!==p.inboundId){

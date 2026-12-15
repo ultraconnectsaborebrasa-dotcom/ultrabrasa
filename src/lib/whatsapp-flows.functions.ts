@@ -2,13 +2,22 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { flowSchema } from './whatsapp-flows';
+import { businessSchema } from './whatsapp-business';
+import { nativeMessageSchema } from './whatsapp-native-flows';
 export const whatsappFlows = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
   const { data:allowed,error }=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
   if(error||!allowed)throw new Error('Somente o administrador pode gerenciar fluxos.');
   const flows=await context.supabase.from('whatsapp_flows').select('*').order('updated_at',{ascending:false}).limit(100);
   const runs=await context.supabase.from('whatsapp_flow_runs').select('id,flow_id,phone,state,step_index,error,created_at').order('created_at',{ascending:false}).limit(30);
   if(flows.error||runs.error)throw new Error('Não foi possível carregar os fluxos.');
-  return {flows:flows.data,runs:runs.data};
+  const settings=await context.supabase.from('whatsapp_settings').select('business').eq('id',1).single();
+  if(settings.error)throw new Error('Não foi possível carregar os textos do robô.');
+  return {flows:flows.data,runs:runs.data,robotMessages:businessSchema.parse(settings.data.business).robotMessages};
+});
+export const saveNativeWhatsAppFlow=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>nativeMessageSchema.parse(d)).handler(async({data,context})=>{
+  const r=await context.supabase.rpc('save_wa_robot_message',{p_key:data.id,p_text:data.text,p_keywords:data.keywords});
+  if(r.error)throw new Error(r.error.message);
+  return {ok:true};
 });
 export const saveWhatsAppFlow=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((d)=>flowSchema.parse(d)).handler(async({data,context})=>{
   const allowed=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});

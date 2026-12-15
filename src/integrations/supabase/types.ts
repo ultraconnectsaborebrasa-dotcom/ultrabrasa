@@ -2573,6 +2573,10 @@ export type Database = {
         Returns: Json
       }
       save_product_fiscal_profile: { Args: { input: Json }; Returns: Json }
+      save_wa_robot_message: {
+        Args: { p_key: string; p_keywords: Json; p_text: string }
+        Returns: undefined
+      }
       set_courier_availability: {
         Args: { p_status: string }
         Returns: undefined

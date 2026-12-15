@@ -20,6 +20,7 @@ export const businessSchema = z.object({
   acceptAdvanceOrders: z.boolean().default(true),
   circuitPaused: z.boolean().default(false),
   circuitReason: z.string().max(500).default(''),
+  robotMessages: z.record(z.string(),z.object({text:z.string().min(1).max(4000),keywords:z.array(z.string().min(1).max(100)).max(20)})).default({}),
 });
 export type Business = z.infer<typeof businessSchema>;
 export const defaultBusiness = businessSchema.parse({});
