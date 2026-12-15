@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { submitCashierSale } from '@/lib/cashier-sale';
+import { submitCashierEmployeeSale, submitCashierSale } from '@/lib/cashier-sale';
 import { supabase } from '@/integrations/supabase/client';
 import { canDirectSale } from '@/lib/pdv-sale';
 
@@ -14,6 +14,12 @@ const request = {
 describe('envio de venda pelo caixa', () => {
   beforeEach(() => {
     vi.mocked(supabase.rpc).mockReset().mockResolvedValue({ data: { number: 900, id: 'pedido-teste' }, error: null } as never);
+  });
+
+  it('cria a venda e o débito do funcionário em uma única gravação', async () => {
+    await submitCashierEmployeeSale(request, 'staff:lucas', 'debito-lucas');
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    expect(supabase.rpc).toHaveBeenCalledWith('submit_pdv_cashier_employee', { request, p_person: 'staff:lucas', p_entry: 'debito-lucas' });
   });
 
   it('mantém o envio sem pagamento na gravação existente', async () => {

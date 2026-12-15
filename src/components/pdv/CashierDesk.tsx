@@ -32,7 +32,8 @@ import { BulkPayDialog } from './BulkPayDialog';
 import { kitchenBulkDestination, runKitchenBulkAction } from '@/lib/kitchen-bulk';
 import { BulkDeliveryDeparture } from './BulkDeliveryDeparture';
 import { autoPrintAcceptedOrder, shouldAutoPrintSubmittedOrder } from '@/lib/kitchen-print';
-import { submitCashierSale, type CashierPayment } from '@/lib/cashier-sale';
+import { submitCashierEmployeeSale, submitCashierSale, type CashierPayment } from '@/lib/cashier-sale';
+import { EMPLOYEE_CONSUMPTION_METHOD, type EmployeeConsumptionSelection } from '@/lib/employee-consumption';
 import { canDirectSale } from '@/lib/pdv-sale';
 import { initialOrderStatus } from '@/lib/marmita-order';
 import { ReceiveAndSendDialog } from './ReceiveAndSendDialog';
@@ -102,7 +103,7 @@ export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void
   setTab('sell');
   toast.message('Pedido manual aberto. Preencha os dados e escolha os produtos.');
  }
- async function submitSale(paymentMethod?:string,destination:'direct'|'kitchen'='kitchen',payments?:CashierPayment[]){
+ async function submitSale(paymentMethod?:string,destination:'direct'|'kitchen'='kitchen',payments?:CashierPayment[],employee?:EmployeeConsumptionSelection){
   if(!cart.length)return;
   if(addTo){
    setBusy(true);
@@ -129,15 +130,15 @@ export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void
   setBusy(true);
   try{
    const request={id:crypto.randomUUID(),source:'desktop',delivery:orderType==='Delivery'?delivery:undefined,customerPhone:normalizePhone(customerPhone),promotionConsent:false,type:orderType,tableNumber:orderType==='Mesa'?Number(tableNumber):null,customer:customer.trim(),note,discount:moneyInput(discount),extraFee:moneyInput(extra),items:cart.map(i=>({productId:i.productId,qty:i.qty,note:i.note}))};
-   const created=await submitCashierSale(request,paymentMethod,destination,payments);
+   const created=employee?await submitCashierEmployeeSale(request,employee.person,employee.entryId):await submitCashierSale(request,paymentMethod,destination,payments);
    const ready=created.status==='pronto';
-   toast.success(direct?(orderType==='Delivery'?`Pedido #${created.number} pago e pronto para entrega`:`Pedido #${created.number} pago e finalizado`):ready?`Pedido #${created.number} ${paymentMethod?'pago e ':''}pronto${orderType==='Delivery'?' para entrega':''}`:paymentMethod?`Pedido #${created.number} pago e enviado à cozinha`:`Pedido #${created.number} enviado à cozinha`);
+   toast.success(employee?`Pedido #${created.number} lançado para ${created.employeeName??'o funcionário'} · débito de ${brl(created.total??adjustedTotal)}`:direct?(orderType==='Delivery'?`Pedido #${created.number} pago e pronto para entrega`:`Pedido #${created.number} pago e finalizado`):ready?`Pedido #${created.number} ${paymentMethod?'pago e ':''}pronto${orderType==='Delivery'?' para entrega':''}`:paymentMethod?`Pedido #${created.number} pago e enviado à cozinha`:`Pedido #${created.number} enviado à cozinha`);
    setReceiveOpen(false);
    setCart([]);setCustomer('');setCustomerPhone('');setWaLink(null);setDelivery(emptyDelivery());setNote('');setDiscount('');setExtra('');
    const fresh=await refresh();
    if(direct){
     const paidOrder=fresh?.orders.find(o=>created.id?o.id===created.id:o.number===created.number);
-    if(paidOrder)void printTicket(paidOrder,paymentMethod,'cashier',payments);
+     if(paidOrder)void printTicket(paidOrder,employee?EMPLOYEE_CONSUMPTION_METHOD:paymentMethod,'cashier',payments);
     else toast.warning(orderType==='Delivery'?'Pedido pago e pronto para entrega. Abra Rotas para imprimir a comanda.':'Pedido pago e finalizado. Abra Finalizados para imprimir a comanda.');
     setTab(orderType==='Delivery'?'routes':'sell');
    }else{
@@ -189,7 +190,7 @@ export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void
   {tab==='printer'&&<section className="max-w-2xl space-y-4"><h2 className="text-lg font-bold">Impressora</h2><ThermalPrinterPanel/></section>}
   {tab==='products'&&<section className="space-y-4"><div className="flex items-center justify-between"><h2 className="text-lg font-bold">Estoque e cadastro</h2><Button onClick={()=>start()}>Novo produto</Button></div><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">Produto</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Ação</th></tr></thead><tbody>{data.products.map(p=><tr className="border-b" key={p.id}><td className="p-2">{p.name}</td><td>{p.category}</td><td>{brl(p.price)}</td><td>{p.stock??'Sem controle'}</td><td><Button size="sm" variant="outline" onClick={()=>start(p)}>Editar</Button></td></tr>)}</tbody></table></div></section>}
   {bulkPay&&<BulkPayDialog orders={payable.filter(o=>picked.has(o.id))} methods={data.paymentMethods} onClose={()=>setBulkPay(false)} onPaid={()=>{}} onDone={async()=>{setPicked(new Set());await refresh();}}/>}
-  {receiveOpen&&canDirectSale(orderType)&&<ReceiveAndSendDialog total={adjustedTotal} methods={data.paymentMethods} busy={busy} delivery={orderType==='Delivery'} onClose={()=>{if(!busy)setReceiveOpen(false);}} onConfirm={async (method,payments)=>{await submitSale(method,'direct',payments);}}/>}
+  {receiveOpen&&canDirectSale(orderType)&&<ReceiveAndSendDialog total={adjustedTotal} methods={data.paymentMethods} busy={busy} delivery={orderType==='Delivery'} onClose={()=>{if(!busy)setReceiveOpen(false);}} onConfirm={async (method,payments,employee)=>{await submitSale(method,'direct',payments,employee);}}/>}
   {orderEdit&&<EditOpenOrderDialog order={orderEdit} products={data.products} serviceFeePct={data.serviceFeePct??0} onClose={()=>setOrderEdit(null)} onSaved={()=>void refresh()}/>}
   {selected&&(()=>{const o=data.orders.find(x=>x.id===selected);return o?<ManualPaymentDialog order={o} methods={data.paymentMethods} markReady onEdit={canEditOpenOrder(o)?()=>{setSelected(null);setOrderEdit(o);}:undefined} onClose={()=>setSelected(null)} onInvoiceSaved={async()=>{await refresh();}} onPaid={async()=>{await refresh();}}/>:null;})()}
   {edit&&<div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"><div className="w-full max-w-md space-y-3 rounded-xl bg-background p-6"><h2 className="text-xl font-bold">{edit.id?'Editar produto':'Cadastrar produto'}</h2>{(['name','category','price','stock'] as const).map(k=><label key={k} className="block text-sm">{({name:'Nome',category:'Categoria',price:'Preço de venda',stock:'Estoque (vazio = sem controle)'})[k]}<input className="field mt-1 w-full" value={form[k]} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}/></label>)}<div className="flex justify-end gap-2"><Button variant="outline" onClick={()=>setEdit(null)}>Cancelar</Button><Button disabled={busy} onClick={()=>void save()}>Salvar</Button></div></div></div>}

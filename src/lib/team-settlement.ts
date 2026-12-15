@@ -19,6 +19,9 @@ export function settlementAmount(value: string): number | null {
   const amount = Number(normalized);
   return Number.isFinite(amount) && amount <= 9999999999 ? amount : null;
 }
+export function teamEntrySignedAmount(kind: TeamSettlementKind, amount: number) {
+  return kind === 'consumption' || kind === 'debt' ? -Math.abs(Number(amount)) : Number(amount);
+}
 export function teamEntryStatus(row: Pick<TeamSettlementRow, 'cancelled' | 'open_shift' | 'amount' | 'settled_amount'>) {
   if (row.cancelled) return 'Cancelado';
   if (row.open_shift) return 'Turno aberto';

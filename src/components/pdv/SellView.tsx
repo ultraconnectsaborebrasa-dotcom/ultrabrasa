@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Minus, Plus, Search, Star, Sparkles, Trash2, ChefHat, MessageSquare, PackageCheck } from "lucide-react";
 import {
-  addToDraft, brl, commitDraft, setItem, setState, totals, updateDraft, useStore, emptyDraft, type OrderType, type Product,
+  addToDraft, brl, commitDraft, getState, replaceState, setItem, setState, totals, updateDraft, useStore, emptyDraft, type OrderType, type Product,
 } from "@/lib/pdv-store";
 import { DeliveryFields } from "./DeliveryFields";
 import { emptyDelivery,deliveryFeeFor } from "@/lib/delivery";
@@ -16,6 +16,8 @@ import { canDirectSale } from '@/lib/pdv-sale';
 import { initialOrderStatus } from '@/lib/marmita-order';
 import { autoPrintPaidReceipt } from '@/lib/pix-payment-print';
 import { shouldAutoPrintSubmittedOrder } from '@/lib/kitchen-print';
+import { submitCashierEmployeeSale } from '@/lib/cashier-sale';
+import { openCloud } from '@/lib/pdv-cloud';
 
 const TYPES: OrderType[] = ["Balcão", "Mesa", "Retirada", "Delivery"];
 
@@ -27,6 +29,7 @@ export function SellView({ admin = false, onDelivery }: { admin?: boolean; onDel
   const [cat, setCat] = useState("Todos");
   const [q, setQ] = useState("");
   const [pay, setPay] = useState(false);
+  const [employeeBusy, setEmployeeBusy] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -72,6 +75,31 @@ export function SellView({ admin = false, onDelivery }: { admin?: boolean; onDel
     if (!cashOpen) { toast.error("Abra o caixa antes de cobrar (aba Caixa)."); return; }
     setPay(true);
   };
+
+  async function chargeEmployee(person: string, entryId: string) {
+    if (employeeBusy || !draft.items.length) return;
+    setEmployeeBusy(true);
+    try {
+      const id = crypto.randomUUID();
+      const request = {
+        id, source: 'desktop', delivery: draft.type === 'Delivery' ? draft.delivery : undefined,
+        customerPhone: normalizePhone(draft.customerPhone ?? ''), promotionConsent: false,
+        type: draft.type, tableNumber: draft.type === 'Mesa' ? draft.tableNumber : null,
+        customer: draft.customer.trim(), note: draft.note, discount: draft.discount, extraFee: 0,
+        items: draft.items.map(item => ({ productId: item.productId, qty: item.qty, note: item.note })),
+      };
+      const created = await submitCashierEmployeeSale(request, person, entryId);
+      await openCloud();
+      const saved = getState().orders.find(order => order.id === created.id || order.number === created.number);
+      replaceState({ ...getState(), draft: emptyDraft() });
+      setPay(false);
+      toast.success(`Pedido #${created.number} lançado para ${created.employeeName ?? 'o funcionário'} · débito de ${brl(created.total ?? t.total)}`);
+      if (saved) void autoPrintPaidReceipt(saved, settings.serviceFeePct);
+      if (draft.type === 'Delivery') onDelivery?.();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível lançar o consumo. Nenhuma baixa foi concluída.');
+    } finally { setEmployeeBusy(false); }
+  }
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -232,7 +260,7 @@ export function SellView({ admin = false, onDelivery }: { admin?: boolean; onDel
         </div>
       </aside>
 
-      <Checkout open={pay&&canDirectSale(draft.type)} onClose={() => setPay(false)} total={t.total} methods={settings.paymentMethods} title="Cobrar pedido"
+      <Checkout open={pay&&canDirectSale(draft.type)} onClose={() => setPay(false)} total={t.total} methods={settings.paymentMethods} title="Cobrar pedido" busy={employeeBusy} onEmployeeConfirm={chargeEmployee}
         onConfirm={(p) => { const o = commitDraft("pago", p); setPay(false); if (o) { toast.success(`Pedido #${o.number} pago — ${brl(t.total)}`); void autoPrintPaidReceipt(o, settings.serviceFeePct); if (o.type === "Delivery") onDelivery?.(); } }} />
       <EditProduct product={editing} onClose={() => setEditing(null)} />
     </div>

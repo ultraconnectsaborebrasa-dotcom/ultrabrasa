@@ -1,7 +1,14 @@
 import { supabase } from '@/integrations/supabase/client';
 
-export type CashierSaleResult = { number: number; id?: string; status?: string };
+export type CashierSaleResult = { number: number; id?: string; status?: string; total?: number; employeeName?: string };
 export type CashierPayment = { method: string; amount: number };
+
+export async function submitCashierEmployeeSale(request: Record<string, unknown>, person: string, entryId: string): Promise<CashierSaleResult> {
+  if (!person || !entryId) throw new Error('Selecione o funcionário para descontar');
+  const { data, error } = await supabase.rpc('submit_pdv_cashier_employee', { request: request as never, p_person: person, p_entry: entryId });
+  if (error) throw error;
+  return data as unknown as CashierSaleResult;
+}
 
 export async function submitCashierSale(
   request: Record<string, unknown>,

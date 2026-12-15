@@ -674,3 +674,9 @@
 - [x] Semana atual de segunda a domingo por padrão, opção mensal e carregamento dos dois meses na virada.
 - [x] 14 testes aprovados e build OK; tela em computador/celular confirmou lançamento real temporário, saldo atualizado, recarga, visão mensal e remoção auditada. Dados temporários removidos; nenhum acerto real alterado.
 - [ ] Publicar para aparecer no site oficial e nos aplicativos; depende da publicação.
+
+## Consumo para descontar de funcionários
+- [x] Comanda inteira como débito de qualquer atendente ou entregador, na baixa e no recebimento direto do Admin/Caixa, sem dinheiro na gaveta.
+- [x] Pagamento e débito em uma operação única, com descrição dos itens, idempotência, valores negativos na planilha geral e semanal/mensal do entregador.
+- [x] 37 testes aprovados; verificação transacional desfeita confirmou R$ 39,80, permissões, duplicidade e gaveta inalterada. Fluxo real temporário pela tela confirmou comanda #971, Lucas teste, −R$ 39,80 e separação fora da gaveta; dados fictícios removidos e ausência conferida. Build OK.
+- [ ] Publicar para aparecer no site oficial e nos aplicativos; depende da publicação.

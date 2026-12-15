@@ -1463,6 +1463,7 @@ export type Database = {
           entry_date: string
           id: string
           kind: string
+          order_id: string | null
           person_name: string
           profile_id: string | null
           settled_amount: number
@@ -1480,6 +1481,7 @@ export type Database = {
           entry_date: string
           id: string
           kind: string
+          order_id?: string | null
           person_name: string
           profile_id?: string | null
           settled_amount?: number
@@ -1496,6 +1498,7 @@ export type Database = {
           entry_date?: string
           id?: string
           kind?: string
+          order_id?: string | null
           person_name?: string
           profile_id?: string | null
           settled_amount?: number
@@ -2380,6 +2383,17 @@ export type Database = {
         Args: { order_id: string; payment_method: string }
         Returns: undefined
       }
+      pay_pdv_employee_consumption: {
+        Args: {
+          p_discount: number
+          p_entry: string
+          p_extra: number
+          p_mark_ready?: boolean
+          p_order: string
+          p_person: string
+        }
+        Returns: Json
+      }
       pay_pdv_kitchen: {
         Args: { order_id: string; payment_method: string }
         Returns: undefined
@@ -2434,6 +2448,10 @@ export type Database = {
       read_pdv_cashier: { Args: Record<PropertyKey, never>; Returns: Json }
       read_pdv_operator: { Args: Record<PropertyKey, never>; Returns: Json }
       read_public_catalog: { Args: Record<PropertyKey, never>; Returns: Json }
+      read_team_consumption_people: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       read_team_settlement: {
         Args: {
           p_from: string
@@ -2614,6 +2632,10 @@ export type Database = {
       }
       submit_pdv_cashier_direct_paid: {
         Args: { payment_method: string; request: Json }
+        Returns: Json
+      }
+      submit_pdv_cashier_employee: {
+        Args: { p_entry: string; p_person: string; request: Json }
         Returns: Json
       }
       submit_pdv_cashier_paid: {

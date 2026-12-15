@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { settlementAmount, teamEntryStatus } from '@/lib/team-settlement';
+import { settlementAmount, teamEntrySignedAmount, teamEntryStatus } from '@/lib/team-settlement';
 describe('acertos manuais da equipe', () => {
+  it('mostra consumo de R$ 39,80 como saldo negativo e crédito como positivo', () => {
+    expect(teamEntrySignedAmount('consumption', 39.8)).toBe(-39.8);
+    expect(teamEntrySignedAmount('debt', 10)).toBe(-10);
+    expect(teamEntrySignedAmount('credit', 60)).toBe(60);
+  });
   it('aceita valor em reais e rejeita negativos ou frações de centavo', () => {
     expect(settlementAmount('19,90')).toBe(19.9);
     expect(settlementAmount('0')).toBe(0);

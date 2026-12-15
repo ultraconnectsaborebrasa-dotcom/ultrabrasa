@@ -54,7 +54,7 @@ export function validFiscalDocument(value: string): boolean {
   if (d.length === 11) return [9, 10].every(n => ((digits.slice(0, n).reduce((s, v, i) => s + v * (n + 1 - i), 0) * 10) % 11) % 10 === digits[n]);
   return [12, 13].every(n => { const rem = digits.slice(0, n).reduce((s, v, i) => s + v * ((n - i - 1) % 8 + 2), 0) % 11; return (rem < 2 ? 0 : 11 - rem) === digits[n]; });
 }
-const paymentCodes: Record<string, string> = { Dinheiro: '01', Crédito: '03', Débito: '04', Pix: '17', 'Vale-refeição': '11' };
+const paymentCodes: Record<string, string> = { Dinheiro: '01', Crédito: '03', Débito: '04', Pix: '17', 'Vale-refeição': '11', 'Descontar de funcionário': '99' };
 export function buildFiscalTestPayload(order: FiscalOrder, profiles: FiscalProfile[]) {
   const errors = fiscalReadiness(order, profiles);
   if (errors.length) throw new Error(errors.join('\n'));

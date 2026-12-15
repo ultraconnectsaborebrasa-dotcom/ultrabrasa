@@ -25,6 +25,7 @@ import { canEditOpenOrder } from '@/lib/open-order-edit';
 import { KitchenNumber } from './KitchenNumber';
 import { KitchenShiftControl } from './KitchenShiftControl';
 import { kitchenOrderCompare } from '@/lib/kitchen-number';
+import { EMPLOYEE_CONSUMPTION_METHOD } from '@/lib/employee-consumption';
 
 const mins = (t: number) => Math.floor((Date.now() - t) / 60000);
 function useTick() { const [, s] = useState(0); useEffect(() => { const i = setInterval(() => s((x) => x + 1), 15000); return () => clearInterval(i); }, []); }
@@ -243,7 +244,7 @@ export function CashView() {
         <p className="mt-2 text-xs text-muted-foreground">{goalPct >= 100 ? "Meta batida! 🔥" : `Faltam ${brl(settings.dailyGoal - revenue)} — ofereça acompanhamentos e bebidas para subir o ticket.`}</p>
       </div>
       <div className="grid gap-3 lg:grid-cols-3">
-        <Box t="Por forma de pagamento">{settings.paymentMethods.map((m) => <Line key={m} k={m} v={brl(byMethod[m] ?? 0)} />)}</Box>
+        <Box t="Por forma de pagamento">{settings.paymentMethods.map((m) => <Line key={m} k={m} v={brl(byMethod[m] ?? 0)} />)}{(byMethod[EMPLOYEE_CONSUMPTION_METHOD] ?? 0) > 0 && <Line k="Consumo da equipe · fora da gaveta" v={brl(byMethod[EMPLOYEE_CONSUMPTION_METHOD] ?? 0)} />}</Box>
         <Box t="Mais vendidos">{top.length ? top.map(p => <Line key={p.id} k={p.name} v={`${p.qty} un`} />) : <p className="text-sm text-muted-foreground">Sem vendas ainda.</p>}</Box>
         <Box t="Sangria / suprimento">
           <div className="flex gap-1">{(["sangria", "suprimento"] as const).map((k) => <button key={k} onClick={() => setMv({ ...mv, kind: k })} className={`btn flex-1 text-xs ${mv.kind === k ? "btn-primary" : "btn-ghost"}`}>{k}</button>)}</div>

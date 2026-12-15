@@ -39,9 +39,9 @@ export function courierMoneyInput(value: string) {
   if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(clean) && !/^\d+(?:\.\d{1,2})?$/.test(clean)) return NaN;
   return Number(clean.includes(',') || /^\d{1,3}(?:\.\d{3})+$/.test(clean) ? clean.replaceAll('.', '').replace(',', '.') : clean);
 }
-export function courierPayrollBalance(entries: CourierTimeEntry[], discounts: { amount: number; cancelled_at: string | null }[]) {
+export function courierPayrollBalance(entries: CourierTimeEntry[], discounts: { amount: number; cancelled_at: string | null; settled_amount?: number }[]) {
   const summary = courierMonthSummary(entries);
-  const deduction = discounts.filter(item => !item.cancelled_at).reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
+  const deduction = discounts.filter(item => !item.cancelled_at).reduce((sum, item) => sum + Math.max(0, Math.round(Number(item.amount) * 100) - Math.round(Number(item.settled_amount ?? 0) * 100)), 0);
   const balance = Math.round(summary.pending * 100) - deduction;
   return { ...summary, discounts: deduction / 100, payable: Math.max(0, balance) / 100, excess: Math.max(0, -balance) / 100 };
 }

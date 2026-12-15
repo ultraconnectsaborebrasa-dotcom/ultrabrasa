@@ -32,6 +32,9 @@ describe('pagamentos semanais e descontos', () => {
   expect(courierPayrollBalance(entries,[{amount:19.9,cancelled_at:null},{amount:30,cancelled_at:'x'}])).toMatchObject({total:120,paid:20,pending:100,discounts:19.9,payable:80.1,excess:0});
   expect(entries[0]?.paid_amount).toBe(20);
  });
+ it('desconta somente a parte ainda pendente de um consumo da comanda', () => {
+  expect(courierPayrollBalance([entry('2026-12-14',60,0,'x')],[{amount:39.8,settled_amount:10,cancelled_at:null}])).toMatchObject({discounts:29.8,payable:30.2,excess:0});
+ });
  it('não mostra pagamento negativo e informa desconto excedente', () => {
   expect(courierPayrollBalance([entry('2026-12-14',60,20,'x')],[{amount:50,cancelled_at:null}])).toMatchObject({payable:0,excess:10});
  });
