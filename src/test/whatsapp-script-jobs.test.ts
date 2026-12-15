@@ -14,7 +14,7 @@ import { sendText } from '@/lib/whatsapp.server';
 type Db = Parameters<typeof processJobs>[0];
 type Job = { id: string; phone: string; kind: string; dedup_key: string; payload: Record<string, unknown> };
 
-function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', stockExhausted = false, attendanceStartedAt = '2026-12-08T14:11:22+00:00' } = {}) {
+function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', stockExhausted = false, attendanceStartedAt = '2026-12-08T14:11:22+00:00', confirmedAt = '' } = {}) {
   const updates: Record<string, unknown>[] = [];
   const queued: Record<string, unknown>[] = [];
   let claims = 0;
@@ -26,6 +26,7 @@ function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', stockEx
         select: () => q,
         eq: (field: string, value: string) => { if (field === 'direction') direction = value; return q; },
         gte: () => q,
+        in: () => q,
         order: () => q,
         limit: () => q,
         single: async () => ({
@@ -38,7 +39,7 @@ function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', stockEx
         update: (data: Record<string, unknown>) => { update = data; updates.push(data); return q; },
         upsert: async (data: Record<string, unknown>) => { queued.push(data); return { data: null, error: null }; },
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({
-          data: update ? null : table === 'whatsapp_messages' && direction === 'in' ? [{ wa_message_id: latestInbound }] : [],
+          data: update ? null : table === 'whatsapp_conversations' && confirmedAt ? [{ order_confirmed_at: confirmedAt }] : table === 'whatsapp_messages' && direction === 'in' ? [{ wa_message_id: latestInbound }] : [],
           error: null,
         }).then(resolve),
       };
@@ -52,6 +53,25 @@ function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', stockEx
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
 describe('Sequências e transferência do roteiro geral', () => {
+  it.each(['interpret','text','document'])('cancela %s quando o número equivalente já confirmou pedido no turno', async kind => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T15:27:00Z'));
+    const job={id:'samia',phone:'557381291386',kind,dedup_key:`${kind}:inbound`,payload:{automatic:true,text:'Faça outro pedido'}};
+    const {db,updates,queued}=mockDb(job,{confirmedAt:'2026-12-15T15:20:35Z'});
+    await processJobs(db,1);
+    expect(sendText).not.toHaveBeenCalled();
+    expect(queued).toEqual([]);
+    expect(updates).toContainEqual(expect.objectContaining({state:'cancelled'}));
+  });
+  it('mantém mensagens manuais da equipe depois da confirmação', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T15:27:00Z'));
+    const job={id:'manual',phone:'557381291386',kind:'text',dedup_key:'manual:staff',payload:{automatic:false,text:'Estamos conferindo seu adicional'}};
+    const {db}=mockDb(job,{confirmedAt:'2026-12-15T15:20:35Z'});
+    await processJobs(db,1);
+    expect(sendText).toHaveBeenCalledWith(db,job.phone,job.payload.text,{source:'pdv',replyTo:job.id,orderId:null});
+  });
+
   it('envia uma única abertura quando Oi é seguido de Bom dia antes do envio', async () => {
     vi.useFakeTimers();
     vi.mocked(sendText).mockResolvedValue('wamid.sent');

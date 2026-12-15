@@ -3,7 +3,7 @@ import { windowStart } from './whatsapp-rulebot';
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const greeting = /^(?:oi+|ola|bom dia|boa tarde|boa noite|opa|e ai|eai)(?: tudo bem)?[!. ]*$/;
 
-/** Só uma intenção clara de compra reabre uma conversa pausada por pedido confirmado. */
+/** Reconhece intenção de compra, sem autorizar reabertura no mesmo turno. */
 export function hasExplicitNewOrderIntent(text: string): boolean {
   const n = normalize(text);
   const item = String.raw`(?:pedido|marmit\w*|quentinh\w*)`;
@@ -15,13 +15,13 @@ export function hasExplicitNewOrderIntent(text: string): boolean {
 }
 
 /**
- * Mensagens sobre o pedido anterior ficam com a equipe. Uma nova compra explícita
- * ou uma saudação/interesse em outro período de atendimento começa um novo fluxo.
+ * Mensagens no mesmo turno ficam com a equipe, inclusive intenção de nova compra.
+ * Uma saudação/interesse em outro período pode começar um novo fluxo.
  */
 export function shouldResumeAfterConfirmedOrder(text: string, confirmedAt: string, now = new Date()): boolean {
-  if (hasExplicitNewOrderIntent(text)) return true;
   const confirmed = Date.parse(confirmedAt);
   if (!Number.isFinite(confirmed) || confirmed >= Date.parse(windowStart(now))) return false;
+  if (hasExplicitNewOrderIntent(text)) return true;
   const n = normalize(text);
   return greeting.test(n) || /\b(?:cardapio|o que tem|marmit\w*|quentinh\w*)\b/.test(n);
 }

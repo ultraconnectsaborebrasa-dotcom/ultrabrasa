@@ -12,7 +12,7 @@ describe('Atendimento depois de pedido confirmado', () => {
 
   it.each(['Quero fazer outro pedido', 'Quero mais uma marmita', 'Quero 2 marmitas', 'Novo pedido'])('reconhece uma nova compra explícita: %s', text => {
     expect(hasExplicitNewOrderIntent(text)).toBe(true);
-    expect(shouldResumeAfterConfirmedOrder(text, confirmedAt, sameLunch)).toBe(true);
+    expect(shouldResumeAfterConfirmedOrder(text, confirmedAt, sameLunch)).toBe(false);
   });
 
   it.each(['Onde está meu outro pedido?', 'Quero cancelar meu pedido', 'Qual é o prazo do pedido?'])('não confunde uma dúvida sobre o pedido anterior com nova compra: %s', text => {

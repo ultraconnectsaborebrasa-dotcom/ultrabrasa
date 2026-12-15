@@ -29,3 +29,5 @@
 - Cash receipt summaries use received() from sales-history, excluding employee consumption; paid() remains order settlement for balance guards so employee debits never reopen a paid order.
 
 - Native WhatsApp message overrides live in business.robotMessages and are edited per key through an admin-authorized atomic RPC; resolve only allowlisted fixed texts, preserve old/new deduplication and keep keyword aliases inside existing service and human/order guards.
+
+- Automatic WhatsApp jobs and keyword-flow steps check persisted same-turn confirmation across Brazilian phone aliases before interpreting and sending; this prevents duplicate ordering after attendance resets without merging histories or blocking manual staff replies.

@@ -3,6 +3,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { flowSchema, flowMaySend, nextFlowDue, flowKeywordMatches, type FlowStep } from './whatsapp-flows';
 import { businessSchema, businessPeriod } from './whatsapp-business';
 import { gateway, sendText, sendTyping } from './whatsapp.server';
+import { confirmedThisTurn } from './whatsapp-confirmed-turn.server';
 type DB=SupabaseClient<Database>;
 function checked<T>(r:{data:T;error:{message:string}|null}):NonNullable<T> {if(r.error)throw new Error(r.error.message);if(r.data==null)throw new Error('Dados não encontrados.');return r.data;}
 async function eligible(db:DB,phone:string,actor:string,automatic=false) {
@@ -11,6 +12,7 @@ async function eligible(db:DB,phone:string,actor:string,automatic=false) {
   const b=businessSchema.parse(cfg.business);
   if(!cfg.auto_reply_enabled||cfg.account_state!=='ok'||b.stockExhausted||b.circuitPaused||businessPeriod(b)==='closed')throw new Error('Robô desligado, atendimento encerrado ou WhatsApp indisponível.');
   if(!flowMaySend(c,automatic?null:actor)||automatic&&(c.automation_paused||c.assigned_to))throw new Error('Conversa transferida ou fora das 24 horas permitidas.');
+  if(automatic&&await confirmedThisTurn(db,phone))throw new Error('Pedido confirmado neste turno. O atendimento continua com a equipe.');
 }
 export async function startFlow(db:DB,userDb:DB,actor:string,d:{id:string;flowId:string;phone:string}) {
   const previousResult=await db.from('whatsapp_flow_runs').select('id,started_by,phone,flow_id').eq('id',d.id).maybeSingle();if(previousResult.error)throw new Error(previousResult.error.message);const previous=previousResult.data;

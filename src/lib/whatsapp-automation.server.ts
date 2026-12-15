@@ -11,6 +11,8 @@ import { pixPaymentMessage } from './whatsapp-payment';
 import { STOCK_EXHAUSTED_MESSAGE, isStockExhaustedJob } from './whatsapp-stock-exhausted';
 import { SERVICE_RETURN_MESSAGE, isServiceReturnJob } from './whatsapp-service-return';
 import { nativeText, nativeKeyword, nativeKeywordReply } from './whatsapp-native-flows';
+import { brazilPhoneAlias, confirmedThisTurn } from './whatsapp-confirmed-turn.server';
+export { brazilPhoneAlias } from './whatsapp-confirmed-turn.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
 type Job = {id:string;phone:string;kind:string;payload:unknown};
 const jobPayload=z.object({text:z.string().max(4000).optional(),serviceReturnId:z.string().uuid().optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().optional(),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
@@ -27,11 +29,6 @@ async function handoff(db:Admin,phone:string,reason:string,inboundId?:string,not
   // Silent pause: the customer never receives an automatic "vou encaminhar" message.
   void inboundId;void notify;
   checkEmpty(await db.from('whatsapp_conversations').update({automation_paused:true,automation_pause_reason:'human',order_confirmed_at:null,attendance_status:'needs_reply'}).eq('phone',phone));return reason;
-}
-export function brazilPhoneAlias(phone:string):string|null{
-  if(/^55\d{2}9\d{8}$/.test(phone))return phone.slice(0,4)+phone.slice(5);
-  if(/^55\d{2}[6-9]\d{7}$/.test(phone))return phone.slice(0,4)+'9'+phone.slice(4);
-  return null;
 }
 async function interpret(db:Admin,j:Job){
   // Static/rule-based attendance: no AI generation calls in this flow.
@@ -54,7 +51,7 @@ async function interpret(db:Admin,j:Job){
     return;
   }
   // Depois de qualquer pedido, só um novo atendimento iniciado pela equipe pode reabrir o robô.
-  if(c.automation_paused)return;
+  if(c.automation_paused||await confirmedThisTurn(db,j.phone))return;
   if(!c.last_inbound_at||Date.now()-Date.parse(c.last_inbound_at)>86400000)return;
   const {startKeywordFlow}=await import('./whatsapp-flows.server');
   if(payload.inboundId&&await startKeywordFlow(db,j.phone,payload.inboundId,text))return;
@@ -257,6 +254,10 @@ export async function processJobs(db:Admin,limit=2){
         }
       }
       const c=check(await db.from('whatsapp_conversations').select('automation_paused,automation_pause_reason,last_inbound_at,attendance_status,attendance_started_at,assigned_to,order_confirmed_at,draft,draft_version').eq('phone',j.phone).single());
+      // Only the acceptance confirmation/Pix and manual staff messages survive this guard.
+      if(p.automatic&&j.kind!=='receipt'&&!confirmation&&!j.dedup_key.endsWith(':pix-key')&&await confirmedThisTurn(db,j.phone)){
+        checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
+      }
       // A abertura pertence ao atendimento: outra saudação não a cancela nem cria um segundo envio.
       if(isFirstContactJob(j.dedup_key)&&p.attendanceStartedAt&&c.attendance_started_at!==p.attendanceStartedAt){
         checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
@@ -340,7 +341,7 @@ export async function processJobs(db:Admin,limit=2){
             const liveCfg=check(await db.from('whatsapp_settings').select('business,auto_reply_enabled').eq('id',1).single());
             const liveStockExhausted=businessSchema.parse(liveCfg.business).stockExhausted;
             const wrongMode=!isStoreLocationJob(j.dedup_key)&&liveStockExhausted!==isStockExhaustedJob(j.dedup_key);
-            if((live.automation_paused&&!handoffNotice)||!liveCfg.auto_reply_enabled||wrongMode){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;}
+            if((live.automation_paused&&!handoffNotice)||!liveCfg.auto_reply_enabled||wrongMode||await confirmedThisTurn(db,j.phone)){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;}
             if(serviceReturn&&(!p.serviceReturnId||check(await db.rpc('wa_service_return_allowed',{_id:p.serviceReturnId}))!==true)){
               checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
             }

@@ -690,3 +690,9 @@
 - [x] Exibir 13 mensagens nativas reais com edição de texto/palavras-chave e restauração, sem recriar o atendimento.
 - [x] Salvamento por mensagem em função administrativa instalado; acesso anônimo bloqueado e autorização administrativa conferidos. 116 testes passaram; tela no computador/celular conferida sem alterar textos reais nem enviar mensagens.
 - [ ] Publicar e conferir o primeiro texto salvo/envio no aparelho; depende da publicação e de uma alteração real escolhida pelo administrador.
+
+## Silêncio do robô após pedido confirmado
+- [x] Identificar a comanda #992 e os dois registros equivalentes do telefone; pausar imediatamente a conversa sem alterar o pedido.
+- [x] Bloquear interpretação, respostas pendentes e fluxos automáticos após confirmação no mesmo turno, com conferência após digitação.
+- [x] 122 testes aprovados e build OK; conversa da Sâmia conferida na tela com robô pausado, sem envio real.
+- [ ] Publicar a proteção geral; depende da publicação.
