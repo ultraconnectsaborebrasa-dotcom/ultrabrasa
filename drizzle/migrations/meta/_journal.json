@@ -1205,6 +1205,20 @@
       "when": 1797211395586,
       "tag": "0171_restrict_whatsapp_service_return_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1797293849000,
+      "tag": "0172_courier_deductions",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1797293849100,
+      "tag": "0173_courier_deductions_reload",
+      "breakpoints": true
     }
   ]
 }
