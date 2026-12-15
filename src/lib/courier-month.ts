@@ -17,3 +17,31 @@ export function localCourierDateTime(value: string) {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 export const courierTimeIso = (value: string) => new Date(`${value}:00-03:00`).toISOString();
+
+// Date-only arithmetic uses UTC so browser timezone never changes payroll days.
+export function courierWeekStart(day: string) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
+export function courierWeekEnd(start: string) {
+  const date = new Date(`${start}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 6);
+  return date.toISOString().slice(0, 10);
+}
+export function courierPayrollPeriod(mode: 'week' | 'month', day: string, month: string) {
+  const start = mode === 'week' ? courierWeekStart(day) : `${month}-01`;
+  const end = mode === 'week' ? courierWeekEnd(start) : new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0, 12)).toISOString().slice(0, 10);
+  return { start, end, months: [...new Set([start.slice(0, 7), end.slice(0, 7)])] };
+}
+export function courierMoneyInput(value: string) {
+  const clean = value.trim();
+  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(clean) && !/^\d+(?:\.\d{1,2})?$/.test(clean)) return NaN;
+  return Number(clean.includes(',') || /^\d{1,3}(?:\.\d{3})+$/.test(clean) ? clean.replaceAll('.', '').replace(',', '.') : clean);
+}
+export function courierPayrollBalance(entries: CourierTimeEntry[], discounts: { amount: number; cancelled_at: string | null }[]) {
+  const summary = courierMonthSummary(entries);
+  const deduction = discounts.filter(item => !item.cancelled_at).reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
+  const balance = Math.round(summary.pending * 100) - deduction;
+  return { ...summary, discounts: deduction / 100, payable: Math.max(0, balance) / 100, excess: Math.max(0, -balance) / 100 };
+}

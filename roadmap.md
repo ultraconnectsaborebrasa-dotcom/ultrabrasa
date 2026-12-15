@@ -668,3 +668,9 @@
 - [x] 61 testes aprovados, tela conferida, permissões restritas e atualização obrigatória de pacote aplicada. Envio real de mídia e indicador no aparelho não verificados.
 - [ ] Publicar e conferir envio em aparelho real; depende da publicação e de contato escolhido pelo responsável.
 - [x] Início por palavra-chave exata ou manual; identidade de mensagem única e pausas humanas preservadas.
+
+## Pagamentos e descontos por período
+- [x] Lançamento em diálogo com descrição, valor brasileiro validado e atualização dos totais; pagamentos e histórico preservados.
+- [x] Semana atual de segunda a domingo por padrão, opção mensal e carregamento dos dois meses na virada.
+- [x] 14 testes aprovados e build OK; tela em computador/celular confirmou lançamento real temporário, saldo atualizado, recarga, visão mensal e remoção auditada. Dados temporários removidos; nenhum acerto real alterado.
+- [ ] Publicar para aparecer no site oficial e nos aplicativos; depende da publicação.

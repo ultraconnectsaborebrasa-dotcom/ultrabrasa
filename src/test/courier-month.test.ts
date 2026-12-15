@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courierMonthSummary, courierTimeIso, courierTimeStatus, localCourierDateTime } from '@/lib/courier-month';
+import { courierPayrollBalance, courierPayrollPeriod, courierMoneyInput, courierMonthSummary, courierTimeIso, courierTimeStatus, localCourierDateTime } from '@/lib/courier-month';
 import type { CourierTimeEntry } from '@/lib/courier-operations';
 const entry = (shift_date: string, amount: number, paid_amount: number, exit_at: string | null): CourierTimeEntry => ({ id: shift_date + amount, courier_id: 'c', courier_name: 'Daniel', shift_date, shift_code: 'morning', scheduled_start: '11:00', scheduled_end: '14:00', entry_at: `${shift_date}T14:00:00Z`, exit_at, amount, paid_amount });
 describe('planilha mensal dos entregadores', () => {
@@ -13,4 +13,26 @@ describe('planilha mensal dos entregadores', () => {
     expect(courierTimeIso('2026-12-12T11:05')).toBe('2026-12-12T14:05:00.000Z');
     expect(localCourierDateTime('2026-12-12T14:05:00Z')).toBe('2026-12-12T11:05');
   });
+});
+
+describe('pagamentos semanais e descontos', () => {
+ it('inclui segunda a domingo mesmo na virada do mês e ano', () => {
+  expect(courierPayrollPeriod('week','2027-01-01','2027-01')).toEqual({start:'2026-12-28',end:'2027-01-03',months:['2026-12','2027-01']});
+ });
+ it('permite visão mensal incluindo o último dia', () => {
+  expect(courierPayrollPeriod('month','2026-12-14','2026-02')).toEqual({start:'2026-02-01',end:'2026-02-28',months:['2026-02']});
+ });
+ it('aceita valores brasileiros sem perder centavos', () => {
+  expect(['19,90','1.000,50','60.00','1.000','0'].map(courierMoneyInput)).toEqual([19.9,1000.5,60,1000,0]);
+  expect(Number.isNaN(courierMoneyInput(''))).toBe(true);
+  expect(Number.isNaN(courierMoneyInput('19,999'))).toBe(true);
+ });
+ it('desconta do pendente sem mudar pagamentos e ignora removidos', () => {
+  const entries=[entry('2026-12-14',60,20,'x'),entry('2026-12-15',60,0,'x'),entry('2026-12-16',60,0,null)];
+  expect(courierPayrollBalance(entries,[{amount:19.9,cancelled_at:null},{amount:30,cancelled_at:'x'}])).toMatchObject({total:120,paid:20,pending:100,discounts:19.9,payable:80.1,excess:0});
+  expect(entries[0]?.paid_amount).toBe(20);
+ });
+ it('não mostra pagamento negativo e informa desconto excedente', () => {
+  expect(courierPayrollBalance([entry('2026-12-14',60,20,'x')],[{amount:50,cancelled_at:null}])).toMatchObject({payable:0,excess:10});
+ });
 });

@@ -18,7 +18,7 @@
 - Promotion invitations are staff-initiated individual messages only; service-only RPCs preserve sent-message evidence. Generic yes/no is consumed only as the first direct answer to a manual invitation within 24 hours, never as an order confirmation.
 
 - Manual courier unassignment uses release_delivery_assignment with the expected courier ID and admin/cashier authorization; it returns only the selected open stop to assignment, pins existing payment associations and audits the action without cancelling the sale or changing physical stock.
-- Monthly courier payroll reads existing time entries through admin-only bounded RPCs; manual clock/payment edits are locked, revision-checked and audited, preserving shift-exit side effects and customer receipt separation.
+- Courier payroll periods use the existing admin-only month RPCs, loading both months for a cross-month week and filtering inclusive dates; described deductions remain a separate audited ledger and never modify customer receipts. Manual clock/payment edits remain locked, revision-checked and audited, preserving shift-exit side effects.
 
 - Temporary stock closure stores a Cloud expiry and is cleared only by the existing job processor after the deadline; manual robot/stock changes clear expiry so stale timers cannot override staff decisions.
 - Next-shift service returns use a private inbound-triggered ledger and the existing managed WhatsApp recovery schedule, never contact-list backfill; deduplicate through leased jobs and recheck the exact next shift, strict 24-hour window, human activity and active orders before sending fixed nonpromotional text. Ambiguous sends remain unresolved, not replayed.
