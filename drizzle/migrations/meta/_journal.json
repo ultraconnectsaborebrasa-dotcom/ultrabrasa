@@ -1261,6 +1261,20 @@
       "when": 1797335643796,
       "tag": "0179_edit_native_robot_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1797546426553,
+      "tag": "0180_courier_direct_marmita_sale",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1797546444382,
+      "tag": "0181_courier_direct_sales_single_read_policy",
+      "breakpoints": true
     }
   ]
 }

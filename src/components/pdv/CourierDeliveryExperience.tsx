@@ -15,6 +15,7 @@ import {
   Phone,
   RefreshCw,
   Route as RouteIcon,
+  ShoppingBag,
   Truck,
   X,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import { whatsappLink } from '@/lib/pdv-customers';
 import { courierRouteProgress, courierRouteStatus } from '@/lib/courier-route';
 import { CourierOperationsPanel } from './CourierOperationsPanel';
 import { CourierDeliveryHistory } from './CourierDeliveryHistory';
+import { CourierDirectSaleDialog } from './CourierDirectSaleDialog';
 import { DeliveryPaymentDialog } from './DeliveryPaymentDialog';
 import { softDrinkItems } from '@/lib/order-beverages';
 
@@ -83,6 +85,7 @@ export function CourierDeliveryExperience({
   const [finishing, setFinishing] = useState<Delivery | null>(null);
   const [receiptAnswer, setReceiptAnswer] = useState('');
   const [finishingBusy, setFinishingBusy] = useState(false);
+  const [selling, setSelling] = useState(false);
   const partitioned = useMemo(() => partitionDeliveryRoutes(routes, deliveries), [routes, deliveries]);
   const route = partitioned.active.find(item => item.id === routeId) ?? partitioned.active[0] ?? null;
   const stops = useMemo(() => deliveries.filter(delivery => delivery.route_id === route?.id), [deliveries, route?.id]);
@@ -126,7 +129,8 @@ export function CourierDeliveryExperience({
       <Button variant="outline" size="icon" aria-label="Atualizar minhas entregas" disabled={refreshing} onClick={onRefresh}><RefreshCw className={refreshing ? 'animate-spin' : ''} size={18} /></Button>
     </header>
 
-    {showMarmitas && couriers[0] && <div className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Minhas marmitas</h3><p className="text-xs text-muted-foreground">{couriers[0].product_name ?? 'Carga ainda não registrada'}</p></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${couriers[0].operational_status === 'returning' ? 'bg-warning/10 text-warning' : (couriers[0].operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{couriers[0].operational_status === 'returning' ? 'Voltando à base' : (couriers[0].operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-muted/50 p-2"><b className="block text-xl">{ownStock.remaining ?? '—'}</b><span className="text-[10px] text-muted-foreground">Comigo</span></div><div className="rounded-lg bg-muted/50 p-2"><b className="block text-xl">{ownStock.reserved}</b><span className="text-[10px] text-muted-foreground">Reservadas</span></div><div className="rounded-lg bg-primary/10 p-2"><b className="block text-xl text-primary">{ownStock.available ?? '—'}</b><span className="text-[10px] text-muted-foreground">Livres</span></div></div></div>}
+    {showMarmitas && couriers[0] && <div className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Minhas marmitas</h3><p className="text-xs text-muted-foreground">{couriers[0].product_name ?? 'Carga ainda não registrada'}</p></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${couriers[0].operational_status === 'returning' ? 'bg-warning/10 text-warning' : (couriers[0].operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{couriers[0].operational_status === 'returning' ? 'Voltando à base' : (couriers[0].operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-muted/50 p-2"><b className="block text-xl">{ownStock.remaining ?? '—'}</b><span className="text-[10px] text-muted-foreground">Comigo</span></div><div className="rounded-lg bg-muted/50 p-2"><b className="block text-xl">{ownStock.reserved}</b><span className="text-[10px] text-muted-foreground">Reservadas</span></div><div className="rounded-lg bg-primary/10 p-2"><b className="block text-xl text-primary">{ownStock.available ?? '—'}</b><span className="text-[10px] text-muted-foreground">Livres</span></div></div><Button className="mt-3 h-12 w-full" disabled={busy || (ownStock.available ?? 0) < 1} onClick={() => setSelling(true)}><ShoppingBag size={18} />Vender marmita</Button>{(ownStock.available ?? 0) < 1 && <p className="mt-2 text-center text-xs text-muted-foreground">Sem marmitas livres para vender agora.</p>}</div>}
+    {selling && <CourierDirectSaleDialog free={Math.max(0, ownStock.available ?? 0)} onClose={() => setSelling(false)} onSold={onRefresh} />}
     {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {loading ? <div role="status" className="grid min-h-56 place-items-center rounded-lg border bg-card p-6 text-center"><div><RefreshCw className="mx-auto mb-3 animate-spin text-primary" /><p className="text-sm text-muted-foreground">Buscando seus pedidos designados…</p></div></div> : <>
       <nav aria-label="Visualização das entregas" className="grid grid-cols-2 rounded-lg bg-muted p-1.5">

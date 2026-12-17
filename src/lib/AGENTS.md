@@ -31,3 +31,5 @@
 - Native WhatsApp message overrides live in business.robotMessages and are edited per key through an admin-authorized atomic RPC; resolve only allowlisted fixed texts, preserve old/new deduplication and keep keyword aliases inside existing service and human/order guards.
 
 - Automatic WhatsApp jobs and keyword-flow steps check persisted same-turn confirmation across Brazilian phone aliases before interpreting and sending; this prevents duplicate ordering after attendance resets without merging histories or blocking manual staff replies.
+
+- Courier direct sales run through one locked idempotent RPC that derives price from the PDV product, creates a settled non-Delivery order, and decrements courier and PDV stock together; settlement reads them from their own ledger so delivery sync and receipt-answer guards stay untouched.

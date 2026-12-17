@@ -196,6 +196,73 @@ export type Database = {
           },
         ]
       }
+      courier_direct_sales: {
+        Row: {
+          amount: number
+          courier_id: string
+          created_at: string
+          customer: string
+          id: string
+          method: string
+          order_id: string
+          order_number: number
+          product_id: string
+          product_name: string
+          quantity: number
+          shift_id: string | null
+          unit_price: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          courier_id: string
+          created_at?: string
+          customer?: string
+          id: string
+          method: string
+          order_id: string
+          order_number: number
+          product_id: string
+          product_name: string
+          quantity: number
+          shift_id?: string | null
+          unit_price: number
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          courier_id?: string
+          created_at?: string
+          customer?: string
+          id?: string
+          method?: string
+          order_id?: string
+          order_number?: number
+          product_id?: string
+          product_name?: string
+          quantity?: number
+          shift_id?: string | null
+          unit_price?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "courier_direct_sales_courier_id_fkey"
+            columns: ["courier_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_couriers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "courier_direct_sales_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "courier_time_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       courier_locations: {
         Row: {
           accuracy_meters: number
@@ -2239,6 +2306,15 @@ export type Database = {
         }
         Returns: Json
       }
+      courier_direct_sale: {
+        Args: {
+          p_customer?: string
+          p_method: string
+          p_quantity: number
+          p_request: string
+        }
+        Returns: Json
+      }
       courier_has_open_shift: {
         Args: { p_courier_id: string }
         Returns: boolean
@@ -2423,6 +2499,10 @@ export type Database = {
       }
       read_courier_deductions: {
         Args: { p_courier_id: string; p_month: string }
+        Returns: Json
+      }
+      read_courier_direct_sales: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       read_courier_month: {
