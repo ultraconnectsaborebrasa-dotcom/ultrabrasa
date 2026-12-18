@@ -150,3 +150,23 @@ describe('bot tradicional', () => {
     expect(STORE_LOCATION).toMatchObject({ latitude: -16.35, longitude: -39.5746 });
   });
 });
+
+describe('perguntas sobre entrega', () => {
+  const at = (hm: string) => new Date(`2026-12-17T${hm}:00-03:00`);
+  it('avisa a promoção de entrega grátis em qualquer pergunta sobre entrega', async () => {
+    const { isDeliveryQuestion, FREE_DELIVERY_MESSAGE, DELIVERY_TIME_MESSAGE } = await import('@/lib/whatsapp-rulebot');
+    for (const q of ['Boa noite por gentileza tem como me informar o valor da entrega no bairro pequi', 'Vocês fazem entrega?', 'Você faz entrega e cobra só 19;90', 'Quanto é o frete?', 'Entregam no Centauro?']) expect(isDeliveryQuestion(q), q).toBe(true);
+    for (const q of ['Entrega', 'Rua Daiane Reis', 'Problema com entrega', 'Boa noite']) expect(isDeliveryQuestion(q), q).toBe(false);
+    expect(faqReply('Vocês fazem entrega?', defaultBusiness, 19.9, at('20:00'))).toBe(FREE_DELIVERY_MESSAGE);
+    expect(FREE_DELIVERY_MESSAGE).toContain('promoção com entrega grátis');
+    expect(DELIVERY_TIME_MESSAGE).toContain('entrega grátis');
+  });
+  it('depois do prazo só envia o cardápio da marmita no almoço', async () => {
+    const { deliveryMenuFollowUp, FIRST_CONTACT_MESSAGE } = await import('@/lib/whatsapp-rulebot');
+    expect(deliveryMenuFollowUp(at('11:00'))).toBe(FIRST_CONTACT_MESSAGE);
+    expect(deliveryMenuFollowUp(at('20:26'))).toBe(NIGHT_SERVING_MENU_MESSAGE);
+    expect(deliveryMenuFollowUp(at('16:30'))).toBe(NIGHT_MESSAGE);
+    expect(deliveryMenuFollowUp(at('20:26'))).not.toContain('marmita-do-dia');
+    expect(deliveryMenuFollowUp(at('15:00'))).toBeNull();
+  });
+});

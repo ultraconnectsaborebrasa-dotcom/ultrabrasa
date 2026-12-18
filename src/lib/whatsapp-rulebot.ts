@@ -34,7 +34,23 @@ export const STORE_LOCATION_MESSAGE = 'Claro! Estamos na Rua Lateral do IFBA de 
 export const STORE_LOCATION = { latitude: -16.350000, longitude: -39.574600, name: 'Ultrabrasa', address: 'Rua Alcides Lacerda, 359, Eunápolis - BA' } as const;
 export const STORE_LOCATION_MAPS_URL = 'https://www.google.com/maps?q=-16.350000,-39.574600';
 export const STORE_LOCATION_MAPS_MESSAGE = `📍 Nossa localização no Google Maps:\n${STORE_LOCATION_MAPS_URL}`;
-export const DELIVERY_TIME_MESSAGE = 'Nosso prazo estimado de entrega é de 30 a 45 minutos após o pedido sair para entrega. 🛵';
+export const DELIVERY_TIME_MESSAGE = 'Nosso prazo estimado de entrega é de 30 a 45 minutos após o pedido sair para entrega. 🛵\n\nE estamos na promoção: entrega grátis para qualquer bairro de Eunápolis! ❤️';
+export const FREE_DELIVERY_MESSAGE = 'Sim! Estamos na promoção com entrega grátis para qualquer lugar de Eunápolis. 🛵';
+/** Perguntas sobre entrega, frete ou taxa (não o prazo): recebem o aviso da promoção de entrega grátis. */
+export function isDeliveryQuestion(text: string): boolean {
+  const n = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\bproblema com\b|\bnao recebi\b|\batras/.test(n)) return false;
+  return /frete|taxa de entrega|valor da entrega|preco da entrega|entrega (?:e )?gratis|cobra(?:m)? (?:a )?entrega|quanto (?:e|fica|custa|sai|ta) (?:a |o )?(?:entrega|frete)/.test(n)
+    || /\b(?:faz|fazem|tem|trabalha|trabalham|atende|atendem)\b.{0,20}\b(?:entrega|entregas|delivery)\b/.test(n)
+    || /\bentrega(?:m|s)?\b.{0,12}\b(?:no|na|em|para|pra|ate)\b.*\?/.test(n);
+}
+/** Cardápio enviado depois do prazo de entrega: marmita só no horário do almoço; à noite, o cardápio digital. */
+export function deliveryMenuFollowUp(now = new Date()): string | null {
+  const w = botWindow(now);
+  if (w === 'lunch') return lunchMenuOpen(now) ? FIRST_CONTACT_MESSAGE : null;
+  if (w === 'night') return spHM(now) >= '18:00' ? NIGHT_SERVING_MENU_MESSAGE : NIGHT_MESSAGE;
+  return null;
+}
 /** Perguntas sobre prazo/tempo de entrega. */
 export function isDeliveryTimeQuestion(text: string): boolean {
   const n = norm(text);
@@ -144,7 +160,7 @@ export function faqReply(text: string, b: Business, price: number, now = new Dat
   const win = botWindow(now);
   if (isDeliveryTimeQuestion(text)) return DELIVERY_TIME_MESSAGE;
   if (/horario de saida|que horas.*(saem|sai)|comecam a sair|pedidos saem/.test(n)) return 'Nossos pedidos começam a sair a partir das 11:00.';
-  if (/frete gratis|entrega gratis|entrega e gratis|taxa de entrega|valor da entrega/.test(n)) return b.freeDelivery ? 'Sim! A entrega é grátis para qualquer lugar de Eunápolis.' : null;
+  if (isDeliveryQuestion(text)) return b.freeDelivery ? FREE_DELIVERY_MESSAGE : null;
   if (/horario noturno|horario da noite|que horas.*(preparo|noite)|preparos comecam/.test(n)) return nightHoursReply(now);
   if (/ainda.*(aceita|aceitando)|aceita pedido|estao aceitando/.test(n)) {
     if (win === 'lunch') return 'Sim! Estamos recebendo pedidos de marmitas até as 14:20, conforme a disponibilidade da cozinha.';

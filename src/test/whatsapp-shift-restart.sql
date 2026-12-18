@@ -20,3 +20,19 @@ BEGIN
  IF NOT c.automation_paused THEN RAISE EXCEPTION 'pending request must block reset'; END IF;
 END $$;
 ROLLBACK;
+-- O vínculo criado pelo aceite do pedido não cala o robô em outro expediente; a pausa humana continua. Tudo é desfeito pelo RAISE final.
+DO $$
+DECLARE c record; h text;
+BEGIN
+ SELECT phone INTO c FROM public.whatsapp_conversations x WHERE automation_paused AND automation_pause_reason='order_confirmed' AND assigned_to IS NOT NULL AND order_confirmed_at<now()-interval '2 days'
+  AND NOT EXISTS(SELECT 1 FROM public.whatsapp_order_requests r WHERE r.phone=x.phone AND r.status='awaiting_acceptance') LIMIT 1;
+ IF c.phone IS NULL THEN RAISE EXCEPTION 'Test needs an old accepted conversation'; END IF;
+ UPDATE public.whatsapp_conversations SET last_inbound_at=now() WHERE phone=c.phone;
+ IF (SELECT automation_paused OR assigned_to IS NOT NULL FROM public.whatsapp_conversations WHERE phone=c.phone) THEN RAISE EXCEPTION 'accepted order from an earlier shift must restart'; END IF;
+ SELECT phone INTO h FROM public.whatsapp_conversations WHERE automation_paused AND automation_pause_reason='human' AND last_inbound_at<now()-interval '2 days' LIMIT 1;
+ IF h IS NOT NULL THEN
+  UPDATE public.whatsapp_conversations SET last_inbound_at=now() WHERE phone=h;
+  IF NOT (SELECT automation_paused FROM public.whatsapp_conversations WHERE phone=h) THEN RAISE EXCEPTION 'human pause must survive'; END IF;
+ END IF;
+ RAISE EXCEPTION 'TEST_OK';
+END $$;

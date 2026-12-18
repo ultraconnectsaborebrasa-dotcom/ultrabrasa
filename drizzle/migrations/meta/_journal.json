@@ -1275,6 +1275,13 @@
       "when": 1797546444382,
       "tag": "0181_courier_direct_sales_single_read_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1797595687237,
+      "tag": "0182_restart_whatsapp_shift_after_accepted_order",
+      "breakpoints": true
     }
   ]
 }
