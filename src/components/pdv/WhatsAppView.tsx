@@ -327,7 +327,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
       </details>}
     </div>}
 
-    <div className="wa-workspace relative flex min-h-0 flex-1 overflow-hidden rounded-xl border bg-wa-panel shadow-sm">
+    <div className="wa-workspace relative flex min-h-[460px] flex-1 overflow-hidden rounded-xl border bg-wa-panel shadow-sm">
       <aside aria-label="Quadro de conversas" className="wa-conversations flex min-h-0 w-full min-w-0 flex-1 flex-col">
         <div className="shrink-0 border-b bg-wa-panel px-3 py-3">
           <div className="flex flex-wrap items-center gap-2">

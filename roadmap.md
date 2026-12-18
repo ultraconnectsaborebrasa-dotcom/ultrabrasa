@@ -696,3 +696,8 @@
 - [x] Bloquear interpretação, respostas pendentes e fluxos automáticos após confirmação no mesmo turno, com conferência após digitação.
 - [x] 122 testes aprovados e build OK; conversa da Sâmia conferida na tela com robô pausado, sem envio real.
 - [ ] Publicar a proteção geral; depende da publicação.
+
+## Proporções e etapas recolhidas do WhatsApp
+- [x] Novos bem maior, com cartões e textos ampliados; Em atendimento menor; Já pediram e Pagos recolhidos com botões de abrir/recolher e contadores.
+- [x] Conferido em 1280×1800 e 770×585: proporções, abertura/recolhimento das duas etapas, abertura da conversa e campo de envio sem mandar mensagem; build OK.
+- [ ] Publicar para atualizar o site oficial; depende da publicação.

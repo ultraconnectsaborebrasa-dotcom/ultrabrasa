@@ -1,5 +1,5 @@
 import { Fragment, useState, type DragEvent } from 'react';
-import { Archive, ArrowRight, Bot, Clock3, Inbox, MessageCircle, UserRound, type LucideIcon } from 'lucide-react';
+import { Archive, ArrowRight, Bot, ChevronDown, ChevronUp, Clock3, Inbox, MessageCircle, UserRound, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { brl } from '@/lib/pdv-store';
@@ -51,6 +51,9 @@ const messageTime = (value: string) => new Date(value).toLocaleString('pt-BR', i
 export function WhatsAppKanban({ columns, loading, searching, activePhone, busyPhone, period, pendingTotals, onOpen, onTake, onArchive, onMove }: Props) {
   const [dragPhone, setDragPhone] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<WhatsAppColumnKey | null>(null);
+  const [expanded, setExpanded] = useState<WhatsAppColumnKey[]>([]);
+  const optionalColumns = columns.filter(column => column.key === 'ordered' || column.key === 'paid');
+  const visibleColumns = columns.filter(column => !optionalColumns.includes(column) || expanded.includes(column.key));
 
   function sourceOf(phone: string) {
     return columns.find(column => column.items.some(item => item.phone === phone))?.key;
@@ -75,14 +78,27 @@ export function WhatsAppKanban({ columns, loading, searching, activePhone, busyP
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-wa-surface/25 p-3" aria-label="Quadro de atendimento">
-      <div className="grid h-full min-h-0 min-w-[1120px] grid-flow-col auto-cols-[minmax(270px,1fr)] gap-3">
-        {columns.map(column => {
+    <div className="flex min-h-0 flex-1 flex-col bg-wa-surface/25 p-3" aria-label="Quadro de atendimento">
+      {optionalColumns.length > 0 && <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-2">
+        {optionalColumns.map(column => {
+          const open = expanded.includes(column.key);
+          const Icon = column.icon;
+          return <Button key={column.key} variant="outline" size="sm" className="h-10 gap-2 bg-wa-panel" aria-expanded={open} aria-controls={`wa-column-${column.key}`} onClick={() => setExpanded(current => open ? current.filter(key => key !== column.key) : [...current, column.key])}>
+            <Icon size={16} /> {open ? 'Recolher' : 'Abrir'} {column.label}
+            <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', column.badge)}>{column.items.length}</span>
+            {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </Button>;
+        })}
+      </div>}
+      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="flex h-full min-h-0 gap-3">
+        {visibleColumns.map(column => {
           const Icon = column.icon || Inbox;
           const highlighted = dropTarget === column.key;
           return (
             <section
               key={column.key}
+              id={`wa-column-${column.key}`}
               aria-label={`${column.label}: ${column.items.length} conversas`}
               onDragOver={event => {
                 if (dragPhone && canDrop(dragPhone, column.key)) {
@@ -96,13 +112,14 @@ export function WhatsAppKanban({ columns, loading, searching, activePhone, busyP
               onDrop={event => drop(event, column.key)}
               className={cn(
                 'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-wa-panel/70 shadow-sm transition-colors',
+                column.key === 'new' ? 'min-w-[340px] flex-[2.4]' : column.key === 'in_service' ? 'min-w-[240px] flex-1' : 'w-[270px] shrink-0',
                 highlighted && 'border-wa-accent bg-wa-active ring-2 ring-inset ring-wa-accent',
               )}
             >
               <header className={cn('shrink-0 border-t-2 px-4 py-3', column.tone)}>
                 <div className="flex items-center gap-2">
                   <span className="grid h-8 w-8 place-items-center rounded-lg bg-wa-surface text-wa-accent"><Icon size={17} /></span>
-                  <h2 className="text-sm font-bold">{column.label}</h2>
+                  <h2 className={cn('font-bold', column.key === 'new' ? 'text-lg' : 'text-sm')}>{column.label}</h2>
                   <span className={cn('ml-auto grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[11px] font-bold', column.badge)}>{column.items.length}</span>
                 </div>
                 <p className="mt-2 text-[11px] leading-4 text-muted-foreground">{column.hint}</p>
@@ -137,7 +154,8 @@ export function WhatsAppKanban({ columns, loading, searching, activePhone, busyP
                         }}
                         onDragEnd={() => { setDragPhone(null); setDropTarget(null); }}
                         className={cn(
-                          'rounded-xl border bg-wa-panel p-3.5 shadow-sm transition-colors hover:border-wa-accent/60 hover:bg-wa-surface/55',
+                          'rounded-xl border bg-wa-panel shadow-sm transition-colors hover:border-wa-accent/60 hover:bg-wa-surface/55',
+                          column.key === 'new' ? 'p-5' : 'p-3.5',
                           activePhone === conversation.phone && 'border-wa-accent bg-wa-active',
                           dragPhone === conversation.phone && 'opacity-50',
                           busy && 'pointer-events-none opacity-60',
@@ -154,10 +172,10 @@ export function WhatsAppKanban({ columns, loading, searching, activePhone, busyP
                             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-wa-avatar text-base font-bold text-wa-accent">{(conversation.name || conversation.phone).trim().slice(0, 1).toUpperCase()}</span>
                             <span className="min-w-0 flex-1">
                               <span className="flex items-start justify-between gap-2">
-                                <span className="truncate text-[15px] font-semibold leading-6">{conversation.name || `+${conversation.phone}`}</span>
+                                <span className={cn('truncate font-semibold leading-6', column.key === 'new' ? 'text-lg' : 'text-[15px]')}>{conversation.name || `+${conversation.phone}`}</span>
                                 <time className={cn('shrink-0 pt-1 text-[11px]', conversation.unread > 0 ? 'font-semibold text-wa-accent' : 'text-muted-foreground')}>{messageTime(conversation.last_message_at)}</time>
                               </span>
-                              <span className={cn('mt-1 block min-h-10 text-sm leading-5 line-clamp-2', conversation.unread > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>{conversation.last_message || 'Nenhuma mensagem'}</span>
+                              <span className={cn('mt-1 block min-h-10', column.key === 'new' ? 'line-clamp-3 text-base leading-6' : 'line-clamp-2 text-sm leading-5', conversation.unread > 0 ? 'font-medium text-foreground' : 'text-muted-foreground')}>{conversation.last_message || 'Nenhuma mensagem'}</span>
                             </span>
                           </span>
                           <span className="mt-3 flex min-h-6 flex-wrap items-center gap-1.5">
@@ -182,6 +200,7 @@ export function WhatsAppKanban({ columns, loading, searching, activePhone, busyP
             </section>
           );
         })}
+      </div>
       </div>
     </div>
   );
