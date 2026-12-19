@@ -94,6 +94,15 @@ describe('bot tradicional', () => {
     expect(NIGHT_MESSAGE).toContain('A partir das 16:00');
     expect(HANDOFF_MESSAGE).toContain('um atendente');
   });
+  it.each(['valor', 'preço', 'quanto custa', 'quanto é', 'qual o valor', 'qual o preço', 'quanto tá a marmita', 'quanto fica com a entrega'])('responde à palavra-chave de preço "%s"', text => {
+    expect(faqReply(text, defaultBusiness, 19.9, at('11:00'))).toBe('Nossa marmita com churrasco está saindo por apenas *R$ 19,90, com ENTREGA GRÁTIS para qualquer bairro de Eunápolis!* 😍\n\nQuantas marmitas vamos preparar para você?');
+  });
+  it('não oferece marmitas à noite nem confunde preço de outro produto', () => {
+    expect(faqReply('Quanto tá a marmita?', defaultBusiness, 19.9, at('18:00'))).toBeNull();
+    expect(faqReply('Qual o preço do hambúrguer?', defaultBusiness, 19.9, at('11:00'))).toBeNull();
+    expect(faqReply('Qual o preço da marmita?', { ...defaultBusiness, freeDelivery: false }, 22, at('11:00'))).toContain('R$ 22,00');
+    expect(faqReply('valor', { ...defaultBusiness, freeDelivery: false }, 22, at('11:00'))).not.toContain('ENTREGA GRÁTIS');
+  });
   it('apresenta o atendimento da noite na primeira mensagem da tarde', () => {
     expect(AFTERNOON_MESSAGES).toHaveLength(2);
     expect(AFTERNOON_MESSAGES[0]).toContain('Boa tarde');

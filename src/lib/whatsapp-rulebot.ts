@@ -93,6 +93,13 @@ export function prefersManualOrder(text: string): boolean {
 export const isMenuCardMessage = (text: string) => text === FIRST_CONTACT_MESSAGE;
 
 const brl = (price: number) => price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export const MARMITA_PRICE_KEYWORDS = ['valor', 'preço', 'quanto custa', 'quanto é', 'qual o valor', 'qual o preço', 'quanto tá a marmita', 'quanto fica com a entrega'] as const;
+export function isMarmitaPriceQuestion(text: string): boolean {
+  const n = norm(text).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return MARMITA_PRICE_KEYWORDS.some(keyword => norm(keyword) === n)
+    || /\b(?:preco|valor|quanto (?:custa|e|fica|sai|ta))\b/.test(n) && /\b(?:marmit\w*|quentinh\w*|almoco|hoje)\b/.test(n);
+}
+export const marmitaPriceMessage = (b: Business, price: number) => `Nossa marmita com churrasco está saindo por apenas *${brl(price).replace(/\u00a0/g, ' ')}${b.freeDelivery ? ', com ENTREGA GRÁTIS para qualquer bairro de Eunápolis' : ''}!* 😍\n\nQuantas marmitas vamos preparar para você?`;
 const promotionMessage = (b: Business, price: number) => `Nossa marmita está em promoção por apenas ${brl(price)}${b.freeDelivery ? ', com FRETE GRÁTIS para qualquer lugar de Eunápolis' : ''}!`;
 const menuMessage = (b: Business) => `Hoje de cardápio temos:\n\n${b.lunchMenu}\n\nTudo preparado com muito carinho!`;
 const orderPrompt = 'Vamos adiantar seu pedido?\n\nMe fala quantas marmitas você deseja e o endereço onde devemos entregar.\n\nAssim já podemos organizar tudo para você!';
@@ -159,6 +166,7 @@ export function faqReply(text: string, b: Business, price: number, now = new Dat
   const n = norm(text);
   const win = botWindow(now);
   if (isDeliveryTimeQuestion(text)) return DELIVERY_TIME_MESSAGE;
+  if (win === 'lunch' && isMarmitaPriceQuestion(text)) return marmitaPriceMessage(b, price);
   if (/horario de saida|que horas.*(saem|sai)|comecam a sair|pedidos saem/.test(n)) return 'Nossos pedidos começam a sair a partir das 11:00.';
   if (isDeliveryQuestion(text)) return b.freeDelivery ? FREE_DELIVERY_MESSAGE : null;
   if (/horario noturno|horario da noite|que horas.*(preparo|noite)|preparos comecam/.test(n)) return nightHoursReply(now);
@@ -167,7 +175,6 @@ export function faqReply(text: string, b: Business, price: number, now = new Dat
     if (win === 'night') return 'Sim! O atendimento da noite segue até as 22:10, conforme a disponibilidade da cozinha.';
     return null;
   }
-  if (win === 'lunch' && /preco|valor|quanto (custa|e|fica|sai)/.test(n) && /marmit|quentinh|almoco|hoje/.test(n)) return promotionMessage(b, price);
   if (/cardapio|menu|o que tem|o que voces tem|o que vcs tem/.test(n)) {
     if (win === 'lunch' && lunchMenuOpen(now)) return `Hoje temos ${b.lunchMenu}.`;
     if (win === 'night') return nightHoursReply(now);

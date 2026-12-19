@@ -329,6 +329,13 @@ describe('marmitas: atendimento por regras', () => {
     expect(flow.queued[0]?.payload.text).not.toContain('Não tenho um prazo');
     expect(flow.queued[1]?.payload.text).toContain('https://ultraconnectbrasa.com.br/marmita-do-dia');
   });
+  it.each(['valor', 'preço', 'quanto custa', 'quanto é', 'qual o valor', 'qual o preço', 'quanto tá a marmita', 'quanto fica com a entrega'])('responde preço no primeiro contato "%s" sem repetir a abertura', async text => {
+    vi.useFakeTimers();
+    const flow = attendance(null, false, false, true);
+    await flow.receive(text, '11:00', 'price-1');
+    expect(flow.queued.map(job => job.payload.text)).toEqual(['Nossa marmita com churrasco está saindo por apenas *R$ 19,90, com ENTREGA GRÁTIS para qualquer bairro de Eunápolis!* 😍\n\nQuantas marmitas vamos preparar para você?']);
+    expect(flow.requests).toEqual([]);
+  });
   it('não divulga quando não compreende e transfere pedidos humanos também à noite', async () => {
     vi.useFakeTimers();
     const unknown = attendance();

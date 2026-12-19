@@ -11,6 +11,7 @@ import { pixPaymentMessage } from './whatsapp-payment';
 import { STOCK_EXHAUSTED_MESSAGE, stockExhaustedMessage, isStockExhaustedJob } from './whatsapp-stock-exhausted';
 import { SERVICE_RETURN_MESSAGE, isServiceReturnJob } from './whatsapp-service-return';
 import { nativeText, nativeKeyword, nativeKeywordReply } from './whatsapp-native-flows';
+import { isMarmitaPriceQuestion, marmitaPriceMessage } from './whatsapp-rulebot';
 import { brazilPhoneAlias, confirmedThisTurn } from './whatsapp-confirmed-turn.server';
 export { brazilPhoneAlias } from './whatsapp-confirmed-turn.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
@@ -142,6 +143,11 @@ async function interpret(db:Admin,j:Job){
   }
   if(!lunchP){await handoff(db,j.phone,'Marmita não configurada no PDV');return;}
   if(lunchP.stock!==null&&lunchP.stock<=0){await handoff(db,j.phone,'Disponibilidade da marmita precisa de conferência',payload.inboundId,true);return;}
+  if(isMarmitaPriceQuestion(text)&&!interactionConfirms){
+    const reply=marmitaPriceMessage(b,lunchP.price);
+    if(!already(reply))await say('faq',reply);
+    return;
+  }
   // A abertura pertence ao atendimento, não ao período: voltar a chamar não repete o link.
   // Conversas antigas sem início recebem a abertura somente se ainda não houver pedido em coleta.
   if(!inProgress&&!firstContactSeen&&(c.attendance_started_at||parsed.greeting)){
