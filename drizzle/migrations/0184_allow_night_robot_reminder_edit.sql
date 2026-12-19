@@ -1,0 +1,1 @@
+DO $$ DECLARE d text; BEGIN d:=pg_get_functiondef('public.save_wa_robot_message(text,text,jsonb)'::regprocedure); IF position('''night-opening'',''night-preparation''' IN d)=0 THEN RAISE EXCEPTION 'Native message allowlist not found'; END IF; EXECUTE replace(d,'''night-opening'',''night-preparation''','''night-opening'',''night-reminder'',''night-preparation'''); END $$;

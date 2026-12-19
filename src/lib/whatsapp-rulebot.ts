@@ -6,7 +6,21 @@ import { isPromotionChoice } from './whatsapp-promotion-consent';
 export const GREETING_MESSAGE = 'Olá, tudo bem?';
 export const LUNCH_CLOSED_MESSAGE = 'Infelizmente, os pedidos de marmitas de hoje já foram encerrados!\n\nAgradecemos muito pela procura e pela preferência.\n\nAmanhã estaremos recebendo novos pedidos a partir das 08:00.\n\nSerá um prazer atender você!';
 export const NIGHT_MESSAGE = 'Olá, tudo bem?\n\nJá estamos nos preparando para atender você nesta noite!\n\nA partir das 16:00 temos salgados, acompanhamentos e hambúrgueres disponíveis. Os preparos começam às 18:00.\n\nMe conta o que você gostaria de pedir!';
-export const NIGHT_MENU_MESSAGE = 'Boa noite! Tudo bem? 😊\n\nJá estamos atendendo e temos uma promoção especial esperando por você! ❤️\n\nPeça hoje e aproveite entrega grátis para qualquer bairro de Eunápolis! 🛵\n\nConfira nosso cardápio e escolha seu favorito. Vai ser um prazer preparar seu pedido com todo carinho!\n\n👉 https://ultraconnectbrasa.com.br/cardapio\n\nEstamos esperando seu pedido! 🔥';
+export const NIGHT_MENU_MESSAGE = 'Boa noite, {{primeiro_nome}}! Tudo bem? 😊\n\nQue tal o melhor hambúrguer de Eunápolis hoje?\n\nTemos hambúrgueres artesanais a partir de R$ 22,00, espetinhos a partir de R$ 8,00 e combos a partir de R$ 34,99.\n\nE a entrega é por nossa conta, em qualquer bairro de Eunápolis!\n\nFaz seu pedido pelo cardápio que já adiantamos o preparo pra você:\n👉 https://ultraconnectbrasa.com.br/cardapio';
+export const NIGHT_REMINDER_MESSAGE = '{{primeiro_nome}}, conseguiu fazer seu pedido? Se precisar de uma ajudinha, posso montar por aqui mesmo pra você! 😊';
+export const NIGHT_REMINDER_DELAY_MS = 5 * 60 * 1000;
+export const isNightOpeningJob = (key: string) => key.startsWith('night-opening:');
+export const isNightReminderJob = (key: string) => key.startsWith('night-reminder:');
+export function personalizeNightMessage(text: string, name?: string | null) {
+  const cleaned = (name ?? '').replace(/[^\p{L}\p{M}\s'-]/gu, ' ').trim().replace(/\s+/g, ' ');
+  const first = cleaned.split(' ')[0] ?? '';
+  const valid = !/\d/.test(name ?? '') && validCustomerName(cleaned) && validCustomerName(first)
+    && !/^(cliente|contato|desconhecido|unknown|whatsapp|sem nome)$/i.test(cleaned);
+  if (valid) return text.replaceAll('{{primeiro_nome}}', first);
+  return text.replace(/,\s*\{\{primeiro_nome\}\}/g, '')
+    .replace(/^\{\{primeiro_nome\}\},\s*conseguiu/, 'Conseguiu')
+    .replaceAll('{{primeiro_nome}}', '').trim();
+}
 /** Resposta curta "já estamos atendendo" com o link do cardápio, usada a partir das 18:00. */
 export const NIGHT_SERVING_MENU_MESSAGE = 'Já estamos atendendo! Confira nosso cardápio digital: https://ultraconnectbrasa.com.br/cardapio e me conta o que você gostaria de pedir.';
 export const nightOpeningMessage = (now = new Date()) => spHM(now) >= '18:00' ? NIGHT_MENU_MESSAGE : NIGHT_MESSAGE;

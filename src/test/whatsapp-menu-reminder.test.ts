@@ -7,6 +7,7 @@ import {
   FIRST_CONTACT_MESSAGE,
   FIRST_CONTACT_REMINDER_DELAY_MS,
   FIRST_CONTACT_REMINDER_MESSAGE,
+  NIGHT_MENU_MESSAGE, NIGHT_REMINDER_MESSAGE, NIGHT_REMINDER_DELAY_MS, personalizeNightMessage,
 } from '@/lib/whatsapp-rulebot';
 
 vi.mock('@/lib/whatsapp.server', () => ({
@@ -16,7 +17,7 @@ vi.mock('@lovable.dev/ai-gateway', () => ({ generateResponse: vi.fn(), GatewayEr
 vi.mock('@/lib/payment-receipts.server', () => ({ processReceipt: vi.fn() }));
 
 import { processJobs } from '@/lib/whatsapp-automation.server';
-import { sendText } from '@/lib/whatsapp.server';
+import { sendText, sendTyping } from '@/lib/whatsapp.server';
 
 type Db = Parameters<typeof processJobs>[0];
 type Job = { id: string; phone: string; kind: string; dedup_key: string; payload: Record<string, unknown> };
@@ -44,7 +45,7 @@ const afternoonReminderJob: Job = {
   payload: { text: AFTERNOON_REMINDER_MESSAGE, inboundId: 'wamid.old', automatic: true, attendanceStartedAt },
 };
 
-function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', orderConfirmed = false } = {}) {
+function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old' as string | (() => string), orderConfirmed = false, name = 'Ana Elisa', attendance = attendanceStartedAt, enabled = true, stock = false } = {}) {
   let claims = 0;
   const queued: QueuedJob[] = [];
   const updates: Record<string, unknown>[] = [];
@@ -56,16 +57,18 @@ function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', orderCo
         select: () => q,
         eq: (field: string, value: string) => { if (field === 'direction') direction = value; return q; },
         gte: () => q,
+        in: () => q,
         order: () => q,
         limit: () => q,
         single: async () => ({
           data: table === 'whatsapp_settings'
-            ? { business: defaultBusiness, account_state: 'ok', auto_reply_enabled: true }
+            ? { business: { ...defaultBusiness, stockExhausted: stock }, account_state: 'ok', auto_reply_enabled: enabled }
             : {
+                name,
                 automation_paused: paused,
                 automation_pause_reason: orderConfirmed ? 'order_confirmed' : paused ? 'human' : null,
                 attendance_status: paused ? 'in_service' : 'new',
-                attendance_started_at: attendanceStartedAt,
+                attendance_started_at: attendance,
                 assigned_to: paused ? 'staff' : null,
                 last_inbound_at: new Date().toISOString(),
                 order_confirmed_at: orderConfirmed ? new Date().toISOString() : null,
@@ -76,7 +79,7 @@ function mockDb(job: Job, { paused = false, latestInbound = 'wamid.old', orderCo
         update: (data: Record<string, unknown>) => { update = data; updates.push(data); return q; },
         upsert: async (data: QueuedJob) => { if (!queued.some(item => item.dedup_key === data.dedup_key)) queued.push(data); return { data: null, error: null }; },
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({
-          data: update ? [] : table === 'whatsapp_messages' && direction === 'in' ? [{ wa_message_id: latestInbound }] : [],
+          data: update ? [] : table === 'whatsapp_messages' && direction === 'in' ? [{ wa_message_id: typeof latestInbound === 'function' ? latestInbound() : latestInbound }] : [],
           error: null,
         }).then(resolve),
       };
@@ -222,6 +225,59 @@ describe('Lembrete do cardápio da tarde', () => {
   it('cancela o lembrete da tarde quando já existe pedido confirmado', async () => {
     const { db, updates } = mockDb(afternoonReminderJob, { orderConfirmed: true });
     await processJobs(db, 1);
+    expect(sendText).not.toHaveBeenCalled();
+    expect(updates.some(update => update['state'] === 'cancelled')).toBe(true);
+  });
+});
+
+describe('Abertura e lembrete da noite', () => {
+  const nightAttendance = '2026-12-19T22:00:00.000Z';
+  const opening: Job = { ...firstJob, id: 'night-job', dedup_key: `night-opening:${nightAttendance}:phone`, payload: { ...firstJob.payload, text: NIGHT_MENU_MESSAGE, attendanceStartedAt: nightAttendance } };
+  const reminder: Job = { ...opening, id: 'night-reminder-job', dedup_key: `night-reminder:${nightAttendance}:phone`, payload: { ...opening.payload, text: NIGHT_REMINDER_MESSAGE } };
+  const night = () => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-19T22:00:00Z')); vi.mocked(sendText).mockResolvedValue('wamid.night'); };
+  it('usa somente o primeiro nome, inclusive com acentos e emoji no perfil', () => {
+    expect(personalizeNightMessage(NIGHT_MENU_MESSAGE, 'Ana Elisa')).toMatch(/^Boa noite, Ana! Tudo bem/);
+    expect(personalizeNightMessage(NIGHT_REMINDER_MESSAGE, 'José Silva ❤️')).toBe('José, conseguiu fazer seu pedido? Se precisar de uma ajudinha, posso montar por aqui mesmo pra você! 😊');
+  });
+  it.each([null, '', 'ok tbem', '5573999999999', '❤️', 'Cliente', 'Sem nome'])('omite nome inválido %s', name => {
+    expect(personalizeNightMessage(NIGHT_MENU_MESSAGE, name)).toMatch(/^Boa noite! Tudo bem/);
+    expect(personalizeNightMessage(NIGHT_REMINDER_MESSAGE, name)).toBe('Conseguiu fazer seu pedido? Se precisar de uma ajudinha, posso montar por aqui mesmo pra você! 😊');
+  });
+  it('agenda um único lembrete cinco minutos após a abertura aceita', async () => {
+    night();
+    let acceptedAt = 0;
+    vi.mocked(sendText).mockImplementation(async () => { acceptedAt = Date.now(); return 'wamid.night'; });
+    const { db, queued } = mockDb(opening, { attendance: nightAttendance });
+    await finishTimers(db);
+    expect(sendText).toHaveBeenCalledWith(db, opening.phone, personalizeNightMessage(NIGHT_MENU_MESSAGE, 'Ana Elisa'), { source: 'auto', replyTo: opening.id, orderId: null });
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.dedup_key).toBe(`night-reminder:${nightAttendance}:${opening.phone}`);
+    expect(Date.parse(queued[0]!.next_attempt_at) - acceptedAt).toBe(300000);
+    expect(NIGHT_REMINDER_DELAY_MS).toBe(300000);
+  });
+  it('envia apenas a pergunta personalizada sem repetir a abertura e não agenda outro lembrete', async () => {
+    night(); const { db, queued } = mockDb(reminder, { attendance: nightAttendance }); await finishTimers(db);
+    expect(sendText).toHaveBeenCalledWith(db, reminder.phone, 'Ana, conseguiu fazer seu pedido? Se precisar de uma ajudinha, posso montar por aqui mesmo pra você! 😊', { source: 'auto', replyTo: reminder.id, orderId: null });
+    expect(queued).toHaveLength(0);
+  });
+  it.each([{ latestInbound: 'wamid.new' }, { paused: true }, { orderConfirmed: true }, { attendance: '2026-12-19T22:00:00Z' }, { enabled: false }, { stock: true }])('cancela após resposta, atendente, pedido, mudança de atendimento ou desligamento: %j', async options => {
+    night(); const { db, updates } = mockDb(reminder, { attendance: nightAttendance, ...options }); await finishTimers(db);
+    expect(sendText).not.toHaveBeenCalled();
+    expect(updates.some(update => update['state'] === 'cancelled')).toBe(true);
+  });
+  it('não envia o lembrete depois de encerrar o expediente', async () => {
+    night(); vi.setSystemTime(new Date('2026-12-20T01:11:00Z'));
+    const { db } = mockDb(reminder); await processJobs(db, 1); expect(sendText).not.toHaveBeenCalled();
+  });
+  it('não agenda lembrete quando o envio da abertura falha', async () => {
+    night(); vi.mocked(sendText).mockRejectedValue(new Error('WhatsApp [400]: envio recusado'));
+    const { db, queued } = mockDb(opening, { attendance: nightAttendance }); await finishTimers(db); expect(queued).toHaveLength(0);
+  });
+  it('cancela se o cliente responder durante o indicador de digitação', async () => {
+    night(); let latest = 'wamid.old';
+    vi.mocked(sendTyping).mockImplementation(async () => { latest = 'wamid.new'; });
+    const { db, updates } = mockDb(reminder, { attendance: nightAttendance, latestInbound: () => latest });
+    await finishTimers(db);
     expect(sendText).not.toHaveBeenCalled();
     expect(updates.some(update => update['state'] === 'cancelled')).toBe(true);
   });

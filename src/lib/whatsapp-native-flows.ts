@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { FIRST_CONTACT_MESSAGE, FIRST_CONTACT_REMINDER_MESSAGE, NIGHT_MENU_MESSAGE, NIGHT_MESSAGE, NIGHT_SERVING_MENU_MESSAGE, AFTERNOON_MESSAGES, AFTERNOON_REMINDER_MESSAGE, LUNCH_CLOSED_MESSAGE, CLOSING_MESSAGE, STORE_LOCATION_MESSAGE, DELIVERY_TIME_MESSAGE } from './whatsapp-rulebot';
+import { FIRST_CONTACT_MESSAGE, FIRST_CONTACT_REMINDER_MESSAGE, NIGHT_MENU_MESSAGE, NIGHT_REMINDER_MESSAGE, NIGHT_MESSAGE, NIGHT_SERVING_MENU_MESSAGE, AFTERNOON_MESSAGES, AFTERNOON_REMINDER_MESSAGE, LUNCH_CLOSED_MESSAGE, CLOSING_MESSAGE, STORE_LOCATION_MESSAGE, DELIVERY_TIME_MESSAGE } from './whatsapp-rulebot';
 import { STOCK_EXHAUSTED_MESSAGE } from './whatsapp-stock-exhausted';
 
 export const nativeFlows = [
   {id:'lunch-opening',name:'Abertura do almoço',text:FIRST_CONTACT_MESSAGE,window:'lunch',when:'Primeiro contato no almoço'},
   {id:'lunch-reminder',name:'Lembrete do almoço',text:FIRST_CONTACT_REMINDER_MESSAGE,window:'reminder',when:'Após 3 minutos sem resposta'},
   {id:'night-opening',name:'Abertura da noite',text:NIGHT_MENU_MESSAGE,window:'night',when:'Noite, a partir das 18h'},
+  {id:'night-reminder',name:'Lembrete da noite',text:NIGHT_REMINDER_MESSAGE,window:'reminder',when:'Após 5 minutos sem resposta'},
   {id:'night-preparation',name:'Preparação da noite',text:NIGHT_MESSAGE,window:'night',when:'Das 16h às 18h'},
   {id:'night-menu',name:'Cardápio da noite',text:NIGHT_SERVING_MENU_MESSAGE,window:'night',when:'Perguntas sobre atendimento noturno'},
   {id:'afternoon-opening',name:'Abertura da tarde',text:AFTERNOON_MESSAGES[0],window:'afterLunch',when:'Entre almoço e noite'},

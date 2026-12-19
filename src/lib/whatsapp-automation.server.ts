@@ -12,6 +12,7 @@ import { STOCK_EXHAUSTED_MESSAGE, stockExhaustedMessage, isStockExhaustedJob } f
 import { SERVICE_RETURN_MESSAGE, isServiceReturnJob } from './whatsapp-service-return';
 import { nativeText, nativeKeyword, nativeKeywordReply } from './whatsapp-native-flows';
 import { isMarmitaPriceQuestion, marmitaPriceMessage } from './whatsapp-rulebot';
+import { NIGHT_MENU_MESSAGE, NIGHT_REMINDER_MESSAGE, NIGHT_REMINDER_DELAY_MS, isNightOpeningJob, isNightReminderJob, personalizeNightMessage } from './whatsapp-rulebot';
 import { brazilPhoneAlias, confirmedThisTurn } from './whatsapp-confirmed-turn.server';
 export { brazilPhoneAlias } from './whatsapp-confirmed-turn.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
@@ -62,7 +63,7 @@ async function interpret(db:Admin,j:Job){
   const firstContactCandidates=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',attendanceStartedAt).order('created_at',{ascending:true}).limit(100)) ?? [];
   const firstContactRows=firstContactCandidates.filter(m=>[FIRST_CONTACT_MESSAGE,nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE)].some(t=>m.body?.startsWith(t)));
   const firstContactSeen=firstContactRows.length>0||(!c.attendance_started_at&&sentSince.some(m=>m.body?.startsWith(FIRST_CONTACT_MESSAGE)));
-  const already=(t:string)=>sentSince.some(m=>[t,nativeText(b.robotMessages,t)].some(v=>(m.body??'').startsWith(v.slice(0,40))));
+  const already=(t:string)=>sentSince.some(m=>[t,nativeText(b.robotMessages,t),personalizeNightMessage(nativeText(b.robotMessages,t),c.name)].some(v=>(m.body??'').startsWith(v.slice(0,40))));
   // Loja fechada: perguntas de prazo/localização ficam sem resposta automática.
   if(win!=='closed'&&(isStoreLocationQuestion(text)||nativeKeyword(b.robotMessages,'location',text))){
     if(!already(STORE_LOCATION_MESSAGE)){
@@ -97,7 +98,8 @@ async function interpret(db:Admin,j:Job){
   const keywordReply=!inProgress?nativeKeywordReply(b.robotMessages,text,win,now):null;
   if(keywordReply){
     if(!already(keywordReply)){
-      const key=win==='lunch'?`first-contact:${attendanceStartedAt}:${j.phone}`:`native-keyword:${payload.inboundId??j.id}`;
+      if(win==='night'&&!c.attendance_started_at)checkEmpty(await db.from('whatsapp_conversations').update({attendance_started_at:attendanceStartedAt}).eq('phone',j.phone).is('attendance_started_at',null));
+      const key=win==='lunch'?`first-contact:${attendanceStartedAt}:${j.phone}`:win==='night'&&keywordReply===nativeText(b.robotMessages,NIGHT_MENU_MESSAGE)?`night-opening:${attendanceStartedAt}:${j.phone}`:`native-keyword:${payload.inboundId??j.id}`;
       await queueJob(db,key,j.phone,'text',{text:keywordReply,automatic:true,inboundId:payload.inboundId,attendanceStartedAt});
     }
     return;
@@ -131,7 +133,12 @@ async function interpret(db:Admin,j:Job){
     if(faq){if(!already(faq))await say('night-faq',faq);return;}
     if(!inProgress&&!/marmit|quentinh/i.test(text)){
       const opening=nightOpeningMessage(now);
-      if(!already(opening)){await say('night',opening);return;}
+      if(!already(opening)){
+        if(opening===NIGHT_MENU_MESSAGE&&!c.attendance_started_at)checkEmpty(await db.from('whatsapp_conversations').update({attendance_started_at:attendanceStartedAt}).eq('phone',j.phone).is('attendance_started_at',null));
+        if(opening===NIGHT_MENU_MESSAGE)await queueJob(db,`night-opening:${attendanceStartedAt}:${j.phone}`,j.phone,'text',{text:opening,automatic:true,inboundId:payload.inboundId,attendanceStartedAt});
+        else await say('night',opening);
+        return;
+      }
       await handoff(db,j.phone,'Cliente precisa de ajuda no atendimento da noite',payload.inboundId,true);return;
     }
     if(/marmit|quentinh/i.test(text)&&!inProgress){if(!already(LUNCH_CLOSED_MESSAGE))await say('lunch-closed',LUNCH_CLOSED_MESSAGE);return;}
@@ -261,7 +268,12 @@ export async function processJobs(db:Admin,limit=2){
           if(other?.last_inbound_at){checkEmpty(await db.from('whatsapp_jobs').update({phone:alias}).eq('id',j.id));j.phone=alias;}
         }
       }
-      const c=check(await db.from('whatsapp_conversations').select('automation_paused,automation_pause_reason,last_inbound_at,attendance_status,attendance_started_at,assigned_to,order_confirmed_at,draft,draft_version').eq('phone',j.phone).single());
+      const c=check(await db.from('whatsapp_conversations').select('name,automation_paused,automation_pause_reason,last_inbound_at,attendance_status,attendance_started_at,assigned_to,order_confirmed_at,draft,draft_version').eq('phone',j.phone).single());
+      if(isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)){
+        if(botWindow()!=='night'||nightOpeningMessage()!==NIGHT_MENU_MESSAGE||!p.attendanceStartedAt||Date.parse(p.attendanceStartedAt)<Date.parse(windowStart())||c.attendance_started_at!==p.attendanceStartedAt||c.assigned_to||c.order_confirmed_at){
+          checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
+        }
+      }
       // Only the acceptance confirmation/Pix and manual staff messages survive this guard.
       if(p.automatic&&j.kind!=='receipt'&&!confirmation&&!j.dedup_key.endsWith(':pix-key')&&await confirmedThisTurn(db,j.phone)){
         checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
@@ -318,8 +330,9 @@ export async function processJobs(db:Admin,limit=2){
         if(j.kind==='text'){
           let text=serviceReturn?SERVICE_RETURN_MESSAGE:confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
           if(p.automatic&&!serviceReturn&&!confirmation)text=nativeText(business.robotMessages,text);
+          if(p.automatic&&(isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)||text.includes('{{primeiro_nome}}')))text=personalizeNightMessage(text,c.name);
           if(p.automatic&&isStockExhaustedJob(j.dedup_key))text=stockExhaustedMessage(new Date(),nativeText(business.robotMessages,STOCK_EXHAUSTED_MESSAGE));
-          if(p.automatic&&(j.dedup_key.startsWith('campaign:')||isFirstContactJob(j.dedup_key)||isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key))&&p.inboundId){
+          if(p.automatic&&(j.dedup_key.startsWith('campaign:')||isFirstContactJob(j.dedup_key)||isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key))&&p.inboundId){
             const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
             if(latest[0]?.wa_message_id!==p.inboundId){
               if(isFirstContactJob(j.dedup_key)&&p.attendanceStartedAt&&latest[0]?.wa_message_id){
@@ -351,6 +364,13 @@ export async function processJobs(db:Admin,limit=2){
             const liveStockExhausted=businessSchema.parse(liveCfg.business).stockExhausted;
             const wrongMode=!isStoreLocationJob(j.dedup_key)&&liveStockExhausted!==isStockExhaustedJob(j.dedup_key);
             if((live.automation_paused&&!handoffNotice)||!liveCfg.auto_reply_enabled||wrongMode||await confirmedThisTurn(db,j.phone)){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;}
+            if(isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)){
+              const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
+              const active=check(await db.from('whatsapp_conversations').select('attendance_started_at,assigned_to,order_confirmed_at').eq('phone',j.phone).single());
+              if(latest[0]?.wa_message_id!==p.inboundId||active.attendance_started_at!==p.attendanceStartedAt||active.assigned_to||active.order_confirmed_at||botWindow()!=='night'){
+                checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;
+              }
+            }
             if(serviceReturn&&(!p.serviceReturnId||check(await db.rpc('wa_service_return_allowed',{_id:p.serviceReturnId}))!==true)){
               checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
             }
@@ -363,6 +383,9 @@ export async function processJobs(db:Admin,limit=2){
           }
           if(p.automatic&&p.inboundId&&p.attendanceStartedAt&&isAfternoonMenuJob(j.dedup_key)){
             await queueJob(db,`afternoon-reminder:${p.attendanceStartedAt}:${j.phone}`,j.phone,'text',{text:AFTERNOON_REMINDER_MESSAGE,automatic:true,inboundId:p.inboundId,attendanceStartedAt:p.attendanceStartedAt},{delayMs:AFTERNOON_REMINDER_DELAY_MS});
+          }
+          if(p.automatic&&p.inboundId&&p.attendanceStartedAt&&isNightOpeningJob(j.dedup_key)){
+            await queueJob(db,`night-reminder:${p.attendanceStartedAt}:${j.phone}`,j.phone,'text',{text:NIGHT_REMINDER_MESSAGE,automatic:true,inboundId:p.inboundId,attendanceStartedAt:p.attendanceStartedAt},{delayMs:NIGHT_REMINDER_DELAY_MS});
           }
           if(p.automatic&&p.inboundId&&p.confirmationPrompt&&p.summaryVersion!==undefined){
             await queueJob(db,`confirmation-reminder:${p.summaryVersion}:${j.phone}`,j.phone,'text',{text:CONFIRM_HINT,automatic:true,inboundId:p.inboundId,summaryVersion:p.summaryVersion,summaryTotal:p.summaryTotal,confirmationReminder:true},{delayMs:ORDER_CONFIRMATION_REMINDER_DELAY_MS});
