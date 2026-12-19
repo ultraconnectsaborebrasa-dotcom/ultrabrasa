@@ -325,7 +325,7 @@ describe('marmitas: atendimento por regras', () => {
     const flow = attendance();
     await flow.receive('Qual é o prazo de entrega?', '11:00', 'faq-1');
     expect(flow.queued).toHaveLength(2);
-    expect(flow.queued[0]?.payload.text).toContain('30 a 45 minutos após o pedido sair');
+    expect(flow.queued[0]?.payload.text).toBe('Nosso prazo de entrega é de 30 a 45 minutos. 😊\n\n🛵 **PROMOÇÃO: FRETE GRÁTIS para qualquer bairro de Eunápolis!**\n\nVamos confirmar seu pedido?');
     expect(flow.queued[0]?.payload.text).not.toContain('Não tenho um prazo');
     expect(flow.queued[1]?.payload.text).toContain('https://ultraconnectbrasa.com.br/marmita-do-dia');
   });

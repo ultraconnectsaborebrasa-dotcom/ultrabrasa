@@ -34,7 +34,7 @@ export const STORE_LOCATION_MESSAGE = 'Claro! Estamos na Rua Lateral do IFBA de 
 export const STORE_LOCATION = { latitude: -16.350000, longitude: -39.574600, name: 'Ultrabrasa', address: 'Rua Alcides Lacerda, 359, Eunápolis - BA' } as const;
 export const STORE_LOCATION_MAPS_URL = 'https://www.google.com/maps?q=-16.350000,-39.574600';
 export const STORE_LOCATION_MAPS_MESSAGE = `📍 Nossa localização no Google Maps:\n${STORE_LOCATION_MAPS_URL}`;
-export const DELIVERY_TIME_MESSAGE = 'Nosso prazo estimado de entrega é de 30 a 45 minutos após o pedido sair para entrega. 🛵\n\nE estamos na promoção: entrega grátis para qualquer bairro de Eunápolis! ❤️';
+export const DELIVERY_TIME_MESSAGE = 'Nosso prazo de entrega é de 30 a 45 minutos. 😊\n\n🛵 **PROMOÇÃO: FRETE GRÁTIS para qualquer bairro de Eunápolis!**\n\nVamos confirmar seu pedido?';
 export const FREE_DELIVERY_MESSAGE = 'Sim! Estamos na promoção com entrega grátis para qualquer lugar de Eunápolis. 🛵';
 /** Perguntas sobre entrega, frete ou taxa (não o prazo): recebem o aviso da promoção de entrega grátis. */
 export function isDeliveryQuestion(text: string): boolean {

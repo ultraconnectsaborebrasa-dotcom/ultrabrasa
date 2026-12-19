@@ -88,7 +88,7 @@ describe('bot tradicional', () => {
     expect(faqReply('Qual o preço da marmita?', defaultBusiness, 19.9, at('11:00'))?.replace(/\s/g, ' ')).toContain('R$ 19,90');
     expect(faqReply('O que tem hoje?', defaultBusiness, 19.9, at('11:00'))).toContain(defaultBusiness.lunchMenu);
     expect(faqReply('A entrega é grátis?', defaultBusiness, 19.9, at('11:00'))).toContain('qualquer lugar de Eunápolis');
-    expect(faqReply('Qual o prazo de entrega?', defaultBusiness, 19.9, at('11:00'))).toContain('30 a 45 minutos após o pedido sair');
+    expect(faqReply('Qual o prazo de entrega?', defaultBusiness, 19.9, at('11:00'))).toContain('30 a 45 minutos');
     expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('16:00'))).toContain('preparos começam às 18:00');
     expect(faqReply('O que tem hoje?', defaultBusiness, 19.9, at('14:20'))).toBe(LUNCH_CLOSED_MESSAGE);
     expect(NIGHT_MESSAGE).toContain('A partir das 16:00');
@@ -159,7 +159,7 @@ describe('perguntas sobre entrega', () => {
     for (const q of ['Entrega', 'Rua Daiane Reis', 'Problema com entrega', 'Boa noite']) expect(isDeliveryQuestion(q), q).toBe(false);
     expect(faqReply('Vocês fazem entrega?', defaultBusiness, 19.9, at('20:00'))).toBe(FREE_DELIVERY_MESSAGE);
     expect(FREE_DELIVERY_MESSAGE).toContain('promoção com entrega grátis');
-    expect(DELIVERY_TIME_MESSAGE).toContain('entrega grátis');
+    expect(DELIVERY_TIME_MESSAGE).toContain('FRETE GRÁTIS');
   });
   it('depois do prazo só envia o cardápio da marmita no almoço', async () => {
     const { deliveryMenuFollowUp, FIRST_CONTACT_MESSAGE } = await import('@/lib/whatsapp-rulebot');
