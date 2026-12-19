@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { conversationDraftSchema, defaultBusiness } from '@/lib/whatsapp-business';
 import { NIGHT_MESSAGE, NIGHT_MENU_MESSAGE, AFTERNOON_MESSAGES, CLOSING_MESSAGE, HANDOFF_MESSAGE, FIRST_CONTACT_MESSAGE, prefersManualOrder, STORE_LOCATION_MESSAGE, STORE_LOCATION, STORE_LOCATION_MAPS_MESSAGE, DELIVERY_TIME_MESSAGE } from '@/lib/whatsapp-rulebot';
-import { STOCK_EXHAUSTED_MESSAGE } from '@/lib/whatsapp-stock-exhausted';
+import { STOCK_EXHAUSTED_MESSAGE, SABBATH_STOCK_EXHAUSTED_MESSAGE } from '@/lib/whatsapp-stock-exhausted';
 import { PROMOTION_INVITATION } from '@/lib/whatsapp-promotion-consent';
 vi.mock('@/lib/whatsapp.server', () => ({ gateway: vi.fn(), sendText: vi.fn(), sendTyping: vi.fn(), digits: (s: string) => s }));
 vi.mock('@lovable.dev/ai-gateway', () => ({ generateResponse: vi.fn(), GatewayError: class GatewayError extends Error {} }));
@@ -65,8 +65,8 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
     pauseForConfirmedOrder(at: string) { paused = true; pauseReason = 'order_confirmed'; confirmedAt = at; },
     pauseForCatalogOrder() { paused = true; pauseReason = null; confirmedAt = null; },
     finish() { finished = true; paused = true; },
-    async receive(text: string, time: string, id: string, kind = 'text') {
-      vi.setSystemTime(new Date(`2026-11-16T${time}:00-03:00`));
+    async receive(text: string, time: string, id: string, kind = 'text', day = '2026-11-16') {
+      vi.setSystemTime(new Date(`${day}T${time}:00-03:00`));
       inbound = { body: text, wa_message_id: id, direction: 'in', kind, created_at: new Date().toISOString() };
       if (finished) { finished = false; paused = false; pauseReason = null; confirmedAt = null; attendanceStartedAt = null; draft = conversationDraftSchema.parse({}); }
       if (newAttendance && !attendanceStartedAt) attendanceStartedAt = inbound.created_at;
@@ -80,6 +80,16 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
 
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 describe('marmitas: atendimento por regras', () => {
+  it.each(['2026-12-18', '2026-12-19'])('estoque encerrado envia aviso de descanso uma única vez em %s', async day => {
+    vi.useFakeTimers();
+    const flow = attendance(null, true);
+    await flow.receive('Bom dia', '10:31', 'sabbath-1', 'text', day);
+    expect(flow.queued).toHaveLength(1);
+    expect(flow.queued[0]?.payload.text).toBe(SABBATH_STOCK_EXHAUSTED_MESSAGE);
+    await flow.receive('Quero uma marmita', '10:32', 'sabbath-2', 'text', day);
+    expect(flow.queued).toHaveLength(1);
+    expect(flow.requests).toEqual([]);
+  });
   it('continua o pedido sem repetir a abertura que já incluiu o convite de promoções', async () => {
     vi.useFakeTimers();
     const flow = attendance(null, false, false, true);

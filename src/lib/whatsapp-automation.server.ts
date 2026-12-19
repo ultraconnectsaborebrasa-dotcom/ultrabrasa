@@ -8,7 +8,7 @@ import { gateway,sendText,sendLocation,sendTyping,digits } from './whatsapp.serv
 import { ATTACHMENT_ACK, ATTACHMENT_GROUP_MS, hasRecentReply } from './whatsapp-attachments';
 import { isOrderConfirmationJob, canSendOrderConfirmation, orderConfirmedMessage } from './whatsapp-confirmation';
 import { pixPaymentMessage } from './whatsapp-payment';
-import { STOCK_EXHAUSTED_MESSAGE, isStockExhaustedJob } from './whatsapp-stock-exhausted';
+import { STOCK_EXHAUSTED_MESSAGE, stockExhaustedMessage, isStockExhaustedJob } from './whatsapp-stock-exhausted';
 import { SERVICE_RETURN_MESSAGE, isServiceReturnJob } from './whatsapp-service-return';
 import { nativeText, nativeKeyword, nativeKeywordReply } from './whatsapp-native-flows';
 import { brazilPhoneAlias, confirmedThisTurn } from './whatsapp-confirmed-turn.server';
@@ -82,7 +82,8 @@ async function interpret(db:Admin,j:Job){
     return;
   }
   if(b.stockExhausted){
-    if(!already(STOCK_EXHAUSTED_MESSAGE))await queueJob(db,`stock-exhausted:${since}:${j.phone}`,j.phone,'text',{text:STOCK_EXHAUSTED_MESSAGE,automatic:true,inboundId:payload.inboundId});
+    const stockMessage=stockExhaustedMessage(now,nativeText(b.robotMessages,STOCK_EXHAUSTED_MESSAGE));
+    if(!already(stockMessage))await queueJob(db,`stock-exhausted:${since}:${j.phone}`,j.phone,'text',{text:stockMessage,automatic:true,inboundId:payload.inboundId});
     return;
   }
   const snapshot=check(await db.from('pdv_state').select('data').eq('id',1).single());
@@ -311,6 +312,7 @@ export async function processJobs(db:Admin,limit=2){
         if(j.kind==='text'){
           let text=serviceReturn?SERVICE_RETURN_MESSAGE:confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
           if(p.automatic&&!serviceReturn&&!confirmation)text=nativeText(business.robotMessages,text);
+          if(p.automatic&&isStockExhaustedJob(j.dedup_key))text=stockExhaustedMessage(new Date(),nativeText(business.robotMessages,STOCK_EXHAUSTED_MESSAGE));
           if(p.automatic&&(j.dedup_key.startsWith('campaign:')||isFirstContactJob(j.dedup_key)||isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key))&&p.inboundId){
             const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
             if(latest[0]?.wa_message_id!==p.inboundId){
