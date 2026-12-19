@@ -2253,6 +2253,7 @@ export type Database = {
         Args: { order_id: string }
         Returns: undefined
       }
+      catalog_daily_drink_allowed: { Args: { p: Json }; Returns: boolean }
       catalog_place_order: {
         Args: { _client_key: string; _order: Json }
         Returns: Json

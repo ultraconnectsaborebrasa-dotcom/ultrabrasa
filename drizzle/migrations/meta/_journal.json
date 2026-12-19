@@ -1282,6 +1282,13 @@
       "when": 1797595687237,
       "tag": "0182_restart_whatsapp_shift_after_accepted_order",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1797711872123,
+      "tag": "0183_allow_daily_marmita_recommended_drinks",
+      "breakpoints": true
     }
   ]
 }
