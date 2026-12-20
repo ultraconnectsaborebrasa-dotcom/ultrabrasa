@@ -4,15 +4,17 @@ import { flowSchema, flowMaySend, nextFlowDue, flowKeywordMatches, type FlowStep
 import { businessSchema, businessPeriod } from './whatsapp-business';
 import { gateway, sendText, sendTyping } from './whatsapp.server';
 import { confirmedThisTurn } from './whatsapp-confirmed-turn.server';
+import { personalizeRobotMessage } from './whatsapp-personalization';
 type DB=SupabaseClient<Database>;
 function checked<T>(r:{data:T;error:{message:string}|null}):NonNullable<T> {if(r.error)throw new Error(r.error.message);if(r.data==null)throw new Error('Dados não encontrados.');return r.data;}
 async function eligible(db:DB,phone:string,actor:string,automatic=false) {
   const cfg=checked(await db.from('whatsapp_settings').select('business,auto_reply_enabled,account_state').eq('id',1).single());
-  const c=checked(await db.from('whatsapp_conversations').select('last_inbound_at,assigned_to,automation_paused').eq('phone',phone).single());
+  const c=checked(await db.from('whatsapp_conversations').select('last_inbound_at,assigned_to,automation_paused,name').eq('phone',phone).single());
   const b=businessSchema.parse(cfg.business);
   if(!cfg.auto_reply_enabled||cfg.account_state!=='ok'||b.stockExhausted||b.circuitPaused||businessPeriod(b)==='closed')throw new Error('Robô desligado, atendimento encerrado ou WhatsApp indisponível.');
   if(!flowMaySend(c,automatic?null:actor)||automatic&&(c.automation_paused||c.assigned_to))throw new Error('Conversa transferida ou fora das 24 horas permitidas.');
   if(automatic&&await confirmedThisTurn(db,phone))throw new Error('Pedido confirmado neste turno. O atendimento continua com a equipe.');
+  return c;
 }
 export async function startFlow(db:DB,userDb:DB,actor:string,d:{id:string;flowId:string;phone:string}) {
   const previousResult=await db.from('whatsapp_flow_runs').select('id,started_by,phone,flow_id').eq('id',d.id).maybeSingle();if(previousResult.error)throw new Error(previousResult.error.message);const previous=previousResult.data;
@@ -47,8 +49,9 @@ export async function processFlowRuns(db:DB,limit=2) {
     try {
       const flow=checked(await db.from('whatsapp_flows').select('enabled').eq('id',run.flow_id).single());
       if(!flow.enabled)throw new Error('Fluxo pausado.');
-      const steps=flowSchema.shape.steps.parse(run.steps);const step=steps[run.step_index];if(!step)throw new Error('Etapa inválida.');
-      await eligible(db,run.phone,run.started_by,run.automatic);
+      const steps=flowSchema.shape.steps.parse(run.steps);let step=steps[run.step_index];if(!step)throw new Error('Etapa inválida.');
+      const contact=await eligible(db,run.phone,run.started_by,run.automatic);
+      step={...step,text:personalizeRobotMessage(step.text,contact.name,run.automatic)};
       if(step.typing) {
         const inbound=checked(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',run.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1));
         if(inbound[0]?.wa_message_id)await sendTyping(run.phone,inbound[0].wa_message_id);

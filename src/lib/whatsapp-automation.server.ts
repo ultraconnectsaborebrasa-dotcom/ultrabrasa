@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { businessSchema,conversationDraftSchema,missingOrderFields,followUpMessage,lunchQtyAck,summaryReady,paymentLabel,addressAck,titleAddr,deliveryAddressComplete,customerNameWithProfile } from './whatsapp-business';
 import { gateway,sendText,sendLocation,sendTyping,digits } from './whatsapp.server';
 import { ATTACHMENT_ACK, ATTACHMENT_GROUP_MS, hasRecentReply } from './whatsapp-attachments';
+import { personalizeRobotMessage } from './whatsapp-personalization';
 import { isOrderConfirmationJob, canSendOrderConfirmation, orderConfirmedMessage } from './whatsapp-confirmation';
 import { pixPaymentMessage } from './whatsapp-payment';
 import { STOCK_EXHAUSTED_MESSAGE, stockExhaustedMessage, isStockExhaustedJob } from './whatsapp-stock-exhausted';
@@ -61,9 +62,10 @@ async function interpret(db:Admin,j:Job){
   const attendanceStartedAt=c.attendance_started_at??c.last_inbound_at;
   const sentSince=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',since)) ?? [];
   const firstContactCandidates=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',attendanceStartedAt).order('created_at',{ascending:true}).limit(100)) ?? [];
-  const firstContactRows=firstContactCandidates.filter(m=>[FIRST_CONTACT_MESSAGE,nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE)].some(t=>m.body?.startsWith(t)));
-  const firstContactSeen=firstContactRows.length>0||(!c.attendance_started_at&&sentSince.some(m=>m.body?.startsWith(FIRST_CONTACT_MESSAGE)));
-  const already=(t:string)=>sentSince.some(m=>[t,nativeText(b.robotMessages,t),personalizeNightMessage(nativeText(b.robotMessages,t),c.name)].some(v=>(m.body??'').startsWith(v.slice(0,40))));
+  const firstContactTexts=[FIRST_CONTACT_MESSAGE,nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE),personalizeRobotMessage(nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE),c.name)];
+  const firstContactRows=firstContactCandidates.filter(m=>firstContactTexts.some(t=>m.body?.startsWith(t)));
+  const firstContactSeen=firstContactRows.length>0||(!c.attendance_started_at&&sentSince.some(m=>firstContactTexts.some(t=>m.body?.startsWith(t))));
+  const already=(t:string)=>sentSince.some(m=>[t,nativeText(b.robotMessages,t),personalizeRobotMessage(nativeText(b.robotMessages,t),c.name)].some(v=>(m.body??'').startsWith(v.slice(0,40))));
   // Loja fechada: perguntas de prazo/localização ficam sem resposta automática.
   if(win!=='closed'&&(isStoreLocationQuestion(text)||nativeKeyword(b.robotMessages,'location',text))){
     if(!already(STORE_LOCATION_MESSAGE)){
@@ -342,7 +344,7 @@ export async function processJobs(db:Admin,limit=2){
           }
           if(p.automatic){
             const recent=checkEmpty(await db.from('whatsapp_messages').select('body,created_at,status').eq('phone',j.phone).eq('direction','out').gte('created_at',new Date(Date.now()-ATTACHMENT_GROUP_MS).toISOString()))??[];
-            let duplicate=hasRecentReply(recent,text);
+            let duplicate=hasRecentReply(recent,text)||hasRecentReply(recent,personalizeRobotMessage(text,c.name));
             if(text===ATTACHMENT_ACK&&p.inboundId){
               const inbound=checkEmpty(await db.from('whatsapp_messages').select('media_id,created_at').eq('wa_message_id',p.inboundId).maybeSingle());
               if(inbound?.media_id){

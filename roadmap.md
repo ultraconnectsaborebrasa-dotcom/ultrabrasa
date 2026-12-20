@@ -1,3 +1,8 @@
+## Primeiro nome em todas as mensagens do robô
+- [x] Personalizar mensagens nativas, textos editados, retorno, confirmação e legendas dos fluxos usando somente primeiro nome válido; omitir identidade inválida e preservar mensagens manuais sem marcador.
+- [x] Preservar reconhecimento de abertura e deduplicação após personalização; 236 testes aprovados, compilação sem erros e editor conferido na sessão autorizada sem salvar configurações ou enviar mensagens reais.
+- [ ] Publicar e conferir uma resposta real no WhatsApp; depende da publicação e de nova mensagem do cliente. Modelos aprovados pelo WhatsApp e áudio/vídeo gravados não foram alterados.
+
 ## Retorno de atendimentos no próximo expediente
 - [x] Conferir fila atual e agenda ativa: 14 contatos aguardando domingo às 08h, condicionados à retomada normal e às proteções existentes.
 - [x] Sete verificações no banco aprovaram encerramento normal, sábado e texto personalizado, preservando atendimento humano; 11 testes do retorno único e bloqueios passaram. Nenhuma mensagem real enviada.

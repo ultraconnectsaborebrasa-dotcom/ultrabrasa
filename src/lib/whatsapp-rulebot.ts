@@ -1,6 +1,7 @@
 import type { Business, ConversationDraft } from './whatsapp-business';
 import { validAddressField, validCustomerName } from './whatsapp-business';
 import { isPromotionChoice } from './whatsapp-promotion-consent';
+import { personalizeRobotMessage } from './whatsapp-personalization';
 
 /** Bot tradicional (sem IA): textos fixos, janelas de horário e extração por regras. */
 export const GREETING_MESSAGE = 'Olá, tudo bem?';
@@ -12,14 +13,7 @@ export const NIGHT_REMINDER_DELAY_MS = 5 * 60 * 1000;
 export const isNightOpeningJob = (key: string) => key.startsWith('night-opening:');
 export const isNightReminderJob = (key: string) => key.startsWith('night-reminder:');
 export function personalizeNightMessage(text: string, name?: string | null) {
-  const cleaned = (name ?? '').replace(/[^\p{L}\p{M}\s'-]/gu, ' ').trim().replace(/\s+/g, ' ');
-  const first = cleaned.split(' ')[0] ?? '';
-  const valid = !/\d/.test(name ?? '') && validCustomerName(cleaned) && validCustomerName(first)
-    && !/^(cliente|contato|desconhecido|unknown|whatsapp|sem nome)$/i.test(cleaned);
-  if (valid) return text.replaceAll('{{primeiro_nome}}', first);
-  return text.replace(/,\s*\{\{primeiro_nome\}\}/g, '')
-    .replace(/^\{\{primeiro_nome\}\},\s*conseguiu/, 'Conseguiu')
-    .replaceAll('{{primeiro_nome}}', '').trim();
+  return personalizeRobotMessage(text, name, false);
 }
 /** Resposta curta "já estamos atendendo" com o link do cardápio, usada a partir das 18:00. */
 export const NIGHT_SERVING_MENU_MESSAGE = 'Já estamos atendendo! Confira nosso cardápio digital: https://ultraconnectbrasa.com.br/cardapio e me conta o que você gostaria de pedir.';

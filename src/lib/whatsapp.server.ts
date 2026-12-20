@@ -2,6 +2,7 @@
 import { ATTACHMENT_ACK, isAttachment } from './whatsapp-attachments';
 import { businessSchema, conversationDraftSchema } from './whatsapp-business';
 import { isPromotionChoice, isPromotionReplyCandidate } from './whatsapp-promotion-consent';
+import { personalizeRobotMessage } from './whatsapp-personalization';
 const GATEWAY_URL = 'https://connector-gateway.lovable.dev/whatsapp';
 function keys() {
   const lovable = process.env['LOVABLE_API_KEY'];
@@ -55,12 +56,14 @@ export async function sendTyping(phone: string, messageId: string) {
 export async function sendText(db: Admin, phone: string, text: string, extra: { orderId?: string | null; sentBy?: string | null; sentByName?: string | null; source?: string; replyTo?: string | null } = {}) {
   const to = digits(phone);
   if (!/^[1-9]\d{9,14}$/.test(to)) throw new Error('Número inválido');
-  const body = text.trim().slice(0, 4000);
-  if (!body) throw new Error('Mensagem vazia');
+  if (!text.trim()) throw new Error('Mensagem vazia');
   const settings = await db.from('whatsapp_settings').select('account_state').eq('id',1).single();
   if(settings.error || settings.data.account_state !== 'ok') throw new Error('WhatsApp indisponível');
-  const conversation = await db.from('whatsapp_conversations').select('last_inbound_at').eq('phone',to).single();
+  const conversation = await db.from('whatsapp_conversations').select('last_inbound_at,name').eq('phone',to).single();
   if(conversation.error || !conversation.data.last_inbound_at || Date.now()-Date.parse(conversation.data.last_inbound_at)>=86400000) throw new Error('Fora da janela de 24h: é necessário um modelo aprovado');
+  const robot = extra.source === 'auto' || Boolean(extra.replyTo && !extra.sentBy);
+  const body = personalizeRobotMessage(text, conversation.data.name, robot).trim().slice(0, 4000);
+  if (!body) throw new Error('Mensagem vazia');
   const reserved = await db.from('whatsapp_messages').insert({phone:to,direction:'out',source:extra.source??'pdv',body,status:'sending',order_id:extra.orderId??null,sent_by:extra.sentBy??null,sent_by_name:extra.sentByName??null,reply_to:extra.replyTo??null}).select('id').single();
   if(reserved.error) throw new Error(reserved.error.message);
   let accepted = false;
