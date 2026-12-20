@@ -4,7 +4,8 @@ export const SABBATH_STOCK_EXHAUSTED_MESSAGE = 'Olá! 😊 Estamos fora do horá
 
 export function stockExhaustedMessage(now = new Date(), regularMessage = STOCK_EXHAUSTED_MESSAGE): string {
   const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' }).format(now);
-  return weekday === 'Fri' || weekday === 'Sat' ? SABBATH_STOCK_EXHAUSTED_MESSAGE : regularMessage;
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+  return weekday === 'Fri' || (weekday === 'Sat' && time < '16:00') ? SABBATH_STOCK_EXHAUSTED_MESSAGE : regularMessage;
 }
 
 export function isStockExhaustedJob(key: string): boolean {

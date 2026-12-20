@@ -80,6 +80,14 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
 
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 describe('marmitas: atendimento por regras', () => {
+  it('sábado à noite envia o encerramento normal, sem aviso de descanso', async () => {
+    vi.useFakeTimers();
+    const flow = attendance(null, true);
+    await flow.receive('Boa noite', '22:15', 'saturday-night-closed', 'text', '2026-12-19');
+    expect(flow.queued).toHaveLength(1);
+    expect(flow.queued[0]?.payload.text).toBe(STOCK_EXHAUSTED_MESSAGE);
+    expect(flow.requests).toEqual([]);
+  });
   it.each(['2026-12-18', '2026-12-19'])('estoque encerrado envia aviso de descanso uma única vez em %s', async day => {
     vi.useFakeTimers();
     const flow = attendance(null, true);
