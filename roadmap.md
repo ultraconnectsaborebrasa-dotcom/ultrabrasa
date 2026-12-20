@@ -1,4 +1,6 @@
 ## Retorno de atendimentos no próximo expediente
+- [x] Conferir fila atual e agenda ativa: 14 contatos aguardando domingo às 08h, condicionados à retomada normal e às proteções existentes.
+- [x] Sete verificações no banco aprovaram encerramento normal, sábado e texto personalizado, preservando atendimento humano; 11 testes do retorno único e bloqueios passaram. Nenhuma mensagem real enviada.
 - [x] Registrar somente novos contatos que chamaram durante o encerramento, sem importar listas antigas; captura persistida e deduplicada por próximo expediente.
 - [x] Retorno fixo sem promoção pelo agendamento existente; checagem antes e após digitação, janela estrita de 24 horas, próximo expediente, pausas, pedidos e controles preservados. Resultados ambíguos não são reenviados.
 - [x] 75 testes aprovados e verificações transacionais de horários, captura, deduplicação e privacidade desfeitas; processamento sem autenticação retornou 401 e build OK. Nenhuma mensagem real enviada.

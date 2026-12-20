@@ -2861,6 +2861,15 @@ export type Database = {
       }
       wa_customer_card: { Args: { _phone: string }; Returns: Json }
       wa_edit_request: { Args: { _id: string; _patch: Json }; Returns: Json }
+      wa_is_stock_closure_reply: {
+        Args: {
+          _automatic: boolean
+          _body: string
+          _job_key: string
+          _source: string
+        }
+        Returns: boolean
+      }
       wa_next_service_shift: { Args: { _at: string }; Returns: string }
       wa_prepare_manual_promotion_invitation: {
         Args: { _key: string; _phone: string; _text: string }

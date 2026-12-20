@@ -1303,6 +1303,13 @@
       "when": 1797733311567,
       "tag": "0185_release_delivery_returns_order_to_ready",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797734138525,
+      "tag": "0186_recognize_stock_closure_replies_for_service_return",
+      "breakpoints": true
     }
   ]
 }
