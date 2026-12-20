@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AvailableDeliveryPanel } from '@/components/pdv/AvailableDeliveryPanel';
@@ -29,6 +29,20 @@ function renderPanel(locations: CourierLiveLocation[], onAssign = vi.fn(), curre
 
 describe('designação da entrega pelo motoboy mais próximo', () => {
   beforeEach(() => { vi.useRealTimers(); locateMock.mockReset(); estimateMock.mockReset(); });
+
+  it('mostra o horário do pedido na Bahia e atualiza o tempo sem consultar serviços', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-20T15:08:00Z'));
+    const panel = renderPanel([], vi.fn(), { ...delivery, created_at: '2026-12-20T14:40:00Z' });
+    expect(screen.getByText('Pedido às 11:40')).toBeTruthy();
+    expect(screen.getByText('Há 28 min')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.getByText('Há 29 min')).toBeTruthy();
+    expect(locateMock).not.toHaveBeenCalled();
+    expect(estimateMock).not.toHaveBeenCalled();
+    expect(panel).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
 
   it('destaca o GPS mais próximo e designa exatamente a entrega selecionada', () => {
     const now = new Date().toISOString();
