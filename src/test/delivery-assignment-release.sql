@@ -30,6 +30,13 @@ BEGIN
  IF (SELECT data FROM public.pdv_state WHERE id=1) IS DISTINCT FROM snapshot THEN RAISE EXCEPTION 'Sale/payment/stock changed'; END IF;
  IF EXISTS(SELECT 1 FROM public.courier_marmita_stock WHERE courier_id IN(c1,c2) AND remaining_quantity<>2) THEN RAISE EXCEPTION 'Physical stock changed'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.delivery_operational_events WHERE delivery_id=did AND event='assignment_released' AND actor_id=actor) THEN RAISE EXCEPTION 'Audit missing'; END IF;
+ -- Released after departure: the sale returns to the ready stage so Caixa lists it again; nothing else changes.
+ UPDATE public.pdv_state SET data=jsonb_set(data,'{orders}',(SELECT jsonb_agg(CASE WHEN value->>'id'='verify-release-order' THEN value||jsonb_build_object('status','entrega') ELSE value END) FROM jsonb_array_elements(data->'orders'))),revision=revision+1 WHERE id=1;
+ UPDATE public.delivery_orders SET route_id=rid,assigned_courier_id=c1,position=1,status='Em rota' WHERE id=did;
+ PERFORM public.release_delivery_assignment(did,c1);
+ IF (SELECT o->>'status' FROM public.pdv_state, jsonb_array_elements(data->'orders') o WHERE o->>'id'='verify-release-order') IS DISTINCT FROM 'pronto' THEN RAISE EXCEPTION 'Departed sale stayed hidden from Caixa'; END IF;
+ IF (SELECT jsonb_agg(o-'status' ORDER BY o->>'id') FROM public.pdv_state, jsonb_array_elements(data->'orders') o) IS DISTINCT FROM (SELECT jsonb_agg(o-'status' ORDER BY o->>'id') FROM jsonb_array_elements(snapshot->'orders') o) THEN RAISE EXCEPTION 'Release changed more than the stage'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.delivery_orders WHERE id=did AND route_id IS NULL AND assigned_courier_id IS NULL AND status='Pronto para entrega') THEN RAISE EXCEPTION 'Departed delivery did not return to assignment'; END IF;
  PERFORM public.transfer_delivery(did,c2);
  IF NOT EXISTS(SELECT 1 FROM public.delivery_orders WHERE id=did AND assigned_courier_id=c2 AND route_id IS NOT NULL AND status='Pronto para entrega') THEN RAISE EXCEPTION 'Reassignment failed'; END IF;
  IF cashier IS NOT NULL THEN
