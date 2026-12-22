@@ -246,7 +246,7 @@ export function ruleParse(text: string, prev: ConversationDraft, lunchProductId:
   const reference = /(?:ponto de refer[eê]ncia|refer[eê]ncia)\s*:?\s*([^\n,;]+)/i.exec(raw);
   const refPhrase = reference ? null : /\b(?:quase\s+)?(?:em\s+frente\s+(?:a|à|ao|da|do)|ao\s+lado\s+(?:de|do|da)|perto\s+(?:de|do|da)|pr[oó]ximo\s+(?:a|à|ao|de|do|da)|atr[aá]s\s+(?:de|do|da))\b/i.exec(raw);
   // Endereço antes da referência ("Rua X, 225 Centauro, atrás da Prime Fit"): lê a rua e guarda só o trecho final como referência.
-  const STREET = '(?:rua|r\\.?|av\\.?|avenida|travessa|tv\\.?|alameda|estrada|rodovia|loteamento|condominio|condomínio|praça|praca)';
+  const STREET = '(?:rua|r\\.?|av\\.?|avenida|caminho|travessa|tv\\.?|alameda|estrada|rodovia|loteamento|condominio|condomínio|praça|praca)';
   const addrBeforeRef = refPhrase && refPhrase.index > 0 && new RegExp(`\\b${STREET}\\s+[a-zà-ú0-9]`, 'i').test(raw.slice(0, refPhrase.index));
   const locationReference = !!refPhrase && !addrBeforeRef;
   const addrText = addrBeforeRef && refPhrase ? raw.slice(0, refPhrase.index).replace(/[\s,;\-–]+$/, '') : raw;
@@ -255,7 +255,7 @@ export function ruleParse(text: string, prev: ConversationDraft, lunchProductId:
   else if (locationReference) { d.address.reference = raw.slice(0, 300); extracted = true; }
   const NUMW = '(\\d{1,5}[a-z]?|um|uma|dois|duas|tres|três|quatro|cinco|seis|sete|oito|nove|dez)';
   const houseNum = (v: string) => /^\d/.test(v) ? v : String(WORDS[norm(v)] ?? '');
-  const addr = locationReference ? null : /\b(rua|r\.|r(?=\s+[a-zà-ú]{3})|av\.?|avenida|travessa|tv\.?|alameda|estrada|rodovia|loteamento|condominio|condomínio|praça|praca)\s+([^\n]+)/i.exec(addrText);
+  const addr = locationReference ? null : /\b(rua|r\.|r(?=\s+[a-zà-ú]{3})|av\.?|avenida|caminho|travessa|tv\.?|alameda|estrada|rodovia|loteamento|condominio|condomínio|praça|praca)\s+([^\n]+)/i.exec(addrText.replace(/\s*\n\s*/g, ' '));
   if (addr) {
     const rest = `${addr[1]} ${addr[2]}`.replace(/\s*,?\s*(?:vou pagar|pago|pagamento|meu nome|me chamo|no pix|pix|cart[aã]o|dinheiro|ponto de refer[eê]ncia|refer[eê]ncia)\b.*$/i, '').trim();
     const bairro = /bairro:?\s*(?:(?:e|é|eh)\s+)?([^,.\n]+)/i.exec(rest) ?? /bairro:?\s*(?:(?:e|é|eh)\s+)?([^,.\n]+)/i.exec(raw);
@@ -264,8 +264,9 @@ export function ruleParse(text: string, prev: ConversationDraft, lunchProductId:
     const comma = /,\s*(?:n[º°o.]?\s*|numero\s*|número\s*)?(\d{1,5}[a-z]?)\b/i.exec(cleaned);
     const digits = [...cleaned.matchAll(/\b(\d{1,5}[a-z]?)\b/gi)];
     const last = digits.at(-1);
-    const numberedStreet = !explicit && !comma && digits.length === 1 && last && new RegExp(`^(?:rua|r\\.|av\\.?|avenida|travessa|tv\\.?)\\s*${last[0]}\\s+(?:de|da|do|dos|das)\\b`, 'i').test(cleaned);
-    const num = explicit ?? comma ?? (numberedStreet ? null : last);
+    const numberedPath = /^caminho\s+\d{1,5}[a-z]?$/i.test(cleaned);
+    const numberedStreet = !explicit && !comma && digits.length === 1 && last && new RegExp(`^(?:rua|r\\.|av\\.?|avenida|caminho|travessa|tv\\.?)\\s*${last[0]}\\s+(?:de|da|do|dos|das)\\b`, 'i').test(cleaned);
+    const num = explicit ?? comma ?? (numberedStreet || numberedPath ? null : last);
     let street = cleaned;
     if (num?.[1]) {
       d.address.number = houseNum(num[1]);

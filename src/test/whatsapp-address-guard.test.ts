@@ -10,6 +10,29 @@ const valid = conversationDraftSchema.parse({
 });
 
 describe('nome e endereço sem adivinhação', () => {
+  it.each(['Caminho 25\nCasa 18\nRenovação', 'Caminho 25 Casa 18 Renovação'])('reconhece o endereço completo de Weres: %s', (text) => {
+    const previous = conversationDraftSchema.parse({ customer: 'WERES RIUS', items: [{ productId: 'm', qty: 2 }], payment: 'Pix' });
+    const d = parse(text, previous);
+    expect(d.address).toMatchObject({ street: 'Caminho 25', number: '18', neighborhood: 'Renovação' });
+    expect(d.customer).toBe('WERES RIUS');
+    expect(d.items[0]?.qty).toBe(2);
+    expect(missingOrderFields(d)).toEqual([]);
+    expect(summaryReady(d, 39.8)).toBe(true);
+  });
+
+  it('coleta o caminho, a casa e o bairro separadamente, sem usar 25 como casa', () => {
+    let d = parse('Caminho 25', conversationDraftSchema.parse({ customer: 'WERES RIUS', items: [{ productId: 'm', qty: 2 }], payment: 'Pix' }));
+    expect(d.address.street).toBe('Caminho 25');
+    expect(d.address.number).toBe('');
+    expect(summaryReady(d, 39.8)).toBe(false);
+    d = parse('Casa 18', d);
+    expect(d.address.number).toBe('18');
+    expect(summaryReady(d, 39.8)).toBe(false);
+    d = parse('Renovação', d);
+    expect(d.address.neighborhood).toBe('Renovação');
+    expect(summaryReady(d, 39.8)).toBe(true);
+  });
+
   it('não confunde pagamento com nome nem o número do logradouro com o da casa', () => {
     const d = parse('Quero 1 marmita, Rua 5 de Novembro, 125, bairro Juca Rosa, pagamento no crédito');
     expect(d.customer).toBe('');
