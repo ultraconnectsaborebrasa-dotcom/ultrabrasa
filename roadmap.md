@@ -1,3 +1,9 @@
+## Confirmação dos pedidos do PDV
+- [x] C1674: confirmação enviada às 10h38 e lida; não reenviar.
+- [x] Incluir confirmação única para novos pedidos registrados no PDV com telefone, sem depender de pagamento e sem disparar histórico.
+- [x] Sete cenários de fila no banco passaram com todos os dados de teste desfeitos; testes do processamento e personalização aprovados.
+- [ ] Publicar e conferir novo pedido real do PDV; depende da publicação, de novo pedido e da janela/modelo aprovado do WhatsApp.
+
 ## Primeiro nome em todas as mensagens do robô
 - [x] Personalizar mensagens nativas, textos editados, retorno, confirmação e legendas dos fluxos usando somente primeiro nome válido; omitir identidade inválida e preservar mensagens manuais sem marcador.
 - [x] Preservar reconhecimento de abertura e deduplicação após personalização; 236 testes aprovados, compilação sem erros e editor conferido na sessão autorizada sem salvar configurações ou enviar mensagens reais.

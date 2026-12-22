@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   isOrderConfirmationJob,
   canSendOrderConfirmation,
+  canSendPdvOrderConfirmation,
   ORDER_CONFIRMED_MESSAGE,
   NIGHT_ORDER_CONFIRMED_MESSAGE,
   orderConfirmedMessage,
@@ -34,5 +35,11 @@ describe('Confirmed-order notification ownership', () => {
     expect(canSendOrderConfirmation('accepted')).toBe(true);
     expect(canSendOrderConfirmation('awaiting_acceptance')).toBe(false);
     expect(canSendOrderConfirmation()).toBe(false);
+  });
+  it.each(['cozinha','pronto','entrega','entregue','retirado','pago'])('confirma pedido persistido do PDV em %s independentemente da baixa', status => {
+    expect(canSendPdvOrderConfirmation(status)).toBe(true);
+  });
+  it.each(['aberta','cancelado',undefined])('não confirma rascunho, cancelamento ou pedido ausente: %s', status => {
+    expect(canSendPdvOrderConfirmation(status)).toBe(false);
   });
 });

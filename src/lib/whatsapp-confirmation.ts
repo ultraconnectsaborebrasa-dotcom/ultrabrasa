@@ -18,3 +18,8 @@ export function isOrderConfirmationJob(key: string): boolean {
 export function canSendOrderConfirmation(status?: string): boolean {
   return status === 'accepted';
 }
+
+/** PDV confirmation depends on the persisted operational stage, never payment. */
+export function canSendPdvOrderConfirmation(status?: string): boolean {
+  return ['cozinha', 'pronto', 'entrega', 'entregue', 'retirado', 'pago'].includes(status ?? '');
+}

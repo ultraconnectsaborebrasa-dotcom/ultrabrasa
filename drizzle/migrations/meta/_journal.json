@@ -1310,6 +1310,13 @@
       "when": 1797734138525,
       "tag": "0186_recognize_stock_closure_replies_for_service_return",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1797947062232,
+      "tag": "0187_queue_pdv_order_whatsapp_confirmation",
+      "breakpoints": true
     }
   ]
 }
