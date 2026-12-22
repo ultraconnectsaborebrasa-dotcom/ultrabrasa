@@ -10,6 +10,31 @@ const valid = conversationDraftSchema.parse({
 });
 
 describe('nome e endereço sem adivinhação', () => {
+  it.each(['br-101', 'BR 101'])('reconhece a rodovia e empresa da Meire: %s', (road) => {
+    const previous = conversationDraftSchema.parse({ customer: 'Meire', items: [{ productId: 'm', qty: 1 }], payment: 'Pix' });
+    const d = parse(`${road} número 261 bairro Matinha resolver consultoria próximo a arena de esporte`, previous);
+    expect(d.address).toMatchObject({ street: road, number: '261', neighborhood: 'Matinha', reference: 'resolver consultoria próximo a arena de esporte' });
+    expect(d.items[0]?.qty).toBe(1);
+    expect(d.payment).toBe('Pix');
+    expect(summaryReady(d, 19.9)).toBe(true);
+  });
+
+  it('não usa o número da BR como número do imóvel', () => {
+    const d = parse('BR-101 bairro Matinha', valid);
+    expect(d.address.street).toBe('BR-101');
+    expect(d.address.number).toBe('45');
+    const incomplete = parse('BR-101 bairro Matinha');
+    expect(incomplete.address.number).toBe('');
+    expect(summaryReady(incomplete, 19.9)).toBe(false);
+  });
+
+  it('aceita correção de bairro e número na mesma mensagem sem incluir a frase no bairro', () => {
+    const d = parse('Não é uma casa é uma empresa o bairro é bairro Matinha e o número é 261', valid);
+    expect(d.address.neighborhood).toBe('Matinha');
+    expect(d.address.number).toBe('261');
+    expect(d.address.street).toBe('Rua das Flores');
+  });
+
   it.each(['Caminho 25\nCasa 18\nRenovação', 'Caminho 25 Casa 18 Renovação'])('reconhece o endereço completo de Weres: %s', (text) => {
     const previous = conversationDraftSchema.parse({ customer: 'WERES RIUS', items: [{ productId: 'm', qty: 2 }], payment: 'Pix' });
     const d = parse(text, previous);

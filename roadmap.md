@@ -1,3 +1,8 @@
+## Endereço e pedido da Meire
+- [x] Reconhecer BR-101, imóvel 261, Matinha e referência da empresa em mensagem única, preservando quantidade e Pix; testes aprovados.
+- [x] Pedido único registrado; equipe aceitou como comanda #1304, Pronto, Pix pendente. Endereço persistido e comanda na tela conferidos.
+- [ ] Publicar e conferir novo endereço recebido no WhatsApp; depende da publicação e de nova mensagem.
+
 ## Confirmação dos pedidos do PDV
 - [x] C1674: confirmação enviada às 10h38 e lida; não reenviar.
 - [x] Incluir confirmação única para novos pedidos registrados no PDV com telefone, sem depender de pagamento e sem disparar histórico.

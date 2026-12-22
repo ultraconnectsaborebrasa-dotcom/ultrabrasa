@@ -47,9 +47,9 @@ export function validAddressField(field: 'street' | 'number' | 'neighborhood', v
   const v = value.trim();
   if (field === 'number') return /^(?:\d{1,5}[a-z]?|s\/n)$/i.test(v);
   if (field === 'street') {
-    const body = v.replace(/^(?:rua|r\.?|av\.?|avenida|caminho|travessa|tv\.?|alameda|estrada|rodovia|loteamento|condominio|condomínio|praça|praca)\s*/i, '').trim();
-    return /^(?:rua|r\.?|av\.?|avenida|caminho|travessa|tv\.?|alameda|estrada|rodovia|loteamento|condominio|condomínio|praça|praca)\s+\S/i.test(v)
-      && body.length > 0 && !/\b(fica|depois|em cima|perto|em frente|ao lado|esquerda|direita)\b/i.test(body);
+    const body = v.replace(/^(?:rua|r\.?|av\.?|avenida|caminho|travessa|tv\.?|alameda|estrada|rodovia|loteamento|condominio|condomínio|praça|praca|br[-\s]?\d{2,3})\s*/i, '').trim();
+    return (/^br[-\s]?\d{2,3}$/i.test(v) || /^(?:rua|r\.?|av\.?|avenida|caminho|travessa|tv\.?|alameda|estrada|rodovia|loteamento|condominio|condomínio|praça|praca|br[-\s]?\d{2,3})\s+\S/i.test(v))
+      && (body.length > 0 || /^br[-\s]?\d{2,3}$/i.test(v)) && !/\b(fica|depois|em cima|perto|em frente|ao lado|esquerda|direita)\b/i.test(body);
   }
   return v.length >= 2 && v.length <= 120 && /[a-zà-ú]{2}/i.test(v) && !/^(?:de|da|do|n[º°o.])\b/i.test(v)
     && !blockedIdentity.test(plainWords(v)) && placeWords(v) !== placeWords(d.customer) && placeWords(v) !== placeWords(d.address.street);
