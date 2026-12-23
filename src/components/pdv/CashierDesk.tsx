@@ -13,7 +13,7 @@ import { normalizePhone } from '@/lib/pdv-customers';
 import { ThermalPrinterPanel } from './ThermalPrinterPanel';
 import { printOrder, testPrinter, printerPreferences } from '@/services/thermalPrinter';
 import type { Order as StoreOrder } from '@/lib/pdv-store';
-import { ChefHat, ShoppingBag, CreditCard, Package, Pencil, Printer } from 'lucide-react';
+import { ChefHat, ShoppingBag, CreditCard, Package, Pencil, Printer, FileText } from 'lucide-react';
 import { NewOrderAlerts } from './NewOrderAlerts';
 import { WhatsAppView } from './WhatsAppView';
 import { WhatsAppNotifications } from './WhatsAppNotifications';
@@ -180,7 +180,7 @@ export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void
    <Button variant={tab==='sell'?'default':'outline'} onClick={()=>setTab('sell')}><ShoppingBag className="mr-1 h-4 w-4"/>Vender produtos</Button>
    <Button variant={tab==='kitchen'?'default':'outline'} onClick={()=>setTab('kitchen')}><ChefHat className="mr-1 h-4 w-4"/>Cozinha ({kitchenOrders.length})</Button>
    <Button variant={tab==='payments'?'default':'outline'} onClick={()=>setTab('payments')}><CreditCard className="mr-1 h-4 w-4"/>Receber pagamentos</Button>
-   <Button variant={tab==='fiscal'?'default':'outline'} onClick={()=>setTab('fiscal')}>Notas fiscais</Button>
+   <Button variant={tab==='fiscal'?'default':'outline'} onClick={()=>setTab('fiscal')}><FileText className="mr-1 h-4 w-4"/>Notas fiscais</Button>
    <Button variant={tab==='products'?'default':'outline'} onClick={()=>setTab('products')}><Package className="mr-1 h-4 w-4"/>Estoque e produtos</Button><Button variant={tab==='printer'?'default':'outline'} onClick={()=>setTab('printer')}><Printer/>Impressora</Button>
    <Button variant={tab==='routes'?'default':'outline'} onClick={()=>setTab('routes')}>Rotas</Button><Button variant={tab==='whatsapp'?'default':'outline'} onClick={()=>setTab('whatsapp')} className={waUnread>0?'relative border-success text-success':''}><MessageCircle className="mr-1 h-4 w-4"/>WhatsApp{waUnread>0&&<span className="absolute -right-2 -top-2 grid h-6 min-w-6 animate-pulse place-items-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground shadow-lg ring-2 ring-background">{waUnread>99?'99+':waUnread}</span>}</Button><div className="ml-auto flex flex-wrap items-center gap-2 text-sm"><span className="text-muted-foreground">Epson · impressão pelo sistema</span><Button size="sm" variant="outline" onClick={()=>void findPrinters()}><Printer size={14}/> Testar impressão</Button></div>
   </nav>

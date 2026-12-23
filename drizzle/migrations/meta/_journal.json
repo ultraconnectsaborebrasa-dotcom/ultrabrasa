@@ -1380,6 +1380,13 @@
       "when": 1798000874578,
       "tag": "0196_enable_nfce_production",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1798002435174,
+      "tag": "0197_fiscal_candidates_with_issue_status",
+      "breakpoints": true
     }
   ]
 }

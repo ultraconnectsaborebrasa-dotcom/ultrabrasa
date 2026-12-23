@@ -20,7 +20,7 @@ export const fiscalIssueSchema = z.object({
   sefaz_code: z.number().nullable(), message: z.string(), updated_at: z.string(),
 });
 export type FiscalIssue = z.infer<typeof fiscalIssueSchema>;
-export const fiscalCandidateSchema = z.object({ id: z.string(), number: z.number(), customer: z.string().nullable(), createdAt: z.number(), requested: z.boolean() });
+export const fiscalCandidateSchema = z.object({ id: z.string(), number: z.number(), customer: z.string().nullable(), createdAt: z.number(), requested: z.boolean(), test: z.string().nullish(), prod: z.string().nullish() });
 export type FiscalCandidate = z.infer<typeof fiscalCandidateSchema>;
 export const issueLabels: Record<FiscalIssue['status'], string> = {
   sending: 'Enviada · consultar resultado', authorized: 'Autorizada pela SEFAZ', rejected: 'Rejeitada pela SEFAZ', uncertain: 'Resultado não confirmado · consultar', cancelled: 'Cancelada', denied: 'Uso denegado',

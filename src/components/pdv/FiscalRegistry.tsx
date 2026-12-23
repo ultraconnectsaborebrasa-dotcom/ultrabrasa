@@ -1,6 +1,5 @@
 import { isFiscalCombo } from '@/lib/fiscal-combos';
 import { confirmAction } from '@/lib/confirm-action';
-import { FiscalIssuancePanel } from './FiscalIssuancePanel';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { History, Search } from 'lucide-react';
@@ -65,7 +64,7 @@ export function FiscalRegistry() {
   }
   const set = (patch: Partial<FiscalProfile>) => setEdit(e => e && { ...e, ...patch });
   return <section aria-label="Cadastro fiscal dos produtos" className="space-y-4">
-    <details className="rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Emitir e consultar notas fiscais (homologação e produção)</summary><div className="mt-4"><FiscalIssuancePanel /></div></details>
+    <p className="rounded-xl border p-4 text-sm">Para emitir ou consultar notas, use a aba <b>Notas fiscais</b> no menu principal. Aqui ficam somente os códigos fiscais dos produtos.</p>
     <div className="rounded-xl border bg-amber-50 p-4 text-sm text-amber-950">Os códigos fiscais são <b>provisórios</b> até o contador conferir. Somente produtos marcados como <b>Validado pelo contador</b> poderão ter nota emitida. Este cadastro não altera estoque, vendas, caixa ou pedidos.</div>
     <div className="rounded-xl border p-4 space-y-2">
       <Button disabled={busy} onClick={applyApproved}>Aplicar tabela fiscal aprovada em 23/12/2026</Button>

@@ -1,7 +1,8 @@
 import { CashierSessionsPanel } from '@/components/pdv/CashierSessionsPanel';
+import { FiscalIssuancePanel } from '@/components/pdv/FiscalIssuancePanel';
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Armchair, Bell, BellOff, ShoppingCart, ClipboardList, ChefHat, Package, Wallet, Settings, History, ShieldCheck, LogOut, Wifi, WifiOff, LoaderCircle, Users, MessageCircle, BookOpen } from "lucide-react";
+import { Armchair, Bell, BellOff, ShoppingCart, ClipboardList, ChefHat, Package, Wallet, Settings, History, ShieldCheck, LogOut, Wifi, WifiOff, LoaderCircle, Users, MessageCircle, BookOpen, FileText } from "lucide-react";
 import { brl, getState, updateDraft, useStore, useSaving } from "@/lib/pdv-store";
 import { paidSalesSince, received } from "@/lib/sales-history";
 import { AccountGate, AdminTeam } from "@/components/pdv/AccountGate";
@@ -50,6 +51,7 @@ const TABS = [
   { id: "cozinha", label: "Cozinha", icon: ChefHat, key: "3" },
   { id: "produtos", label: "Produtos", icon: Package, key: "4" },
   { id: "caixa", label: "Caixa", icon: Wallet, key: "5" },
+  { id: "fiscal", label: "Notas fiscais", icon: FileText, key: "n" },
   { id: "ajustes", label: "Ajustes", icon: Settings, key: "6" },
   { id: "historico", label: "Vendas", icon: History, key: "7" },
   { id: "admin", label: "Admin", icon: ShieldCheck, key: "8" },
@@ -84,7 +86,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
   const saving = useSaving();
   const sync = useSyncStatus();
   const alerts = useOrderAlerts();
-  const tabs = TABS.filter(t=>admin || !['produtos','ajustes','admin','clientes','whatsapp','cardapio'].includes(t.id));
+  const tabs = TABS.filter(t=>admin || !['produtos','ajustes','admin','clientes','whatsapp','cardapio','fiscal'].includes(t.id));
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.altKey) { const t = tabs.find((x) => x.key === e.key); if (t) { e.preventDefault(); setTab(t.id); } }
@@ -140,7 +142,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
       </div>
       <main key={tab} className="pdv-view-enter min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         {tab === "rotas" ? <DeliveryBoard admin={admin}/> : tab === "pdv" ? <div className={manualOrderPhone?'grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]':''}><SellView admin={admin} onDelivery={()=>setTab('rotas')}/>{manualOrderPhone&&<WhatsAppOrderConversation phone={manualOrderPhone} onBack={()=>setTab('whatsapp')} onClose={()=>setManualOrderPhone(null)}/>}</div> : tab === "mesas" ? <TablesView goSell={()=>setTab('pdv')}/> : tab === "comandas" ? <OrdersView admin={admin} /> : tab === "cozinha" ? <KitchenView />
-          : tab === "whatsapp" && admin ? <WhatsAppView openPhone={whatsappPhone} onBuildOrder={buildWhatsAppOrder}/> : tab === "cardapio" && admin ? <CatalogAdmin/> : tab === "clientes" && admin ? <CustomersView/> : tab === "historico" ? <SalesHistory/> : tab === "admin" && admin ? <AdminTeam/> : tab === "produtos" && admin ? <ProductsView /> : tab === "caixa" ? <><CashView />{admin && <CashierSessionsPanel />}</> : admin ? <SettingsView goAdmin={() => setTab('admin')}/> : null}
+          : tab === "whatsapp" && admin ? <WhatsAppView openPhone={whatsappPhone} onBuildOrder={buildWhatsAppOrder}/> : tab === "cardapio" && admin ? <CatalogAdmin/> : tab === "clientes" && admin ? <CustomersView/> : tab === "fiscal" && admin ? <FiscalIssuancePanel/> : tab === "historico" ? <SalesHistory/> : tab === "admin" && admin ? <AdminTeam/> : tab === "produtos" && admin ? <ProductsView /> : tab === "caixa" ? <><CashView />{admin && <CashierSessionsPanel />}</> : admin ? <SettingsView goAdmin={() => setTab('admin')}/> : null}
       </main>
       {saving && <div role="status" className="fixed inset-0 z-50 flex items-center justify-center gap-3 bg-background/70 text-foreground"><LoaderCircle className="animate-spin"/>Salvando…</div>}
     </div>

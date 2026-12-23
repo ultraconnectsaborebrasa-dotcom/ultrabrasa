@@ -1190,6 +1190,7 @@ export type Database = {
           frozen_order: NonNullable<Json>
           frozen_profiles: NonNullable<Json>
           id: string
+          issuer_cnpj: string | null
           message: string
           number: string | null
           order_id: string
@@ -1210,6 +1211,7 @@ export type Database = {
           frozen_order: NonNullable<Json>
           frozen_profiles: NonNullable<Json>
           id?: string
+          issuer_cnpj?: string | null
           message?: string
           number?: string | null
           order_id: string
@@ -1229,6 +1231,7 @@ export type Database = {
           frozen_order?: NonNullable<Json>
           frozen_profiles?: NonNullable<Json>
           id?: string
+          issuer_cnpj?: string | null
           message?: string
           number?: string | null
           order_id?: string
@@ -2579,6 +2582,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      prepare_fiscal_composed_order: {
+        Args: {
+          p_claim?: boolean
+          p_environment?: number
+          p_expected?: Json
+          p_expected_issuer?: string
+          p_frozen_order?: Json
+          p_order_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       prepare_fiscal_composed_test_order: {
         Args: {
           p_claim?: boolean
@@ -2839,6 +2854,10 @@ export type Database = {
       submit_pdv_operator_with_contact: {
         Args: { request: Json }
         Returns: Json
+      }
+      sync_production_order_invoice: {
+        Args: { p_issue_id: string }
+        Returns: boolean
       }
       transfer_delivery: {
         Args: { delivery_id: string; new_courier_id: string }
