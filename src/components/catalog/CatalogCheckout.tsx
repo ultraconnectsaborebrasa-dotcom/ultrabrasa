@@ -38,6 +38,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   const [locating, setLocating] = useState(false);
   const [restored, setRestored] = useState(false);
   const locationAttempted = useRef(false);
+  const locationRequest = useRef(0);
   const [placed, setPlaced] = useState<PlacedCatalogOrder | null>(null);
   const keyRef = useRef<string | null>(null);
   const total = cartTotal(cart);
@@ -54,7 +55,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
     const visible = () => { if (!document.hidden) restore(); };
     document.addEventListener('visibilitychange', visible);
     const timer = window.setInterval(restore, 60000);
-    try { const f = localStorage.getItem('ub-catalog-customer'); if (f) setForm((x) => { const saved = JSON.parse(f) as Partial<CheckoutForm>; return { ...x, ...saved, address: { ...x.address, ...saved.address, latitude: '', longitude: '' } }; }); } catch { /* ignore */ }
+    try { const f = localStorage.getItem('ub-catalog-customer'); if (f) setForm((x) => { const saved = JSON.parse(f) as Partial<CheckoutForm>; return { ...x, ...saved, address: { ...x.address, ...saved.address, latitude: '', longitude: '', notAtLocation: false } }; }); } catch { /* ignore */ }
     setRestored(true);
     return () => { document.removeEventListener('visibilitychange', visible); window.clearInterval(timer); };
   }, []);
@@ -65,21 +66,24 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
 
   const captureLocation = useCallback(() => {
     if (!navigator.geolocation) { setError('Este navegador não permite localização. Abra o cardápio no navegador do celular.'); return; }
+    const request = ++locationRequest.current;
     setLocating(true); setError(null);
     navigator.geolocation.getCurrentPosition(position => {
+      if (request !== locationRequest.current) return;
       const address = { ...emptyForm.address, latitude: String(position.coords.latitude), longitude: String(position.coords.longitude) };
       setLocating(false);
       if (!hasCatalogLocation(address)) { setError('Não foi possível obter uma localização válida. Tente novamente.'); return; }
       keyRef.current = null;
       setForm(current => ({ ...current, address: { ...current.address, latitude: address.latitude, longitude: address.longitude } }));
     }, failure => {
+      if (request !== locationRequest.current) return;
       setLocating(false);
       setError(failure.code === 1 ? 'Permita a localização nas configurações do navegador para pedir entrega.' : 'Não foi possível obter sua localização. Ative o GPS e tente novamente.');
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   }, []);
 
   useEffect(() => {
-    if (!open || form.type !== 'Delivery') { locationAttempted.current = false; return; }
+    if (!open || form.type !== 'Delivery' || form.address.notAtLocation) { locationAttempted.current = false; return; }
     if (!restored || !cart.length || orderingDisabled || locationAttempted.current || locating || hasCatalogLocation(form.address)) return;
     locationAttempted.current = true;
     captureLocation();
@@ -95,7 +99,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
     const { data, error: rpcError } = await supabase.rpc('catalog_place_order', {
       _client_key: keyRef.current,
       _order: {
-        channel, customer: form.customer, phone: form.phone, type: form.type, address: form.address, requestedTime: form.requestedTime,
+        channel, customer: form.customer, phone: form.phone, type: form.type, address: form.address.notAtLocation ? { ...form.address, latitude: '', longitude: '' } : form.address, requestedTime: form.requestedTime,
         payment: form.payment, needChange: form.payment === 'Dinheiro' && form.needChange, cashFor: Number(form.cashFor.replace(',', '.')) || 0,
         note: form.note, items: cart.map((l) => ({ productId: l.productId, qty: l.qty, note: l.note })),
       },
@@ -175,10 +179,18 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
               </div>
               {form.type === 'Delivery' && <div className="grid grid-cols-[1fr_6rem] gap-2">
                 <div className="col-span-2 space-y-2 rounded-lg border border-primary/40 p-3">
+                  <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!form.address.notAtLocation} onChange={e => {
+                    ++locationRequest.current; locationAttempted.current = false; keyRef.current = null;
+                    setLocating(false); setError(null);
+                    const notAtLocation = e.target.checked;
+                    setForm(current => ({ ...current, address: { ...current.address, notAtLocation, latitude: '', longitude: '' } }));
+                  }} />Não estou no local da entrega</label>
+                  {form.address.notAtLocation ? <p role="status" className="text-sm text-primary">Usaremos somente o endereço digitado, sem enviar sua localização. Confira rua, número e bairro e acrescente uma referência para ajudar o entregador.</p> : <>
                   <p className="text-sm font-bold">Localização da entrega · obrigatória</p>
                   <p className="text-xs text-muted-foreground">Pedimos sua localização automaticamente. Permita o acesso no endereço onde deseja receber. O ponto será salvo no pedido e compartilhado apenas com a loja e o entregador responsável. Não acompanhamos seus deslocamentos.</p>
                   {locating ? <p role="status" className="text-sm">Obtendo localização… Autorize o acesso no navegador.</p> : <Button type="button" variant="outline" onClick={captureLocation}>{hasCatalogLocation(form.address) ? 'Atualizar minha localização' : 'Tentar localização novamente'}</Button>}
                   {hasCatalogLocation(form.address) && <p role="status" className="text-sm text-success">Localização capturada. Confira também rua, número e bairro.</p>}
+                  </>}
                 </div>
                 <input className="field" placeholder="Rua" value={form.address.street} onChange={(e) => setAddr('street', e.target.value)} />
                 <input className="field" placeholder="Número" value={form.address.number} onChange={(e) => setAddr('number', e.target.value)} />

@@ -133,7 +133,7 @@ export type CartLine = { productId: string; name: string; price: number; qty: nu
 export type PaymentChoice = 'Pix' | 'Crédito' | 'Débito' | 'Dinheiro';
 export type CheckoutForm = {
   customer: string; phone: string; type: 'Delivery' | 'Retirada';
-  address: { street: string; number: string; neighborhood: string; complement: string; reference: string; latitude?: string; longitude?: string };
+  address: { street: string; number: string; neighborhood: string; complement: string; reference: string; notAtLocation?: boolean; latitude?: string; longitude?: string };
   requestedTime: string; payment: PaymentChoice | null; needChange: boolean; cashFor: string; note: string;
 };
 
@@ -151,7 +151,7 @@ export function validateCheckout(f: CheckoutForm, cart: CartLine[]): string | nu
   if (!(d.length === 10 || d.length === 11 || /^55\d{10,11}$/.test(d))) return 'Informe um WhatsApp válido com DDD';
   if (f.type === 'Delivery' && (!f.address.street.trim() || !f.address.number.trim() || !f.address.neighborhood.trim())) return 'Informe rua, número e bairro';
   if (!f.payment) return 'Escolha a forma de pagamento';
-  if (f.type === 'Delivery' && !hasCatalogLocation(f.address)) return 'Ative a localização para enviar seu pedido de entrega';
+  if (f.type === 'Delivery' && !f.address.notAtLocation && !hasCatalogLocation(f.address)) return 'Ative a localização para enviar seu pedido de entrega';
   if (f.payment === 'Dinheiro' && f.needChange) {
     const c = Number(f.cashFor.replace(',', '.'));
     if (!(c > cartTotal(cart))) return 'Troco: informe um valor maior que o total';
@@ -177,6 +177,7 @@ export function buildOrderMessage(code: string, f: CheckoutForm, cart: CartLine[
   if (f.type === 'Delivery') {
     const a = f.address;
     lines.push(`Endereço: ${a.street.trim()}, ${a.number.trim()}${a.complement.trim() ? ` — ${a.complement.trim()}` : ''}`, `Bairro: ${a.neighborhood.trim()} — Eunápolis`);
+    if (a.notAtLocation) lines.push('Cliente não está no local da entrega · Endereço digitado, sem GPS.');
     if (a.reference.trim()) lines.push(`Referência: ${a.reference.trim()}`);
   }
   if (f.requestedTime.trim()) lines.push(`Horário solicitado: ${f.requestedTime.trim()}`);

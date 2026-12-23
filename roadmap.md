@@ -1,3 +1,8 @@
+## Cliente fora do endereço da entrega
+- [x] Opção no cardápio, descarte de GPS incorreto e aviso no endereço para loja e entregador.
+- [x] Testes de localização e validação no banco aprovados, sem alterar pedidos reais.
+- [ ] Conferir em pedido real após publicar; cardápio está pausado, preservado sem reabrir a loja.
+
 ## Finalização direta do entregador
 - [x] Retirar a segunda confirmação após recebimento ou relato, preservar pagamento isolado e exigir resposta válida.
 - [x] 27 testes aprovados; navegador confirmou recebimento e relato concluindo sem janela repetida, com respostas simuladas e sem alterar pedidos reais.

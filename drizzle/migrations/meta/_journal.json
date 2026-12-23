@@ -1324,6 +1324,13 @@
       "when": 1797986091730,
       "tag": "0188_require_catalog_delivery_coordinates",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1797987628460,
+      "tag": "0189_catalog_customer_away_from_delivery_address",
+      "breakpoints": true
     }
   ]
 }

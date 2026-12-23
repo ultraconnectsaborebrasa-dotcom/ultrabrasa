@@ -8,3 +8,11 @@ DO $$ DECLARE a jsonb; rejected boolean; BEGIN
  END LOOP;
  RAISE NOTICE 'Seis cenários de coordenadas aprovados';
 END $$;
+
+DO $$ DECLARE a jsonb; rejected boolean:=false; BEGIN
+ a:=public.catalog_delivery_coordinates('{"notAtLocation":true,"street":"Rua A","number":"18","neighborhood":"Centro","reference":"Portão azul","latitude":"-16","longitude":"-39"}');
+ IF a ? 'latitude' OR a ? 'longitude' OR a->>'reference' NOT LIKE '%sem GPS.%Portão azul%' THEN RAISE EXCEPTION 'GPS do cliente fora do local não foi descartado ou aviso perdido'; END IF;
+ BEGIN PERFORM public.catalog_delivery_coordinates('{"notAtLocation":true,"street":"Rua A","number":"","neighborhood":"Centro"}'); EXCEPTION WHEN raise_exception THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Endereço incompleto aceito'; END IF;
+ RAISE NOTICE 'Cliente fora do local: descarte de GPS, aviso e endereço obrigatório aprovados';
+END $$;
