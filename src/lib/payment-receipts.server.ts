@@ -1,4 +1,5 @@
 import { receiptLinkCandidate, receiptEvidenceSchema, type ReceiptCandidate } from './payment-receipts';
+import { brazilPhoneAlias } from './whatsapp-confirmed-turn.server';
 import { downloadWhatsAppMedia } from './whatsapp.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
 export async function processReceipt(db: Admin, messageId: string, retry = false) {
@@ -13,7 +14,9 @@ export async function processReceipt(db: Admin, messageId: string, retry = false
   let path:string|null=exists.data?.storage_path??null,hash:string|null=exists.data?.file_hash??null;
   const evidence=receiptEvidenceSchema.parse({isPixReceipt:false,state:'unknown',amount:null,recipient:null,pixKey:null,paidDate:null,transactionId:null});
   let reason='Comprovante recebido — aguardando conferência manual';const compatible=false;let requestId:string|null=null;let candidates:ReceiptCandidate[]=[];
-  const requests=await db.from('whatsapp_order_requests').select('*').eq('phone',m.data.phone).gte('created_at',new Date(Date.now()-2*86400000).toISOString());
+  const phoneAlias=brazilPhoneAlias(m.data.phone);
+  const phoneVariants=phoneAlias?[m.data.phone,phoneAlias]:[m.data.phone];
+  const requests=await db.from('whatsapp_order_requests').select('*').in('phone',phoneVariants).gte('created_at',new Date(Date.now()-2*86400000).toISOString());
   const snapshot=await db.from('pdv_state').select('data').eq('id',1).single();
   if(requests.error||snapshot.error)throw new Error('Não foi possível consultar o pedido');
   const orders=(snapshot.data.data as unknown as {orders:{id:string;payments:unknown[];status:string}[]}).orders;

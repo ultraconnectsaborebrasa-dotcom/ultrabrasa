@@ -1408,6 +1408,13 @@
       "when": 1798039240161,
       "tag": "0200_show_order_notes_on_delivery_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1798041386658,
+      "tag": "0201_close_receipts_when_order_paid_and_match_9_digit_phone",
+      "breakpoints": true
     }
   ]
 }
