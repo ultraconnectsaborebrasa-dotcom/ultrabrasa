@@ -23,14 +23,14 @@ describe('segurança e duplicidade fiscal', () => {
   });
   it('pedido sem fiscal validado não reserva tentativa nem chama Brasil NFe', async () => {
     db.from.mockReturnValue(readChain(null));
-    db.rpc.mockResolvedValue({ data: { existing: false, order: { id: 'o1', number: 1, type: 'Balcão', status: 'pronto', paymentStatus: 'pago', items: [{ productId: 'p1', name: 'Marmita', qty: 1, price: 19.9 }], payments: [{ method: 'Pix', amount: 19.9 }] }, profiles: [] }, error: null });
+    db.rpc.mockResolvedValue({ data: { existing: false, order: { id: 'o1', number: 1, type: 'Balcão', status: 'pronto', paymentStatus: 'pago', items: [{ productId: 'p1', name: 'Marmita', qty: 1, price: 19.9 }], payments: [{ method: 'Pix', amount: 19.9 }] }, profiles: [], catalog: [] }, error: null });
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     const r = await fiscalTestAction('o1', 'admin', 'send'); expect(r.errors.join()).toContain('não validado'); expect(fetch).not.toHaveBeenCalled();
-    expect(db.rpc).toHaveBeenCalledTimes(1); expect(db.rpc).toHaveBeenCalledWith('prepare_fiscal_test_order', { p_order_id: 'o1', p_user_id: 'admin', p_claim: false });
+    expect(db.rpc).toHaveBeenCalledTimes(1); expect(db.rpc).toHaveBeenCalledWith('prepare_fiscal_composed_test_order', { p_order_id: 'o1', p_user_id: 'admin', p_claim: false });
   });
 });
 
-const validPacket = () => ({ existing: false, issueId: 'i1', order: { id: 'o1', number: 1, type: 'Balcão', status: 'pronto', paymentStatus: 'pago', items: [{ productId: 'p1', name: 'Marmita', qty: 1, price: 19.9 }], payments: [{ method: 'Pix', amount: 19.9 }], invoice: { requested: true } }, profiles: [{ product_id: 'p1', product_name: 'Marmita', supply_type: 'own', status: 'validated', ncm: '21069090', cfop: '5101', csosn: '102', cest: null, origin: '0', pis_cst: '07', cofins_cst: '07', notes: 'Fixture de teste' }] });
+const validPacket = () => ({ existing: false, issueId: 'i1', order: { id: 'o1', number: 1, type: 'Balcão', status: 'pronto', paymentStatus: 'pago', items: [{ productId: 'p1', name: 'Marmita', qty: 1, price: 19.9 }], payments: [{ method: 'Pix', amount: 19.9 }], invoice: { requested: true } }, catalog: [], profiles: [{ product_id: 'p1', product_name: 'Marmita', supply_type: 'own', status: 'validated', ncm: '21069090', cfop: '5101', csosn: '102', cest: null, origin: '0', pis_cst: '07', cofins_cst: '07', notes: 'Fixture de teste' }] });
 describe('transmissão fiscal simulada', () => {
   beforeEach(() => vi.stubEnv('BRASIL_NFE_TOKEN', 'fixture-only-not-a-real-key'));
   it('envia apenas uma vez em homologação, persiste autorização sem escrever no PDV', async () => {
@@ -43,7 +43,7 @@ describe('transmissão fiscal simulada', () => {
     expect(r.issue?.status).toBe('authorized'); expect(fetch).toHaveBeenCalledTimes(1);
     const body = JSON.parse(fetch.mock.calls[0]?.[1].body as string) as { TipoAmbiente: number; ModeloDocumento: number; IdentificadorInterno: string };
     expect(body.TipoAmbiente).toBe(2); expect(body.ModeloDocumento).toBe(65); expect(body.IdentificadorInterno).toBe('ultrabrasa-homolog-o1');
-    expect(db.rpc).toHaveBeenLastCalledWith('prepare_fiscal_test_order', { p_order_id: 'o1', p_user_id: 'admin', p_claim: true });
+    expect(db.rpc).toHaveBeenLastCalledWith('prepare_fiscal_composed_test_order', expect.objectContaining({ p_order_id: 'o1', p_user_id: 'admin', p_claim: true, p_expected: validPacket(), p_frozen_order: validPacket().order }));
     expect(db.from.mock.calls.every(([table]) => table === 'order_fiscal_issues')).toBe(true);
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: 'authorized', protocol: '123', xml_base64: 'eG1s' }));
   });

@@ -1,3 +1,5 @@
+import { isFiscalCombo } from '@/lib/fiscal-combos';
+import { confirmAction } from '@/lib/confirm-action';
 import { FiscalIssuancePanel } from './FiscalIssuancePanel';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,10 +17,11 @@ export function FiscalRegistry() {
   const products = useStore(s => s.products);
   const client = useQueryClient();
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'none' | FiscalStatus>('all');
+  const [filter, setFilter] = useState<'all' | 'none' | 'combo' | FiscalStatus>('all');
   const [edit, setEdit] = useState<FiscalProfile | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [importResult, setImportResult] = useState<{matched: number; expected: number; unmatched: {name:string;reason:string}[]; pendingOrigin: string[]} | null>(null);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const profiles = useQuery({ queryKey: ['fiscal-profiles'], queryFn: async () => {
     const { data, error } = await supabase.from('product_fiscal_profiles').select('*'); if (error) throw error;
@@ -29,12 +32,12 @@ export function FiscalRegistry() {
   } });
   const rows = useMemo(() => {
     const q = search.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-    return products.filter(p => p?.id && p.name).map(p => ({ product: p, profile: profiles.data?.get(p.id) ?? null }))
+    return products.filter(p => p?.id && p.name).map(p => ({ product: p, profile: profiles.data?.get(p.id) ?? null, combo: isFiscalCombo(p.name) }))
       .filter(r => !q || r.product.name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(q))
-      .filter(r => filter === 'all' || (filter === 'none' ? !r.profile : r.profile?.status === filter))
+      .filter(r => filter === 'all' || (filter === 'combo' ? r.combo : !r.combo && (filter === 'none' ? !r.profile : r.profile?.status === filter)))
       .sort((a, b) => a.product.name.localeCompare(b.product.name, 'pt-BR'));
   }, [products, profiles.data, search, filter]);
-  const counts = useMemo(() => { const c = { none: 0, provisional: 0, pending: 0, validated: 0 }; for (const p of products) { if (!p?.id) continue; const f = profiles.data?.get(p.id); c[f ? f.status : 'none']++; } return c; }, [products, profiles.data]);
+  const counts = useMemo(() => { const c = { none: 0, provisional: 0, pending: 0, validated: 0, combo: 0 }; for (const p of products) { if (!p?.id) continue; if (isFiscalCombo(p.name)) { c.combo++; continue; } const f = profiles.data?.get(p.id); c[f ? f.status : 'none']++; } return c; }, [products, profiles.data]);
   function open(id: string, name: string) {
     const f = profiles.data?.get(id);
     setReason(''); setEdit(f ? { ...f, product_name: name } : { product_id: id, product_name: name, supply_type: 'resale', ncm: '', cest: '', cfop: '', csosn: '', origin: '0', status: 'provisional', notes: '' });
@@ -48,21 +51,38 @@ export function FiscalRegistry() {
     toast.success('Cadastro fiscal salvo.'); setEdit(null);
     void client.invalidateQueries({ queryKey: ['fiscal-profiles'] }); void client.invalidateQueries({ queryKey: ['fiscal-history'] });
   }
+  async function applyApproved() {
+    if (!await confirmAction('Aplicar os códigos aprovados pelo contador aos produtos identificados de forma única no cadastro? Revendas sem origem confirmada ficarão pendentes. Não libera produção.', 'Aplicar tabela fiscal')) return;
+    setBusy(true); setImportResult(null);
+    try {
+      const { data, error } = await supabase.rpc('apply_ultrabrasa_fiscal_20261223');
+      if (error) throw error;
+      const result = data as unknown as NonNullable<typeof importResult>;
+      setImportResult(result); toast.success('Tabela fiscal aplicada aos produtos identificados.');
+      void client.invalidateQueries({ queryKey: ['fiscal-profiles'] }); void client.invalidateQueries({ queryKey: ['fiscal-history'] });
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível aplicar a tabela fiscal.'); }
+    finally { setBusy(false); }
+  }
   const set = (patch: Partial<FiscalProfile>) => setEdit(e => e && { ...e, ...patch });
   return <section aria-label="Cadastro fiscal dos produtos" className="space-y-4">
     <details className="rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Emitir e consultar notas fiscais de teste</summary><div className="mt-4"><FiscalIssuancePanel /></div></details>
     <div className="rounded-xl border bg-amber-50 p-4 text-sm text-amber-950">Os códigos fiscais são <b>provisórios</b> até o contador conferir. Somente produtos marcados como <b>Validado pelo contador</b> poderão ter nota emitida. Este cadastro não altera estoque, vendas, caixa ou pedidos.</div>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {(['none', 'provisional', 'pending', 'validated'] as const).map(k => <button key={k} onClick={() => setFilter(filter === k ? 'all' : k)} className={`rounded-xl border p-3 text-left ${filter === k ? 'ring-2 ring-primary' : ''}`}><div className="text-2xl font-bold">{counts[k]}</div><div className="text-xs text-muted-foreground">{k === 'none' ? 'Sem cadastro' : FISCAL_STATUS_LABELS[k]}</div></button>)}
+    <div className="rounded-xl border p-4 space-y-2">
+      <Button disabled={busy} onClick={applyApproved}>Aplicar tabela fiscal aprovada em 23/12/2026</Button>
+      <p className="text-xs text-muted-foreground">Ação de administrador. Importação auditada, sem alterar o estoque ou habilitar a emissão em produção.</p>
+      {importResult && <div role="status" className="text-sm space-y-1"><p>{importResult.matched} de {importResult.expected} produtos identificados.</p>{importResult.unmatched.map(p => <p key={p.name}>{p.name}: {p.reason}</p>)}{importResult.pendingOrigin.length > 0 && <p>Confirmar origem: {importResult.pendingOrigin.join(', ')}</p>}</div>}
+    </div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      {(['none', 'provisional', 'pending', 'validated', 'combo'] as const).map(k => <button key={k} onClick={() => setFilter(filter === k ? 'all' : k)} className={`rounded-xl border p-3 text-left ${filter === k ? 'ring-2 ring-primary' : ''}`}><div className="text-2xl font-bold">{counts[k]}</div><div className="text-xs text-muted-foreground">{k === 'combo' ? 'Combos (composição)' : k === 'none' ? 'Sem cadastro' : FISCAL_STATUS_LABELS[k]}</div></button>)}
     </div>
     <label className="relative block"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Buscar produto" className={`${input} pl-9`} placeholder="Buscar produto" value={search} onChange={e => setSearch(e.target.value)} /></label>
     {profiles.error && <p role="alert" className="text-sm text-destructive">Não foi possível carregar o cadastro fiscal.</p>}
     <ul className="divide-y rounded-xl border">
-      {rows.map(({ product, profile }) => <li key={product.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3">
+      {rows.map(({ product, profile, combo }) => <li key={product.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3">
         <div className="min-w-0"><div className="truncate font-medium">{product.name}</div>
           <div className="text-xs text-muted-foreground">{profile ? `${profile.supply_type === 'own' ? 'Fabricação própria' : 'Revenda'} · NCM ${profile.ncm || '—'} · CFOP ${profile.cfop || '—'} · CSOSN ${profile.csosn || '—'}` : product.category}</div>
-          <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${badge[profile?.status ?? 'none']}`}>{profile ? FISCAL_STATUS_LABELS[profile.status] : 'Sem cadastro fiscal'}</span></div>
-        <div className="flex shrink-0 gap-1">{profile && <Button size="icon" variant="ghost" aria-label={`Histórico de ${product.name}`} onClick={() => setHistoryFor(product.id)}><History className="h-4 w-4" /></Button>}<Button size="sm" variant="outline" onClick={() => open(product.id, product.name)}>{profile ? 'Editar' : 'Cadastrar'}</Button></div>
+          <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${badge[profile?.status ?? 'none']}`}>{combo ? 'Emissão por componentes' : profile ? FISCAL_STATUS_LABELS[profile.status] : 'Sem cadastro fiscal'}</span></div>
+        <div className="flex shrink-0 gap-1">{!combo && profile && <Button size="icon" variant="ghost" aria-label={`Histórico de ${product.name}`} onClick={() => setHistoryFor(product.id)}><History className="h-4 w-4" /></Button>}{!combo && <Button size="sm" variant="outline" onClick={() => open(product.id, product.name)}>{profile ? 'Editar' : 'Cadastrar'}</Button>}</div>
       </li>)}
       {!rows.length && <li className="p-6 text-center text-sm text-muted-foreground">Nenhum produto encontrado.</li>}
     </ul>
