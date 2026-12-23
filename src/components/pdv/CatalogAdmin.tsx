@@ -70,7 +70,7 @@ export function CatalogAdmin() {
         {list.map((p) => { const r = get(p.id); return (
           <div key={p.id} className="flex gap-3 rounded-lg border bg-card p-3">
             <div className="h-24 w-24 shrink-0 overflow-hidden rounded-md bg-muted">
-              {r.image_url ? <img src={r.image_url} alt={p.name} className="h-full w-full object-cover" loading="lazy" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Sem foto</div>}
+              {r.image_url ? <AdminPhoto url={r.image_url} published={r.published} alt={p.name} /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Sem foto</div>}
             </div>
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-center justify-between gap-2"><b className="truncate">{p.name}</b><span className="text-sm text-muted-foreground">{brl(p.price)}</span></div>
@@ -95,4 +95,21 @@ export function CatalogAdmin() {
       </div>
     </div>
   );
+}
+
+const PHOTO_ROUTE = "/api/public/catalog-photo/";
+
+/** Fotos de produtos não publicados não são servidas ao público; o administrador as vê por link temporário. */
+function AdminPhoto({ url, published, alt }: { url: string; published: boolean; alt: string }) {
+  const privateName = !published && url.startsWith(PHOTO_ROUTE) ? url.slice(PHOTO_ROUTE.length) : null;
+  const [signed, setSigned] = useState<string | null>(null);
+  useEffect(() => {
+    setSigned(null);
+    if (!privateName) return;
+    let active = true;
+    void supabase.storage.from("catalog-photos").createSignedUrl(privateName, 3600).then(({ data }) => { if (active) setSigned(data?.signedUrl ?? null); });
+    return () => { active = false; };
+  }, [privateName]);
+  const src = privateName ? signed : url;
+  return src ? <img src={src} alt={alt} className="h-full w-full object-cover" loading="lazy" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Foto oculta</div>;
 }

@@ -298,7 +298,10 @@ export async function processJobs(db:Admin,limit=2){
           checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
         }
       }
-      if((isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key))&&c.order_confirmed_at){
+      // Pedido do cardápio aguardando aceite também dispensa o lembrete, mesmo sem pausar a conversa.
+      const reminderJob=isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isNightReminderJob(j.dedup_key);
+      const awaitingCatalogOrder=reminderJob&&!c.order_confirmed_at&&Boolean(checkEmpty(await db.from('whatsapp_order_requests').select('id').eq('phone',j.phone).eq('status','awaiting_acceptance').limit(1))?.length);
+      if(reminderJob&&awaitingCatalogOrder||(isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key))&&c.order_confirmed_at){
         checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
       }
       const confirmedOrderIntake=j.kind==='interpret'&&c.automation_pause_reason==='order_confirmed';
