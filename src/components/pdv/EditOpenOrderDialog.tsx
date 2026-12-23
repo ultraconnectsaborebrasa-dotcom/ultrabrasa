@@ -129,10 +129,11 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
     <div className="mx-auto max-w-6xl space-y-4 rounded-2xl border bg-card p-4 shadow-lg sm:p-5">
       <header className="flex items-start gap-3 border-b pb-4">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><PackagePlus size={22} /></span>
-        <div className="min-w-0 flex-1"><h2 className="text-xl font-bold">Editar comanda #{order.number}</h2><p className="text-sm text-muted-foreground">{order.type} · {order.status === 'cozinha' ? 'Em preparo' : order.status === 'pronto' ? 'Pronto' : 'Aberta'}</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-xl font-bold">Editar comanda #{order.number}</h2><p className="text-sm text-muted-foreground">{order.type} · {order.status === 'cozinha' ? 'Em preparo' : order.status === 'pronto' ? 'Pronto' : order.status === 'entrega' ? 'Em entrega' : order.status === 'entregue' ? 'Entregue' : order.status === 'retirado' ? 'Retirado / servido' : order.status === 'pago' ? 'Finalizada' : 'Aberta'}</p></div>
         <Button variant="ghost" size="icon" aria-label="Fechar edição" disabled={busy} onClick={onClose}><X size={20} /></Button>
       </header>
 
+      <p className="rounded-lg border bg-muted/30 p-3 text-sm">A edição mantém a etapa e os pagamentos registrados. Se o total mudar, a diferença fica a receber ou a devolver; nenhum estorno é automático.</p>
       <section className="space-y-3 border-b pb-4">
         <h3 className="font-semibold">Cliente e entrega</h3>
         <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Nome do cliente<input className="field mt-1" maxLength={120} value={customer} onChange={event => setCustomer(event.target.value)} /></label><label className="text-sm">WhatsApp<input className="field mt-1" type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label></div>

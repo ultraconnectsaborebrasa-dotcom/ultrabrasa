@@ -8,11 +8,11 @@ describe('edição de comanda aberta', () => {
     expect(canEditOpenOrder({ status: 'pronto', payments: [] })).toBe(true);
   });
 
-  it('permite editar comanda paga e bloqueia cancelada ou em entrega', () => {
+  it('permite editar comanda paga e permite etapas finais e bloqueia cancelada', () => {
     expect(canEditOpenOrder({ status: 'cozinha', paymentStatus: 'pago' })).toBe(true);
     expect(canEditOpenOrder({ status: 'pronto', hasPayment: true })).toBe(true);
     expect(canEditOpenOrder({ status: 'cancelado', payments: [] })).toBe(false);
-    expect(canEditOpenOrder({ status: 'entrega', payments: [] })).toBe(false);
+    for (const status of ['entrega','entregue','retirado','pago']) expect(canEditOpenOrder({ status, paymentStatus: 'pago' })).toBe(true);
   });
 
   it('recalcula subtotal, serviço e total após adicionar e remover produtos', () => {

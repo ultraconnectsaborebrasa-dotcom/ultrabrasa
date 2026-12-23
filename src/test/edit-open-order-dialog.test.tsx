@@ -43,6 +43,14 @@ describe('janela de edição da comanda', () => {
     expect(closed).toHaveBeenCalledOnce();
   });
 
+  it.each(['entrega','entregue','retirado','pago'])('salva comanda finalizada %s sem enviar nova etapa ou pagamentos', async status => {
+    render(<QueryClientProvider client={new QueryClient()}><EditOpenOrderDialog order={{...order,status,paymentStatus:'pago',payments:[{method:'Pix',amount:16}]}} products={products} serviceFeePct={0} onClose={vi.fn()} onSaved={vi.fn()}/></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button',{name:'Salvar alterações'}));
+    await waitFor(()=>expect(rpcMock).toHaveBeenCalledWith('edit_pdv_paid_order',expect.objectContaining({order_id:'order-1'})));
+    expect(rpcMock.mock.calls[0]?.[1]).not.toHaveProperty('payments');
+    expect(rpcMock.mock.calls[0]?.[1]).not.toHaveProperty('status');
+  });
+
   it('não deixa salvar uma comanda sem nenhum item', () => {
     render(<QueryClientProvider client={new QueryClient()}><EditOpenOrderDialog order={order} products={products} serviceFeePct={0} onClose={vi.fn()} onSaved={vi.fn()} /></QueryClientProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Remover Espeto' }));

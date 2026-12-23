@@ -3,6 +3,7 @@ import {filterSales,summarizeSales,paidSalesSince,received} from '@/lib/sales-hi
 import {paid,type Order} from '@/lib/pdv-store';
 const sale=(patch:Partial<Order>={}):Order=>({id:'sale-1',number:1,type:'Balcão',customer:'Ana',items:[{uid:'item-1',productId:'p1',name:'Espeto',price:8,qty:3,note:''}],note:'',discount:0,fee:0,serviceFee:false,payments:[{method:'Pix',amount:24}],status:'pago',createdAt:new Date('2026-10-21T23:50:00').getTime(),paidAt:new Date('2026-10-22T00:10:00').getTime(),...patch});
 describe('Histórico de vendas',()=>{
+ it('mantém uma comanda finalizada no histórico quando edição gera diferença',()=>{expect(filterSales([sale({status:'retirado',paymentStatus:'pendente',balanceDue:8})],'','')).toHaveLength(1);});
  it('usa a data do pagamento para uma venda que passou da meia-noite',()=>{expect(filterSales([sale()],'2026-10-22','2026-10-22')).toHaveLength(1);expect(filterSales([sale()],'2026-10-21','2026-10-21')).toHaveLength(0);});
  it('inclui o último minuto da data final mas não o dia seguinte',()=>{const last=sale({paidAt:new Date('2026-10-22T23:59:59').getTime()});const next=sale({id:'next',paidAt:new Date('2026-10-23T00:00:00').getTime()});expect(filterSales([last,next],'2026-10-22','2026-10-22').map(o=>o.id)).toEqual(['sale-1']);});
  it('mostra cancelados mas não soma no faturamento e nas quantidades',()=>{const rows=filterSales([sale(),sale({id:'cancel',status:'cancelado'})],'','');expect(rows).toHaveLength(2);expect(summarizeSales(rows)).toMatchObject({count:1,revenue:24,units:3,ticket:24});});

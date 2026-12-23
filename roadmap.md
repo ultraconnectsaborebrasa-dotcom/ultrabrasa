@@ -1,3 +1,9 @@
+## Edição e cancelamento de vendas finalizadas
+- [x] Edição no Histórico e nas etapas finais preserva pagamentos e etapa; diferenças, estoque e auditoria validados.
+- [x] Cancelar venda no Histórico e Finalizados do Caixa, com motivo obrigatório, confirmação e pagamentos preservados.
+- [x] 27 testes passaram; quatro etapas validadas em transação desfeita e tela administrativa exercitada com gravações interceptadas. Nenhuma venda real alterada.
+- [ ] Publicar e conferir no Caixa da equipe; depende da publicação e da conta Caixa. Notas reais e vendas diretas de entregadores continuam protegidas.
+
 ## Turnos, conferência do caixa, baixa e acertos quinzenais
 - [x] Acertos dos motoboys: visão quinzenal e "Marcar pago" em um toque.
 - [x] Baixa da comanda: gravar e mostrar quem deu baixa; encerrar comprovante pendente do mesmo cliente sem criar pagamento nem concluir entrega.

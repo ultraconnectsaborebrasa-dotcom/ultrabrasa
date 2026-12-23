@@ -10,7 +10,7 @@ export function filterSales(orders: Order[], from: string, to: string) {
   const end = to ? new Date(`${to}T00:00:00`).getTime() : Infinity;
   const until = Number.isFinite(end) ? new Date(end).setDate(new Date(end).getDate() + 1) : end;
   if (Number.isNaN(start) || Number.isNaN(until) || start >= until) return [];
-  return orders.filter(o => (['pago', 'cancelado'].includes(o.status)||o.paymentStatus==='pago') && saleTime(o) >= start && saleTime(o) < until).sort((a,b) => saleTime(b)-saleTime(a));
+  return orders.filter(o => (['pago', 'cancelado'].includes(o.status)||o.paymentStatus==='pago'||Number(o.balanceDue??0)>0) && saleTime(o) >= start && saleTime(o) < until).sort((a,b) => saleTime(b)-saleTime(a));
 }
 export function summarizeSales(orders: Order[]) {
   const sales = orders.filter(o => (o.status === 'pago'||o.paymentStatus==='pago')&&o.status!=='cancelado');

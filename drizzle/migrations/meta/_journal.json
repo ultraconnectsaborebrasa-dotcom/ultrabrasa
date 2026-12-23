@@ -1387,6 +1387,13 @@
       "when": 1798002435174,
       "tag": "0197_fiscal_candidates_with_issue_status",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1798004658398,
+      "tag": "0198_edit_and_cancel_finalized_orders",
+      "breakpoints": true
     }
   ]
 }
