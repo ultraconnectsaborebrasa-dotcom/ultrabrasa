@@ -71,3 +71,27 @@ export const whatsappSyncHistory = createServerFn({ method: 'POST' })
     }
     return { results: out };
   });
+
+/** Returns one received photo or audio to authorized staff; the file never gets a public address. */
+export const whatsappMedia = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: { id: string }) => {
+    if (typeof i?.id !== 'string' || !/^[0-9a-f-]{8,64}$/i.test(i.id)) throw new Error('Mensagem inválida');
+    return { id: i.id };
+  })
+  .handler(async ({ data, context }) => {
+    const db = await requireStaff(context);
+    const row = await db.from('whatsapp_messages').select('media_id,kind').eq('id', data.id).maybeSingle();
+    if (row.error) throw new Error(row.error.message);
+    const { whatsappMediaKind, bytesToBase64 } = await import('@/lib/whatsapp-media');
+    const kind = whatsappMediaKind(String(row.data?.kind ?? ''), row.data?.media_id);
+    if (!kind || !row.data?.media_id) return { ok: false as const, error: 'Esta mensagem não tem foto ou áudio.' };
+    const { downloadWhatsAppMedia } = await import('@/lib/whatsapp.server');
+    try {
+      const file = await downloadWhatsAppMedia(row.data.media_id, { audio: kind === 'audio' });
+      return { ok: true as const, mime: file.mime, data: bytesToBase64(file.bytes) };
+    } catch (e) {
+      console.error('WhatsApp media download failed', data.id, e instanceof Error ? e.message : e);
+      return { ok: false as const, error: 'O arquivo não está mais disponível no WhatsApp.' };
+    }
+  });

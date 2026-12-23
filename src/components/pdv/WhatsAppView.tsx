@@ -33,9 +33,12 @@ import { stableRefresh } from '@/lib/stable-refresh';
 import { WhatsAppContactExport } from './WhatsAppContactExport';
 import { PROMOTION_INVITATION } from '@/lib/whatsapp-promotion-consent';
 import { WhatsAppKanban, type KanbanConversation, type WhatsAppColumnKey } from './WhatsAppKanban';
+import { WhatsAppMedia } from './WhatsAppMedia';
+import { isMediaPlaceholder, whatsappMediaKind } from '@/lib/whatsapp-media';
+import { customerPhoneAliases } from '@/lib/whatsapp-open';
 
 type Conv = KanbanConversation;
-type Msg = { id: string; direction: string; source: string; kind: string; body: string | null; sent_by_name?: string | null; status: string; error: string | null; provider_at: string; order_id: string | null };
+type Msg = { id: string; direction: string; source: string; kind: string; body: string | null; media_id: string | null; sent_by_name?: string | null; status: string; error: string | null; provider_at: string; order_id: string | null };
 type Cfg = { stock_exhausted_until: string | null; auto_reply_enabled: boolean; auto_reply_text: string; quick_replies: string[]; account_state: string; account_event: string | null; business: Business };
 type Status = Awaited<ReturnType<typeof whatsappStatus>>;
 type RequestItem = { id: string; phone: string; quoted_total: number; request: unknown; created_at: string; public_code: string | null };
@@ -60,7 +63,7 @@ const waitingTime = (value: string | null) => {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}min`;
 };
 
-export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuildOrder, paidIds }: { openPhone?: string | null; isAdmin?: boolean; externalOrders?: Order[]; onBuildOrder?: (order: WhatsAppManualOrder) => void; paidIds?: string[] }) {
+export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, externalOrders, onBuildOrder, paidIds }: { openPhone?: string | null; openRequest?: number; isAdmin?: boolean; externalOrders?: Order[]; onBuildOrder?: (order: WhatsAppManualOrder) => void; paidIds?: string[] }) {
   const [recent, setRecent] = useState<{ phone: string; status: string; order_id: string | null }[]>([]);
   const [paidPhones, setPaidPhones] = useState<string[]>([]);
   const [staff, setStaff] = useState<{ id: string; name: string }[]>([]);
@@ -106,7 +109,20 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
 
   useEffect(() => { setClearedAt(Number(localStorage.getItem('ultrabrasa-wa-cleared-at')) || 0); }, []);
   useEffect(() => { try { setDrafts(JSON.parse(localStorage.getItem('ultrabrasa-wa-drafts') ?? '{}')); } catch { /* rascunho local inválido */ } }, []);
-  useEffect(() => { if (openPhone) openConversation(openPhone); }, [openPhone]);
+  useEffect(() => {
+    if (!openPhone) return;
+    let cancelled = false;
+    // A comanda pode guardar o número com ou sem o nono dígito; abre a conversa que já existe.
+    void (async () => {
+      const aliases = customerPhoneAliases(openPhone);
+      const found = aliases.length ? await supabase.from('whatsapp_conversations').select('phone,last_message_at').in('phone', aliases).order('last_message_at', { ascending: false }).limit(1) : null;
+      if (cancelled) return;
+      const match = found && !found.error ? found.data[0] : undefined;
+      if (match && Date.parse(match.last_message_at) < Date.parse(since())) setPeriod('history');
+      openConversation(match?.phone ?? openPhone);
+    })();
+    return () => { cancelled = true; };
+  }, [openPhone, openRequest]);
   useEffect(() => { if (active) setText(drafts[active] ?? ''); }, [active]);
   useEffect(() => {
     const canvas = messagesCanvas.current;
@@ -162,7 +178,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
     setLoadingConvs(false);
   };
   const loadMsgs = async (phone: string) => {
-    let q = supabase.from('whatsapp_messages').select('id,direction,source,kind,body,status,error,provider_at,order_id,sent_by_name').eq('phone', phone);
+    let q = supabase.from('whatsapp_messages').select('id,direction,source,kind,body,media_id,status,error,provider_at,order_id,sent_by_name').eq('phone', phone);
     if (period === 'today') q = q.gte('provider_at', since());
     const r = await q.order('provider_at', { ascending: false }).limit(500);
     if (!r.error) setMsgs(previous => stableRefresh(previous, [...r.data].reverse()));
@@ -403,7 +419,7 @@ export function WhatsAppView({ openPhone, isAdmin = true, externalOrders, onBuil
               <div className="mx-auto max-w-3xl space-y-2.5">
                 {!msgs.length && <p className="py-16 text-center text-sm text-muted-foreground">Nenhuma mensagem neste período.</p>}
                 {msgs.map(m => <div key={m.id} className={cn('w-fit max-w-[92%] rounded-xl px-4 py-2.5 text-[15px] leading-6 shadow-sm sm:max-w-[78%]', m.direction === 'in' ? 'rounded-tl-none bg-wa-incoming' : 'ml-auto rounded-tr-none bg-wa-outgoing')}>
-                  <div className="whitespace-pre-wrap break-words">{m.body}</div>
+                  {(() => { const media = whatsappMediaKind(m.kind, m.media_id); return <>{media && <WhatsAppMedia id={m.id} kind={media} />}{!(media && isMediaPlaceholder(m.body)) && <div className="whitespace-pre-wrap break-words">{m.body}</div>}</>; })()}
                   <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
                     {m.source === 'auto' && 'automática · '}{m.sent_by_name && `${m.sent_by_name} · `}{m.source === 'phone' && 'pelo celular · '}{m.source === 'history' && 'importada · '}{new Date(m.provider_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
                     {m.direction === 'out' && (m.status === 'read' ? <CheckCheck size={12} className="text-success" /> : m.status === 'delivered' ? <CheckCheck size={12} /> : m.status === 'failed' ? <AlertTriangle size={12} className="text-destructive" /> : <Check size={12} />)}

@@ -1,5 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
-import type { QueryClient } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { storeDay } from './daily-inbox';
 
 export type DeliveryReceivable = {
   id: string; number: number; customer: string; total: number; status: string;
@@ -31,4 +33,9 @@ export async function rejectCustomerPaid(orderId: string) {
 
 export async function refreshDeliveryPayments(client: QueryClient) {
   await Promise.all(['delivery-board', 'courier-settlement', 'delivery-receivables'].map(key => client.invalidateQueries({ queryKey: [key] })));
+}
+/** Today's "customer says it is already paid" notices, keyed by comanda, for store staff. */
+export function useCustomerPaidClaims(enabled = true) {
+  const query = useQuery({ ...deliveryReceivablesQuery(storeDay()), refetchInterval: 20000, refetchIntervalInBackground: false, enabled });
+  return useMemo(() => new Map((query.data?.orders ?? []).flatMap(order => order.customer_paid_reported_at ? [[order.id, order.customer_paid_reported_at] as const] : [])), [query.data]);
 }

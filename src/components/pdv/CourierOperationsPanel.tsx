@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Boxes, Clock3, Crosshair, Eye, EyeOff, LocateFixed, MapPin, Motorbike, Navigation, PackageCheck, PackagePlus, Pencil, Radio, Route as RouteIcon, Users } from 'lucide-react';
+import { openWhatsAppOrWarn } from './OrderContactInfo';
+import { customerPhoneLabel } from '@/lib/whatsapp-open';
+import { Boxes, Clock3, Crosshair, Eye, EyeOff, LocateFixed, MapPin, MessageCircle, Motorbike, Navigation, PackageCheck, PackagePlus, Pencil, Radio, Route as RouteIcon, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -266,8 +268,11 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                     <button type="button" onClick={() => focusDelivery(delivery)} className="w-full text-left">
                       <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">#{delivery.number} · {delivery.customer}</b><span className="text-xs text-warning">{delivery.status === 'Em rota' ? 'Na rua' : delivery.status}</span></span>
                       <span className="mt-1 block text-xs font-medium text-primary">{zone?.name ?? 'Distrito a confirmar'} · {delivery.address.neighborhood || 'Bairro não informado'}</span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">{delivery.address.street}, {delivery.address.number} · toque para ver no mapa</span>
+                      <span className="mt-1 flex items-start gap-1.5 text-sm"><MapPin size={14} className="mt-0.5 shrink-0 text-primary" /><span className="min-w-0 break-words font-medium">{[[delivery.address.street, delivery.address.number].filter(Boolean).join(', '), delivery.address.complement].filter(Boolean).join(' · ') || 'Endereço não informado'}</span></span>
+                      {delivery.address.reference && <span className="mt-0.5 block text-xs text-muted-foreground">Referência: {delivery.address.reference}</span>}
+                      <span className="mt-0.5 block text-xs text-muted-foreground">Toque para ver no mapa</span>
                     </button>
+                    {delivery.phone && <Button size="sm" variant="outline" className="w-full border-success/40 text-success hover:text-success" aria-label={`Abrir WhatsApp de ${delivery.customer || 'cliente'} do pedido #${delivery.number}`} onClick={() => openWhatsAppOrWarn(delivery.phone)}><MessageCircle size={14} />WhatsApp · {customerPhoneLabel(delivery.phone)}</Button>}
                     {canCorrectDeliveryMapPin(delivery) && <Button size="sm" variant="outline" className="w-full" aria-label={`Corrigir ponto do pedido #${delivery.number}`} onClick={() => beginLocationEdit(delivery)}><Pencil size={14} />Corrigir ponto no mapa</Button>}
                     {onRelease && <ReleaseDeliveryControl delivery={delivery} busy={busy} onRelease={onRelease} />}
                     {onTransfer && <div className="flex flex-wrap gap-2"><TransferDeliveryControl delivery={delivery} deliveries={deliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} /></div>}

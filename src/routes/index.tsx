@@ -26,6 +26,7 @@ import { whatsappRequestAction } from '@/lib/whatsapp-attendance.functions';
 import { autoPrintAcceptedOrder } from '@/lib/kitchen-print';
 import type { WhatsAppManualOrder } from '@/lib/whatsapp-manual-order';
 import { WhatsAppOrderConversation } from '@/components/pdv/WhatsAppOrderConversation';
+import { registerWhatsAppOpener } from '@/lib/whatsapp-open';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -64,6 +65,7 @@ function Index() {
 function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promise<void>}) {
   const [tab, setTab] = useState<Tab>("pdv");
   const [whatsappPhone,setWhatsAppPhone]=useState<string|null>(null);
+  useEffect(()=>admin?registerWhatsAppOpener(phone=>{setWhatsAppPhone(phone);setTab('whatsapp');}):undefined,[admin]);
   const [manualOrderPhone,setManualOrderPhone]=useState<string|null>(null);
   const whatsappConvs=useWhatsAppConversations();const whatsappUnread=whatsappConvs.reduce((n,c)=>n+c.unread,0);
   const whatsappPending=useWhatsAppPendingOrders();

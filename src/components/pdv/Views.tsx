@@ -2,6 +2,8 @@ import { confirmAction } from '@/lib/confirm-action';
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Clock, Pencil, Plus, Printer, Star } from "lucide-react";
+import { OrderContactInfo } from "./OrderContactInfo";
+import { useCustomerPaidClaims } from "@/lib/delivery-payment";
 import {
   brl, isToday, paid, setOrderStatus, setState, totals, uid, useStore, type Order, type Product,
 } from "@/lib/pdv-store";
@@ -44,6 +46,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
   const [paying, setPaying] = useState<Order | null>(null);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [search,setSearch]=useState('');
+  const paidClaims = useCustomerPaidClaims(admin);
   // Comanda paga sai daqui; a etapa de cozinha/entrega continua nas telas próprias.
   const open = orders.filter((o) => o.status !== 'cancelado' && o.status !== 'pago' && o.status !== 'entrega' && o.paymentStatus !== 'pago' && totals(o,settings.serviceFeePct).total-paid(o)>0.004);
   const visible=open.filter(o=>`${o.number} ${o.customer} ${tableLabel(o)}`.toLowerCase().includes(search.toLowerCase()));
@@ -62,6 +65,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
                 <div><div className="font-display text-2xl font-bold">#{o.number}</div><div className="text-sm font-semibold text-primary">{tableLabel(o)}</div>{o.customer&&<div className="text-xs text-muted-foreground">{o.customer}</div>}</div>
                 <StatusPill s={o.status} />
               </div>
+              <div className="mt-3"><OrderContactInfo type={o.type} phone={o.customerPhone} address={o.delivery?.address} claimedAt={paidClaims.get(o.id)} /></div>
               <ReceiptReview orderId={o.id} viewOnly/>
               <ul className="my-3 space-y-0.5 text-sm">{o.items.map((i) => <li key={i.uid} className="flex justify-between"><span>{i.qty}× {i.name}</span><span className="font-mono text-muted-foreground">{brl(i.qty * i.price)}</span></li>)}</ul>
               <div className="flex items-center justify-between border-t pt-3">
