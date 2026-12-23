@@ -1331,6 +1331,13 @@
       "when": 1797987628460,
       "tag": "0189_catalog_customer_away_from_delivery_address",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1797989287369,
+      "tag": "0190_fix_pdv_confirmation_empty_pix_flag",
+      "breakpoints": true
     }
   ]
 }

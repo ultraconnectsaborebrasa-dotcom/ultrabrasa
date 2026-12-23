@@ -1,3 +1,8 @@
+## Confirmação do PDV sem conversa anterior
+- [x] Corrigir indicador Pix vazio na gravação e aceitar o legado sem gerar cobrança ou reenviar histórico.
+- [x] 44 testes aprovados, incluindo indicador vazio e modelo para cliente que nunca mandou mensagem; sem envio real.
+- [ ] Conferir entrega real após publicação; depende de novo pedido e resposta do WhatsApp.
+
 ## Cliente fora do endereço da entrega
 - [x] Opção no cardápio, descarte de GPS incorreto e aviso no endereço para loja e entregador.
 - [x] Testes de localização e validação no banco aprovados, sem alterar pedidos reais.
