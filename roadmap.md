@@ -51,7 +51,8 @@
 - [x] Área de notas no Administrador e Caixa; cadastro de CST PIS/COFINS com histórico administrativo.
 - [x] 30 testes passaram, incluindo envio simulado, ausência de reenvio, dados fiscais e valores; tela administrativa no computador/celular conferida com pedido real e bloqueio fiscal, sem transmissão ou alteração.
 - [x] Conferir planilha de 66 registros e importar 59 vínculos inequívocos, com auditoria: 48 validados conforme planilha e 11 pendentes; Marmita completa vinculada após confirmação do titular. Formatos e ausência de alterações do PDV/notas verificados.
-- [ ] Resolver sete registros não importados: quatro combos exigem emissão por componentes; Empada/Pastel têm dois cadastros cada e aguardam escolha do titular; Pão de alho aguarda confirmação de produção própria ou revenda.
+- [x] Cadastrar Pão de alho como produção própria e os dois cadastros de Empada/Pastel conforme confirmação do titular: 64 perfis (53 validados, 11 pendentes), auditoria de cada inclusão e PDV/notas intactos verificados. Produtos não foram unidos.
+- [ ] Quatro combos ainda exigem emissão por componentes, quantidades e rateio do preço sem duplicação do total.
 - [ ] Adequar e testar tributação do emissor para PIS/COFINS 99 e CSOSN 500, com documentação do Brasil NFe e dados fiscais adicionais quando necessários. Nenhum código será trocado apenas para contornar bloqueios; emissão ainda impedida pelas validações atuais.
 - [ ] Publicar e efetuar a primeira transmissão em homologação: depende de produtos validados pelo contador (incluindo PIS/COFINS), dados completos do destinatário no Delivery e empresa habilitada no Brasil NFe. Esta versão não contempla tributação com crédito, alíquotas ou ST; exige configuração complementar quando aplicável. Produção não habilitada.
 
