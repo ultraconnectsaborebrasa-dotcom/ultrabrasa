@@ -1186,6 +1186,7 @@ export type Database = {
           access_key: string | null
           created_at: string
           document_base64: string | null
+          issuer_cnpj: string | null
           environment: number
           frozen_order: NonNullable<Json>
           frozen_profiles: NonNullable<Json>
@@ -1206,6 +1207,7 @@ export type Database = {
           access_key?: string | null
           created_at?: string
           document_base64?: string | null
+          issuer_cnpj?: string | null
           environment?: number
           frozen_order: NonNullable<Json>
           frozen_profiles: NonNullable<Json>
@@ -1225,6 +1227,7 @@ export type Database = {
           access_key?: string | null
           created_at?: string
           document_base64?: string | null
+          issuer_cnpj?: string | null
           environment?: number
           frozen_order?: NonNullable<Json>
           frozen_profiles?: NonNullable<Json>
@@ -2579,6 +2582,11 @@ export type Database = {
         }
         Returns: undefined
       }
+      prepare_fiscal_composed_order: {
+        Args: { p_claim?: boolean; p_order_id: string; p_user_id: string; p_expected?: Json; p_frozen_order?: Json; p_environment?: number; p_expected_issuer?: string }
+        Returns: Json
+      }
+      sync_production_order_invoice: { Args: { p_issue_id: string }; Returns: boolean }
       prepare_fiscal_composed_test_order: {
         Args: {
           p_claim?: boolean
@@ -3154,3 +3162,4 @@ export const Constants = {
     },
   },
 } as const
+

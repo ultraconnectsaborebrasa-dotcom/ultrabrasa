@@ -3,9 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 const db = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }));
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: db }));
-import { authorizeFiscalUser, fiscalTestAction } from '@/lib/fiscal-issuance.server';
+import { authorizeFiscalUser, fiscalAction, fiscalTestAction } from '@/lib/fiscal-issuance.server';
 const issue = { id: 'i1', order_id: 'o1', reference: 'ultrabrasa-homolog-o1', environment: 2, status: 'uncertain', number: null, access_key: null, protocol: null, sefaz_code: null, message: 'Consultar', updated_at: '2026-12-13T00:00:00Z' };
-const readChain = (data: unknown) => ({ select: () => ({ eq: () => ({ maybeSingle: vi.fn().mockResolvedValue({ data, error: null }) }) }) });
+const readChain = (data: unknown) => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: vi.fn().mockResolvedValue({ data, error: null }) }) }) }) });
 beforeEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 describe('segurança e duplicidade fiscal', () => {
   it('operador e entregador não alcançam o emissor', async () => {
@@ -64,5 +64,45 @@ describe('transmissão fiscal simulada', () => {
     db.from.mockReturnValue(readChain(issue)); const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ Encontrada: false }))); vi.stubGlobal('fetch', fetch);
     const r = await fiscalTestAction('o1', 'admin', 'consult'); expect(r.issue?.id).toBe('i1'); expect(r.errors.length).toBe(1);
     expect(fetch.mock.calls[0]?.[0]).toBe('https://api.brasilnfe.com.br/services/fiscal/ConsultarNotaFiscal'); expect(db.rpc).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('produção protegida',()=>{
+  beforeEach(()=>vi.stubEnv('BRASIL_NFE_TOKEN','fixture-only-not-a-real-key'));
+  const issuer='69471123000107';
+  const key='292612'+issuer+'65'+'1'.repeat(22);
+  const protocol='1'.repeat(15);
+  const proof={...issue,id:'test-proof',reference:'ultrabrasa-homolog-other',status:'authorized',number:'12',access_key:key,protocol,sefaz_code:100};
+  const proofChain=(data:unknown)=>({select:()=>({eq:()=>({eq:()=>({order:()=>({limit:()=>({maybeSingle:()=>Promise.resolve({data,error:null})})})})})})});
+  const packet=()=>{const p=validPacket(); return {...p,order:{...p.order,createdAt:Date.now()-1000}}};
+  it('sem autorização de teste não reserva nem transmite produção',async()=>{
+    db.from.mockReturnValueOnce(readChain(null)).mockReturnValueOnce(proofChain(null));
+    db.rpc.mockResolvedValue({data:packet(),error:null});
+    const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+    const r=await fiscalAction('o1','admin','send',1);
+    expect(r.errors.join()).toContain('homologação autorizada');expect(fetch).not.toHaveBeenCalled();expect(db.rpc).toHaveBeenCalledTimes(1);
+  });
+  it('token sem comprovação de homologação não transmite produção',async()=>{
+    db.from.mockReturnValueOnce(readChain(null)).mockReturnValueOnce(proofChain(proof));
+    db.rpc.mockResolvedValue({data:packet(),error:null});
+    const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify({Encontrada:false})));vi.stubGlobal('fetch',fetch);
+    await expect(fiscalAction('o1','admin','send',1)).rejects.toThrow('não confirmou');
+    expect(fetch).toHaveBeenCalledTimes(1);expect(db.rpc).toHaveBeenCalledTimes(1);
+  });
+  it('consulta homologação, reserva ambiente 1, envia uma única vez e sincroniza só após autorização',async()=>{
+    const realKey='292612'+issuer+'65'+'2'.repeat(22);
+    const update=vi.fn().mockImplementation((patch:object)=>({eq:()=>({eq:()=>({select:()=>({single:()=>Promise.resolve({data:{...issue,...patch,reference:'ultrabrasa-prod-o1',environment:1,issuer_cnpj:issuer},error:null})})})})}));
+    db.from.mockReturnValueOnce(readChain(null)).mockReturnValueOnce(proofChain(proof)).mockReturnValue({update});
+    const p=packet();db.rpc.mockResolvedValueOnce({data:p,error:null}).mockResolvedValueOnce({data:p,error:null}).mockResolvedValueOnce({data:true,error:null});
+    const fetch=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({Encontrada:true,Nota:{Status:1,CodTipoAmbiente:2,CodStatusResposta:100,Numero:12,Chave:key,NumeroProtocolo:protocol}}))).mockResolvedValueOnce(new Response(JSON.stringify({ReturnNF:{Ok:true,CodTipoAmbiente:1,CodStatusRespostaSefaz:100,Numero:13,ChaveNF:realKey,NumeroProtocolo:protocol}})));
+    vi.stubGlobal('fetch',fetch);
+    const r=await fiscalAction('o1','admin','send',1);expect(r.issue?.status).toBe('authorized');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetch.mock.calls[0]?.[1].body).TipoAmbiente).toBe(2);
+    const payload=JSON.parse(fetch.mock.calls[1]?.[1].body);
+    expect(payload.TipoAmbiente).toBe(1);expect(payload.IdentificadorInterno).toBe('ultrabrasa-prod-o1');
+    expect(db.rpc).toHaveBeenCalledWith('prepare_fiscal_composed_order',expect.objectContaining({p_claim:true,p_environment:1,p_expected_issuer:issuer}));
+    expect(db.rpc).toHaveBeenLastCalledWith('sync_production_order_invoice',{p_issue_id:'i1'});
   });
 });
