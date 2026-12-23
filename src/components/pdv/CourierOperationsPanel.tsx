@@ -12,6 +12,7 @@ import { canReadCourierOperations, COURIER_SHIFTS, courierShiftPayments, courier
 import { addressText, canCorrectDeliveryMapPin, courierMarmitaStock as stockFor, deliveryCoordinates, deliveryMarmitaQuantity, filterCouriersByAvailability, isCourierAvailable, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { courierActiveDeliveries } from '@/lib/delivery-dispatch';
 import { deliveryOrderTime } from '@/lib/delivery-order-time';
+import { OrderAttentionBadges } from './OrderAttentionBadges';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { calculateDeliveryRoute, saveDeliveryMapPin } from '@/lib/delivery-route.functions';
 import { LiveDeliveryMap, type DeliveryLocationDraft, type DeliveryMapFocus } from './LiveDeliveryMap';
@@ -273,6 +274,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                   return <li key={delivery.id} className="space-y-2 rounded-lg border bg-background p-2.5">
                     <button type="button" onClick={() => focusDelivery(delivery)} className="w-full text-left">
                       <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">#{delivery.number} · {delivery.customer}</b><span className="text-xs text-warning">{delivery.status === 'Em rota' ? 'Na rua' : delivery.status}</span></span>
+                      <OrderAttentionBadges note={delivery.note} items={delivery.items} className="mt-2"/>
                       <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                         <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock3 size={14} />{orderTime ? <time dateTime={delivery.created_at}>Pedido às {orderTime.clock}</time> : 'Horário não informado'}</span>
                         {orderTime && <span className="font-semibold text-warning">Há {orderTime.elapsed}</span>}

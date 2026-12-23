@@ -1,0 +1,25 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { OrderAttentionBadges } from '@/components/pdv/OrderAttentionBadges';
+
+describe('avisos visíveis da comanda', () => {
+  afterEach(cleanup);
+  it('avisa observação geral mesmo sem refrigerante', () => {
+    render(<OrderAttentionBadges note="Entregar depois das 18h" items={[{ name: 'Marmita completa', qty: 1 }]} />);
+    expect(screen.getByText('Tem observação')).toBeVisible();
+    expect(screen.queryByText(/Tem refrigerante/)).toBeNull();
+  });
+  it('reconhece observação escrita somente em um item', () => {
+    render(<OrderAttentionBadges items={[{ name: 'Ultra Burguer', qty: 1, note: 'Sem cebola' }]} />);
+    expect(screen.getByText('Tem observação')).toBeVisible();
+  });
+  it('mostra refrigerantes e soma suas quantidades junto da observação', () => {
+    render(<OrderAttentionBadges note="Não tocar a campainha" items={[{ name: 'Coca-Cola 350 ml', qty: 2 }, { name: 'Guaraná 1 L', qty: 1 }, { name: 'Marmita completa', qty: 3 }]} />);
+    expect(screen.getByText('Tem observação')).toBeVisible();
+    expect(screen.getByText('Tem refrigerante · 3 un.')).toBeVisible();
+  });
+  it('não ocupa espaço quando não há observação nem refrigerante', () => {
+    const { container } = render(<OrderAttentionBadges note="   " items={[{ name: 'Água', qty: 1, note: ' ' }]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});

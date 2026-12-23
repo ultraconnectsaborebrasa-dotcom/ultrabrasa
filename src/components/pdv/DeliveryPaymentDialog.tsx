@@ -7,6 +7,7 @@ import { brl } from '@/lib/pdv-store';
 import { saoPauloDay } from '@/lib/courier-operations';
 import { deliveryReceivablesQuery, refreshDeliveryPayments, reportCustomerPaid, rejectCustomerPaid } from '@/lib/delivery-payment';
 import { submitManualPayment } from '@/lib/manual-payment';
+import { OrderAttentionBadges } from './OrderAttentionBadges';
 
 export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier = false, onClose, onPaid, onResolved }: { orderId: string; date?: string; courier?: boolean; onClose: () => void; onPaid?: () => Promise<void>; onResolved?: (answer: string) => void | Promise<void> }) {
   const query = useQuery(deliveryReceivablesQuery(date));
@@ -59,6 +60,7 @@ export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier =
     {query.error && <p role="alert" className="text-destructive">{query.error.message}</p>}
     {!query.isPending && !query.error && !order && <p role="status">Este pedido já foi pago ou não está disponível para recebimento nesta conta.</p>}
     {order && <><div><h3 className="break-words font-semibold">{order.customer || 'Cliente'}</h3><p className="text-sm text-muted-foreground">{order.status} · {order.courier_name || 'Sem entregador'}</p></div>
+      <OrderAttentionBadges note={order.note} items={order.items}/>
       <ul className="divide-y border-y">{order.items.map((item, index) => <li key={index} className="py-2 text-sm"><b>{item.qty}×</b> {item.name}{item.note && <p className="text-muted-foreground">{item.note}</p>}</li>)}</ul>
       {order.note && <p className="break-words text-sm text-warning">{order.note}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2"><span>Valor pendente</span><strong className="text-2xl text-primary">{brl(order.total)}</strong></div>

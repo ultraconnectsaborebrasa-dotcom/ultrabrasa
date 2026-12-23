@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Clock, Pencil, Plus, Printer, Star } from "lucide-react";
 import { OrderContactInfo } from "./OrderContactInfo";
+import { OrderAttentionBadges } from "./OrderAttentionBadges";
 import { useCustomerPaidClaims } from "@/lib/delivery-payment";
 import {
   brl, isToday, paid, setOrderStatus, setState, totals, uid, useStore, type Order, type Product,
@@ -65,6 +66,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
                 <div><div className="font-display text-2xl font-bold">#{o.number}</div><div className="text-sm font-semibold text-primary">{tableLabel(o)}</div>{o.customer&&<div className="text-xs text-muted-foreground">{o.customer}</div>}</div>
                 <StatusPill s={o.status} />
               </div>
+              <OrderAttentionBadges note={o.note} items={o.items} className="mt-3" />
               <div className="mt-3"><OrderContactInfo type={o.type} phone={o.customerPhone} address={o.delivery?.address} claimedAt={paidClaims.get(o.id)} /></div>
               <ReceiptReview orderId={o.id} viewOnly/>
               <ul className="my-3 space-y-0.5 text-sm">{o.items.map((i) => <li key={i.uid} className="flex justify-between"><span>{i.qty}× {i.name}</span><span className="font-mono text-muted-foreground">{brl(i.qty * i.price)}</span></li>)}</ul>
@@ -131,6 +133,7 @@ export function KitchenView() {
               <div className="mt-2 text-2xl font-bold text-primary">{tableLabel(o)}</div>
               <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{o.customer}</span><span>{o.status==='cozinha'?'Em preparação':'Pronto para servir'}</span></div>
               {o.sellerName&&<div className="mt-2 text-xs text-muted-foreground">Atendente · {o.sellerName}</div>}
+              <OrderAttentionBadges note={o.note} items={o.items} className="mt-3" />
               <ul className="my-3 space-y-1.5">{o.items.map((i) => <li key={i.uid}><b className="text-primary">{i.qty}×</b> {i.name}{i.note && <div className="ml-6 text-xs text-accent">↳ {i.note}</div>}</li>)}</ul>
               {o.note && <p className="mb-3 rounded bg-elevated p-2 text-xs">{o.note}</p>}
               <Button variant="outline" className="mb-2 w-full" onClick={() => printManual(o, settings.serviceFeePct, 'kitchen')}><Printer size={14} />Imprimir</Button>
