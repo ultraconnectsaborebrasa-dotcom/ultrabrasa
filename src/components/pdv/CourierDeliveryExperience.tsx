@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { addressText, canFinishDelivery, courierMarmitaStock, googleMapsLink, partitionDeliveryRoutes, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { showCourierMarmitaStock } from '@/lib/courier-operations';
 import { brl } from '@/lib/pdv-store';
@@ -85,6 +84,7 @@ export function CourierDeliveryExperience({
   const [finishing, setFinishing] = useState<Delivery | null>(null);
   const [receiptAnswer, setReceiptAnswer] = useState('');
   const [finishingBusy, setFinishingBusy] = useState(false);
+  const finishingLock = useRef(false);
   const [selling, setSelling] = useState(false);
   const partitioned = useMemo(() => partitionDeliveryRoutes(routes, deliveries), [routes, deliveries]);
   const route = partitioned.active.find(item => item.id === routeId) ?? partitioned.active[0] ?? null;
@@ -96,14 +96,18 @@ export function CourierDeliveryExperience({
   const completedCount = deliveries.filter(delivery => delivery.status === 'Entregue').length;
 
   function confirmDelivery(delivery: Delivery) {
+    if (finishingLock.current || busy) return;
     setReceiptAnswer('');setFinishing(delivery);
+    if ((delivery.due ?? 0) <= 0) void finishDelivery('payment_recorded', delivery);
   }
-  async function finishDelivery() {
-    if (!finishing || !receiptAnswer || finishingBusy || busy) return;
+  async function finishDelivery(answer: string, delivery = finishing) {
+    if (!delivery || !['payment_recorded', 'customer_paid'].includes(answer) || finishingLock.current || busy) return;
+    finishingLock.current = true;
+    setReceiptAnswer(answer);
     setFinishingBusy(true);
-    try { if (await onDeliver(finishing.id, receiptAnswer) !== false) setFinishing(null); }
+    try { if (await onDeliver(delivery.id, answer) !== false) { setFinishing(null); setReceiptAnswer(''); } }
     catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível finalizar. Confira o recebimento.'); }
-    finally { setFinishingBusy(false); }
+    finally { finishingLock.current = false; setFinishingBusy(false); }
   }
 
   async function receivePayment(delivery: Delivery) {
@@ -208,7 +212,7 @@ export function CourierDeliveryExperience({
                 <Button size="lg" variant="outline" className="h-12 w-full rounded-lg" onClick={() => openMaps(googleMapsLink(selectedStop.address))}><Navigation size={18} /> Navegar até o cliente</Button>
                 {onArrived && !selectedStop.arrived_at && <Button size="lg" variant="outline" className="h-12 w-full rounded-lg" disabled={busy} onClick={() => onArrived(selectedStop.id)}><MapPin size={18} /> Confirmar chegada</Button>}
                 {selectedStop.arrived_at && <p role="status" className="rounded-lg bg-primary/10 p-3 text-center text-xs font-medium text-primary">Chegada registrada às {new Date(selectedStop.arrived_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>}
-                <Button size="lg" className="h-14 w-full rounded-lg text-base font-bold" disabled={busy || progress.waiting} onClick={() => confirmDelivery(selectedStop)}><Check size={20} /> Confirmar entrega</Button>
+                <Button size="lg" className="h-14 w-full rounded-lg text-base font-bold" disabled={busy || finishingBusy || Boolean(finishing) || progress.waiting} onClick={() => confirmDelivery(selectedStop)}><Check size={20} /> Confirmar entrega</Button>
               </>}
               {onReceivePayment && (selectedStop.due ?? 0) > 0 && canFinishDelivery(selectedStop.status) && <Button size="lg" variant="outline" className="h-12 w-full rounded-lg" disabled={busy} onClick={() => void receivePayment(selectedStop)}><CircleDollarSign size={18} /> Registrar recebimento · {brl(selectedStop.due ?? 0)}</Button>}
               {progress.waiting && <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-xs text-warning"><Clock3 className="mt-0.5 shrink-0" size={15} /> A loja ainda está preparando um ou mais pedidos desta rota.</p>}
@@ -224,18 +228,11 @@ export function CourierDeliveryExperience({
       </>}
     </>}
 
-    {finishing && (finishing.due ?? 0) > 0 && !receiptAnswer ? <DeliveryPaymentDialog courier orderId={finishing.order_id} onClose={() => setFinishing(null)} onResolved={answer => setReceiptAnswer(answer)} /> : finishing && <Dialog open onOpenChange={open => { if (!open && !finishingBusy) setFinishing(null); }}><DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Recebimento antes de finalizar</DialogTitle></DialogHeader>
-      <p className="text-sm">Pedido #{finishing.number} · {finishing.customer || 'Cliente'}</p>
-      <label className="space-y-2 text-sm">O que aconteceu com o pagamento?
-        <select aria-label="Resposta sobre o recebimento" className="field w-full" value={receiptAnswer} disabled={busy || finishingBusy} onChange={event => setReceiptAnswer(event.target.value)}>
-          <option value="">Selecione uma resposta</option>
-          {(finishing.due ?? 0) <= 0 || receiptAnswer === 'payment_recorded' ? <option value="payment_recorded">Pagamento já registrado no sistema</option> : <option value="customer_paid">Cliente informou que já pagou · solicitar conferência</option>}
-        </select>
-      </label>
-      {(finishing.due ?? 0) > 0 && <p className="text-sm text-muted-foreground">Recebimento confirmado. Confira a resposta e confirme a entrega. O relato do cliente fica para conferência da loja, sem baixa automática.</p>}
-      <p className="text-xs text-muted-foreground">Sua resposta fica registrada. Finalizar a entrega não cria pagamento nem confirma comprovante.</p>
-      <div className="flex justify-end gap-2"><Button variant="outline" disabled={finishingBusy} onClick={() => setFinishing(null)}>Voltar</Button><Button disabled={!receiptAnswer || busy || finishingBusy} onClick={() => void finishDelivery()}>{finishingBusy ? 'Finalizando…' : 'Finalizar entrega'}</Button></div>
-    </DialogContent></Dialog>}
+    {finishing && !receiptAnswer && (finishing.due ?? 0) > 0 && <DeliveryPaymentDialog courier orderId={finishing.order_id} onClose={() => setFinishing(null)} onResolved={answer => finishDelivery(answer)} />}
+    {finishing && receiptAnswer && <div role="status" className="space-y-2 rounded-lg border bg-card p-4">
+      <p className="text-sm">{finishingBusy ? 'Finalizando entrega…' : `A entrega #${finishing.number} ainda não foi concluída. Tente novamente sem repetir o recebimento.`}</p>
+      {!finishingBusy && <Button disabled={busy} onClick={() => void finishDelivery(receiptAnswer)}>Tentar concluir entrega novamente</Button>}
+    </div>}
     {problem && <div role="dialog" aria-modal="true" aria-label="Informar problema na entrega" className="fixed inset-0 z-50 grid place-items-end bg-background/80 p-0 backdrop-blur-sm sm:place-items-center sm:p-4">
       <div className="w-full max-w-md rounded-t-3xl border bg-card p-5 shadow-2xl sm:rounded-lg">
         <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-warning/10 text-warning"><AlertTriangle size={20} /></span><div className="min-w-0 flex-1"><h3 className="text-lg font-bold">O que aconteceu?</h3><p className="text-sm text-muted-foreground">Pedido #{problem.delivery.number} · {problem.delivery.customer}</p></div><Button size="icon" variant="ghost" aria-label="Fechar problema" onClick={() => setProblem(null)}><X size={18} /></Button></div>

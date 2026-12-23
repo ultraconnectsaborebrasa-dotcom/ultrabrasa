@@ -1,3 +1,8 @@
+## Finalização direta do entregador
+- [x] Retirar a segunda confirmação após recebimento ou relato, preservar pagamento isolado e exigir resposta válida.
+- [x] 27 testes aprovados; navegador confirmou recebimento e relato concluindo sem janela repetida, com respostas simuladas e sem alterar pedidos reais.
+- [ ] Publicar e conferir no celular; depende da publicação e do aparelho.
+
 ## Endereço e pedido da Meire
 - [x] Reconhecer BR-101, imóvel 261, Matinha e referência da empresa em mensagem única, preservando quantidade e Pix; testes aprovados.
 - [x] Pedido único registrado; equipe aceitou como comanda #1304, Pronto, Pix pendente. Endereço persistido e comanda na tela conferidos.
