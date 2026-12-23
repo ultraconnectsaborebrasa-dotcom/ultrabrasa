@@ -25,7 +25,7 @@ describe('localização da entrega no cardápio', () => {
     for (const [placeholder, value] of [['Nome', 'Cliente'], ['WhatsApp com DDD', '73999999999'], ['Rua', 'Rua A'], ['Número', '18'], ['Bairro (Eunápolis)', 'Centro']]) {
       fireEvent.change(screen.getByPlaceholderText(placeholder!), { target: { value } });
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Pix', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Pix$/ }));
     fireEvent.click(screen.getByRole('button', { name: /Finalizar pedido/ }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('catalog_place_order', expect.objectContaining({ _order: expect.objectContaining({ address: expect.objectContaining({ notAtLocation: true, latitude: '', longitude: '', street: 'Rua A', number: '18', neighborhood: 'Centro' }) }) })));
   });
