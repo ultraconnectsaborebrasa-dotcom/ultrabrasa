@@ -11,6 +11,7 @@ import { brl } from '@/lib/pdv-store';
 import { canReadCourierOperations, COURIER_SHIFTS, courierShiftPayments, courierTimeTotals, isCourierLocationStale, saoPauloDay, showCourierMarmitaStock, type CourierOperations, type DeliveryRouteCalculation } from '@/lib/courier-operations';
 import { addressText, canCorrectDeliveryMapPin, courierMarmitaStock as stockFor, deliveryCoordinates, deliveryMarmitaQuantity, filterCouriersByAvailability, isCourierAvailable, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { courierActiveDeliveries } from '@/lib/delivery-dispatch';
+import { deliveryOrderTime } from '@/lib/delivery-order-time';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { calculateDeliveryRoute, saveDeliveryMapPin } from '@/lib/delivery-route.functions';
 import { LiveDeliveryMap, type DeliveryLocationDraft, type DeliveryMapFocus } from './LiveDeliveryMap';
@@ -48,8 +49,12 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   const [selectedDeliveryIds, setSelectedDeliveryIds] = useState<string[]>([]);
   const [showUnavailable, setShowUnavailable] = useState(false);
   const [showMarmitas, setShowMarmitas] = useState(true);
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    const update = () => setShowMarmitas(showCourierMarmitaStock());
+    const update = () => {
+      setShowMarmitas(showCourierMarmitaStock());
+      setNow(Date.now());
+    };
     update();
     const interval = window.setInterval(update, 30_000);
     return () => window.clearInterval(interval);
@@ -264,9 +269,14 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                 <div className="flex items-center justify-between gap-2"><b className="text-sm">Entregas com {driver.name}</b><span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{assigned.length} entrega(s){showMarmitas && assignedMarmitas > 0 ? ` · ${assignedMarmitas} marmita(s)` : ''}</span></div>
                 {assigned.length ? <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto pr-1">{assigned.map(delivery => {
                   const zone = deliveryZone(delivery.address);
+                  const orderTime = now === null ? null : deliveryOrderTime(delivery.created_at, now);
                   return <li key={delivery.id} className="space-y-2 rounded-lg border bg-background p-2.5">
                     <button type="button" onClick={() => focusDelivery(delivery)} className="w-full text-left">
                       <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">#{delivery.number} · {delivery.customer}</b><span className="text-xs text-warning">{delivery.status === 'Em rota' ? 'Na rua' : delivery.status}</span></span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock3 size={14} />{orderTime ? <time dateTime={delivery.created_at}>Pedido às {orderTime.clock}</time> : 'Horário não informado'}</span>
+                        {orderTime && <span className="font-semibold text-warning">Há {orderTime.elapsed}</span>}
+                      </span>
                       <span className="mt-1 block text-xs font-medium text-primary">{zone?.name ?? 'Distrito a confirmar'} · {delivery.address.neighborhood || 'Bairro não informado'}</span>
                       <span className="mt-1 flex items-start gap-1.5 text-sm"><MapPin size={14} className="mt-0.5 shrink-0 text-primary" /><span className="min-w-0 break-words font-medium">{[[delivery.address.street, delivery.address.number].filter(Boolean).join(', '), delivery.address.complement].filter(Boolean).join(' · ') || 'Endereço não informado'}</span></span>
                       {delivery.address.reference && <span className="mt-0.5 block text-xs text-muted-foreground">Referência: {delivery.address.reference}</span>}
