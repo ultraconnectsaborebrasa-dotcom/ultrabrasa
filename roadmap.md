@@ -1,3 +1,8 @@
+## Confirmação duplicada no WhatsApp
+- [x] Identificar duas confirmações do mesmo pedido pelos caminhos PDV e aceite do WhatsApp.
+- [x] Aplicar trava única por pedido antes de criar a confirmação e a chave Pix, preservando mensagens manuais e histórico.
+- [x] Testes transacionais passaram nos dois caminhos, com confirmação enviada, Pix separado e mensagens manuais; dados fictícios desfeitos. Fila sem duplicados pendentes.
+
 ## Edição e cancelamento de vendas finalizadas
 - [x] Edição no Histórico e nas etapas finais preserva pagamentos e etapa; diferenças, estoque e auditoria validados.
 - [x] Cancelar venda no Histórico e Finalizados do Caixa, com motivo obrigatório, confirmação e pagamentos preservados.

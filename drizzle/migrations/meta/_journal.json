@@ -1394,6 +1394,13 @@
       "when": 1798004658398,
       "tag": "0198_edit_and_cancel_finalized_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1798036687169,
+      "tag": "0199_deduplicate_order_confirmation_jobs",
+      "breakpoints": true
     }
   ]
 }

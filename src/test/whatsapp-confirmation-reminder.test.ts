@@ -42,6 +42,7 @@ function mockDb(job: Job, {
       const q = {
         select: () => q,
         eq: (field: string, value: unknown) => { if (field === 'direction') direction = String(value); return q; },
+        in: () => q,
         gte: () => q,
         order: () => q,
         limit: () => q,
