@@ -2288,6 +2288,7 @@ export type Database = {
         Args: { new_status: string; order_id: string }
         Returns: undefined
       }
+      apply_ultrabrasa_fiscal_20261223: { Args: Record<PropertyKey, never>; Returns: Json }
       apply_external_delivery_callback: {
         Args: {
           p_delivery_id: string
@@ -2574,6 +2575,10 @@ export type Database = {
           p_payments: Json
         }
         Returns: undefined
+      }
+      prepare_fiscal_composed_test_order: {
+        Args: { p_claim?: boolean; p_order_id: string; p_user_id: string; p_expected?: Json; p_frozen_order?: Json }
+        Returns: Json
       }
       prepare_fiscal_test_order: {
         Args: { p_claim?: boolean; p_order_id: string; p_user_id: string }

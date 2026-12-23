@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { canIssueInvoice, type FiscalProfile } from './fiscal';
+import { allocateCents, isFiscalCombo } from './fiscal-combos';
 
 export const fiscalOrderSchema = z.object({
   id: z.string(), number: z.number(), customer: z.string().default(''), type: z.string(),
@@ -23,7 +24,9 @@ export type FiscalCandidate = z.infer<typeof fiscalCandidateSchema>;
 export const issueLabels: Record<FiscalIssue['status'], string> = {
   sending: 'Enviada · consultar resultado', authorized: 'Autorizada em teste', rejected: 'Rejeitada em teste', uncertain: 'Resultado não confirmado · consultar', cancelled: 'Cancelada em teste', denied: 'Uso denegado em teste',
 };
-const zeroTaxCodes = ['04', '06', '07', '08', '09'];
+// CST 99 is other operations, not exemption. For the approved CRT 1 context,
+// send zero base/rate (Portal NF-e, Orientação de Preenchimento v2.02, p.20).
+const supportedPisCofinsCodes = ['04', '06', '07', '08', '09', '99'];
 export function fiscalReadiness(order: FiscalOrder, profiles: FiscalProfile[]): string[] {
   const errors: string[] = [];
   if (order.status === 'cancelado' || order.paymentStatus !== 'pago' || (order.balanceDue ?? 0) > 0 || (order.refundDue ?? 0) > 0) errors.push('Conclua o recebimento e as diferenças do pedido antes de emitir.');
@@ -31,10 +34,14 @@ export function fiscalReadiness(order: FiscalOrder, profiles: FiscalProfile[]): 
   for (const item of order.items) {
     const p = profiles.find(f => f.product_id === item.productId);
     if (!p || !canIssueInvoice(p)) errors.push(`${item.name}: cadastro não validado pelo contador.`);
-    else if (!['102', '103', '300', '400'].includes(p.csosn ?? '') || !zeroTaxCodes.includes(p.pis_cst ?? '') || !zeroTaxCodes.includes(p.cofins_cst ?? '') || !/^[56]\d{3}$/.test(p.cfop ?? '') || !/^[0-8]$/.test(p.origin) || (p.cest && !/^\d{7}$/.test(p.cest))) errors.push(`${item.name}: confira PIS/COFINS; tributação com crédito, alíquotas ou ST exige configuração adicional.`);
+    else if (isFiscalCombo(item.name)) errors.push(`${item.name}: combo precisa ser desmembrado antes de emitir.`);
+    else if (!['102', '103', '300', '400', '500'].includes(p.csosn ?? '') || !supportedPisCofinsCodes.includes(p.pis_cst ?? '') || !supportedPisCofinsCodes.includes(p.cofins_cst ?? '') || !/^5\d{3}$/.test(p.cfop ?? '') || !/^\d{8}$/.test(p.ncm ?? '') || !/^[0-8]$/.test(p.origin) || (p.cest && !/^\d{7}$/.test(p.cest))) errors.push(`${item.name}: confira PIS/COFINS; tributação com crédito, alíquotas ou ST exige configuração adicional.`);
+    else if (p.csosn === '500' && (p.cfop !== '5405' || p.supply_type !== 'resale' || !/^\d{7}$/.test(p.cest ?? ''))) errors.push(`${item.name}: CSOSN 500 exige revenda, CFOP 5405 e CEST válido neste fluxo.`);
+    else if (p.cfop === '5405' && p.csosn !== '500') errors.push(`${item.name}: CFOP 5405 exige CSOSN 500 neste fluxo.`);
   }
   const cents = (v: number) => Math.round(v * 100);
   const subtotal = order.items.reduce((s, i) => s + cents(i.price * i.qty), 0);
+  if (order.items.some(i => !Number.isSafeInteger(cents(i.price * i.qty)) || cents(i.price * i.qty) <= 0)) errors.push('Item com valor inválido para emissão fiscal.');
   const total = subtotal - cents(order.discount) + cents(order.fee) + cents(order.serviceAmount);
   if (order.discount < 0 || cents(order.discount) >= subtotal || order.fee < 0 || order.extraFee < 0 || order.extraFee > order.fee || order.serviceAmount < 0 || total <= 0) errors.push('Valores do pedido incompatíveis com a emissão.');
   if (Math.abs(order.payments.reduce((s, p) => s + cents(p.amount), 0) - total) > 0) errors.push('A soma dos pagamentos difere do total do pedido. Confira antes de emitir.');
@@ -60,7 +67,7 @@ export function buildFiscalTestPayload(order: FiscalOrder, profiles: FiscalProfi
   if (errors.length) throw new Error(errors.join('\n'));
   const gross = order.items.map(i => Math.round(i.price * i.qty * 100));
   const subtotal = gross.reduce((s, v) => s + v, 0);
-  function allocate(amount: number) { const total = Math.round(amount * 100); let assigned = 0; return gross.map((g, index) => { const part = index === gross.length - 1 ? total - assigned : Math.floor(total * g / subtotal); assigned += part; return part / 100; }); }
+  function allocate(amount: number) { return allocateCents(Math.round(amount * 100), gross).map(c => c / 100); }
   const discount = allocate(order.discount);
   const freight = allocate(order.type === 'Delivery' ? order.fee - order.extraFee : 0);
   const expenses = allocate(order.serviceAmount + (order.type === 'Delivery' ? order.extraFee : order.fee));
@@ -77,7 +84,7 @@ export function buildFiscalTestPayload(order: FiscalOrder, profiles: FiscalProfi
       return { CodProdutoServico: i.productId, NmProduto: i.name, NCM: p.ncm, ...(p.cest ? { CEST: p.cest } : {}), CFOP: Number(p.cfop),
         UnidadeComercial: 'UN', UnidadeComercialTributavel: 'UN', Quantidade: i.qty, QuantidadeTributavel: i.qty, ValorUnitario: i.price, ValorUnitarioTributavel: i.price,
         ValorTotal: (gross[index] ?? 0) / 100, ValorDesconto: discount[index] ?? 0, ValorFrete: freight[index] ?? 0, ValorOutrasDespesas: expenses[index] ?? 0,
-        OrigemProduto: Number(p.origin), Imposto: { ICMS: { CodSituacaoTributaria: p.csosn }, PIS: { CodSituacaoTributaria: p.pis_cst }, COFINS: { CodSituacaoTributaria: p.cofins_cst } } };
+        OrigemProduto: Number(p.origin), Imposto: { ICMS: { CodSituacaoTributaria: p.csosn }, PIS: { CodSituacaoTributaria: p.pis_cst, ...(p.pis_cst === '99' ? { BaseCalculo: 0, Aliquota: 0 } : {}) }, COFINS: { CodSituacaoTributaria: p.cofins_cst, ...(p.cofins_cst === '99' ? { BaseCalculo: 0, Aliquota: 0 } : {}) } } };
     }),
     Pagamentos: order.payments.map(p => ({ IndicadorPagamento: 0, FormaPagamento: paymentCodes[p.method], VlPago: p.amount, VlTroco: 0, ...(['Crédito', 'Débito'].includes(p.method) ? { TipoIntegracao: false } : {}) })),
     ValorTotal: (subtotal - Math.round(order.discount * 100) + Math.round(order.fee * 100) + Math.round(order.serviceAmount * 100)) / 100,

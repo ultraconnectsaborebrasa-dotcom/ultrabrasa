@@ -1,7 +1,8 @@
 import { fiscalOrderSchema, fiscalReadiness, buildFiscalTestPayload, fiscalIssueSchema, parseFiscalEmission, parseFiscalConsultation } from './fiscal-issuance';
 import type { FiscalProfile } from './fiscal';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '@/integrations/supabase/types';
+import type { Database, Json } from '@/integrations/supabase/types';
+import { composeFiscalOrder, type FiscalCatalogProduct } from './fiscal-combos';
 
 export async function authorizeFiscalUser(context: { supabase: SupabaseClient<Database>; userId: string }) {
   const [admin, cashier] = await Promise.all([context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' }), context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'cashier' })]);
@@ -26,16 +27,20 @@ export async function fiscalTestAction(orderId: string, userId: string, action: 
   if (issue && action !== 'consult') return { issue, errors: [], tokenConfigured: !!token, file: null };
   if (!issue) {
     if (action === 'consult') throw new Error('Ainda não existe uma tentativa de emissão.');
-    const prep = await db.rpc('prepare_fiscal_test_order', { p_order_id: orderId, p_user_id: userId, p_claim: false });
+    const prep = await db.rpc('prepare_fiscal_composed_test_order', { p_order_id: orderId, p_user_id: userId, p_claim: false });
     if (prep.error) throw new Error(prep.error.message);
-    const packet = prep.data as unknown as { existing: boolean; issue?: unknown; order: unknown; profiles: FiscalProfile[] };
+    const packet = prep.data as unknown as { existing: boolean; issue?: unknown; order: Json; profiles: FiscalProfile[]; catalog: FiscalCatalogProduct[] };
     if (packet.existing) return { issue: fiscalIssueSchema.parse(packet.issue), errors: [], tokenConfigured: !!token, file: null };
     const order = fiscalOrderSchema.safeParse(packet.order);
-    const errors = order.success ? fiscalReadiness(order.data, packet.profiles) : ['O pedido possui dados incompletos para emissão fiscal.'];
-    if (action === 'review' || errors.length || !token) return { issue: null, errors: [...errors, ...(!token ? ['Token do Brasil NFe não configurado.'] : [])], tokenConfigured: !!token, file: null, orderInvoice: order.success ? order.data.invoice ?? null : null };
-    if (!order.success) throw new Error('Pedido inválido.');
-    buildFiscalTestPayload(order.data, packet.profiles);
-    const claim = await db.rpc('prepare_fiscal_test_order', { p_order_id: orderId, p_user_id: userId, p_claim: true });
+    const composition = order.success ? composeFiscalOrder(order.data, packet.profiles, packet.catalog) : null;
+    const errors = composition ? [...composition.errors, ...(composition.errors.length ? [] : fiscalReadiness(composition.order, packet.profiles))] : ['O pedido possui dados incompletos para emissão fiscal.'];
+    if (action === 'review' || errors.length || !token) return { issue: null, errors: [...errors, ...(!token ? ['Token do Brasil NFe não configurado.'] : [])], tokenConfigured: !!token, file: null, orderInvoice: order.success ? order.data.invoice ?? null : null, combos: composition?.summaries ?? [] };
+    if (!order.success || !composition) throw new Error('Pedido inválido.');
+    buildFiscalTestPayload(composition.order, packet.profiles);
+    // The service-role RPC compares this snapshot against the current locked order/catalog/profiles.
+    // It freezes the exact expanded fiscal items; retrying an uncertain claim cannot resend.
+    const frozen = { ...(packet.order as Record<string, Json | undefined>), items: composition.order.items } as Json;
+    const claim = await db.rpc('prepare_fiscal_composed_test_order', { p_order_id: orderId, p_user_id: userId, p_claim: true, p_expected: prep.data, p_frozen_order: frozen });
     if (claim.error) throw new Error(claim.error.message);
     const claimed = claim.data as unknown as { existing: boolean; issue?: unknown; order: unknown; profiles: FiscalProfile[]; issueId: string };
     if (claimed.existing) return { issue: fiscalIssueSchema.parse(claimed.issue), errors: [], tokenConfigured: true, file: null };

@@ -15,7 +15,7 @@ describe('NFC-e em homologação', () => {
   it('bloqueia produto sem cadastro', () => { expect(fiscalReadiness(order(), [])).toContain('Marmita: cadastro não validado pelo contador.'); });
   it('não presume PIS e COFINS nem substituição tributária', () => {
     expect(fiscalReadiness(order(), [{ ...profile, pis_cst: null }]).join()).toContain('configuração adicional');
-    expect(fiscalReadiness(order(), [{ ...profile, csosn: '500' }]).join()).toContain('configuração adicional');
+    expect(fiscalReadiness(order(), [{ ...profile, csosn: '500' }]).join()).toContain('CSOSN 500 exige');
   });
   it.each([{ paymentStatus: 'pendente' }, { balanceDue: 1 }, { refundDue: 1 }, { status: 'cancelado' }])('bloqueia comanda ainda não regularizada %j', change => { expect(fiscalReadiness({ ...order(), ...change }, [profile]).join()).toContain('Conclua o recebimento'); });
   it('não reemite pedido marcado como já emitido', () => { expect(fiscalReadiness({ ...order(), invoice: { issued: true } }, [profile]).join()).toContain('já emitido'); });
