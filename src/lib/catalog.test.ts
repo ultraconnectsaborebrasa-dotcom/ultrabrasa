@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { catalogGroupsForDisplay, catalogPreparationMinutes, catalogScheduleAvailable, buildOrderMessage, validateCheckout, dailyOfferState, dailyOfferHasLowStock, type CartLine, type CheckoutForm, type DailyOffer, type CatalogProduct } from './catalog';
 
 const cart: CartLine[] = [{ productId: 'm', name: 'Marmita completa', price: 19.9, qty: 2, note: 'sem salada' }];
-const base: CheckoutForm = { customer: 'Ana', phone: '73 99999-0000', type: 'Delivery', address: { street: 'Rua A', number: '10', neighborhood: 'Centro', complement: '', reference: 'Praça' }, requestedTime: '', payment: 'Pix', needChange: false, cashFor: '', note: '' };
+const base: CheckoutForm = { customer: 'Ana', phone: '73 99999-0000', type: 'Delivery', address: { street: 'Rua A', number: '10', neighborhood: 'Centro', complement: '', reference: 'Praça', latitude: '-16.37', longitude: '-39.58' }, requestedTime: '', payment: 'Pix', needChange: false, cashFor: '', note: '' };
 
 describe('catalog local schedule', () => {
   const at = (time: string) => new Date(`2026-11-15T${time}:00-03:00`);
@@ -47,6 +47,9 @@ describe('catalog local schedule', () => {
 });
 
 describe('catalog checkout', () => {
+  it('requires coordinates for delivery', () => expect(validateCheckout({ ...base, address: { ...base.address, latitude: '', longitude: '' } }, cart)).toMatch(/Ative a localização/));
+  it('rejects invalid coordinates', () => expect(validateCheckout({ ...base, address: { ...base.address, latitude: 'NaN' } }, cart)).toMatch(/Ative a localização/));
+  it('allows delivery with captured coordinates', () => expect(validateCheckout(base, cart)).toBeNull());
   it('requires a payment method', () => expect(validateCheckout({ ...base, payment: null }, cart)).toBe('Escolha a forma de pagamento'));
   it('requires street, number and neighborhood for delivery', () => expect(validateCheckout({ ...base, address: { ...base.address, number: '' } }, cart)).toBe('Informe rua, número e bairro'));
   it('pickup does not need an address', () => expect(validateCheckout({ ...base, type: 'Retirada', address: { street: '', number: '', neighborhood: '', complement: '', reference: '' } }, cart)).toBeNull());

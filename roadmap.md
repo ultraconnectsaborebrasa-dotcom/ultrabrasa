@@ -719,3 +719,9 @@
 - [x] Novos bem maior, com cartões e textos ampliados; Em atendimento menor; Já pediram e Pagos recolhidos com botões de abrir/recolher e contadores.
 - [x] Conferido em 1280×1800 e 770×585: proporções, abertura/recolhimento das duas etapas, abertura da conversa e campo de envio sem mandar mensagem; build OK.
 - [ ] Publicar para atualizar o site oficial; depende da publicação.
+
+## Localização do cliente no cardápio
+- [x] Exigir GPS autorizado em pedidos de entrega e guardar coordenadas no endereço, sem exigir na retirada.
+- [x] Priorizar o ponto salvo no mapa; correção existente permanece disponível após designação e o entregador recebe o endereço atualizado pela leitura protegida periódica.
+- [x] Trinta e um testes de GPS autorizado/negado, retirada e endereço aprovados; seis casos no Lovable Cloud aprovados sem criar pedidos. Cardápio real indisponível: captura completa na tela pública não exercitada.
+- [ ] Publicar e conferir GPS físico e mapa no celular; depende da publicação e dos aparelhos.

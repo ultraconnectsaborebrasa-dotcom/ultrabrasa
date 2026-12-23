@@ -133,11 +133,15 @@ export type CartLine = { productId: string; name: string; price: number; qty: nu
 export type PaymentChoice = 'Pix' | 'Crédito' | 'Débito' | 'Dinheiro';
 export type CheckoutForm = {
   customer: string; phone: string; type: 'Delivery' | 'Retirada';
-  address: { street: string; number: string; neighborhood: string; complement: string; reference: string };
+  address: { street: string; number: string; neighborhood: string; complement: string; reference: string; latitude?: string; longitude?: string };
   requestedTime: string; payment: PaymentChoice | null; needChange: boolean; cashFor: string; note: string;
 };
 
 const money = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+export function hasCatalogLocation(address: CheckoutForm['address']): boolean {
+  return !!address.latitude?.trim() && !!address.longitude?.trim() && Number.isFinite(Number(address.latitude)) && Number.isFinite(Number(address.longitude)) && Math.abs(Number(address.latitude)) <= 90 && Math.abs(Number(address.longitude)) <= 180;
+}
 
 /** Returns the first validation problem, or null when the checkout can be submitted. */
 export function validateCheckout(f: CheckoutForm, cart: CartLine[]): string | null {
@@ -147,6 +151,7 @@ export function validateCheckout(f: CheckoutForm, cart: CartLine[]): string | nu
   if (!(d.length === 10 || d.length === 11 || /^55\d{10,11}$/.test(d))) return 'Informe um WhatsApp válido com DDD';
   if (f.type === 'Delivery' && (!f.address.street.trim() || !f.address.number.trim() || !f.address.neighborhood.trim())) return 'Informe rua, número e bairro';
   if (!f.payment) return 'Escolha a forma de pagamento';
+  if (f.type === 'Delivery' && !hasCatalogLocation(f.address)) return 'Ative a localização para enviar seu pedido de entrega';
   if (f.payment === 'Dinheiro' && f.needChange) {
     const c = Number(f.cashFor.replace(',', '.'));
     if (!(c > cartTotal(cart))) return 'Troco: informe um valor maior que o total';

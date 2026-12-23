@@ -154,9 +154,11 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
     const routeStops = new Map(route?.stops.map(stop => [stop.delivery_id, stop]) ?? []);
     const pointForDelivery = (delivery: Delivery) => {
       if (editingLocation?.deliveryId === delivery.id) return { latitude: editingLocation.latitude, longitude: editingLocation.longitude };
+      const saved = deliveryCoordinates(delivery);
+      if (saved) return saved;
       const routed = routeStops.get(delivery.id);
       if (routed) return { latitude: routed.latitude, longitude: routed.longitude };
-      return deliveryCoordinates(delivery);
+      return null;
     };
     deliveries.forEach(delivery => {
       const point = pointForDelivery(delivery);

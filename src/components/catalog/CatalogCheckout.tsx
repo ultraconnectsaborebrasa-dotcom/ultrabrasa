@@ -3,7 +3,7 @@ import { Minus, Plus, ShoppingBag, X, MessageCircle, CheckCircle2 } from 'lucide
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { brl } from '@/lib/pdv-store';
-import { buildOrderMessage, cartTotal, validateCheckout, whatsappLink, restorePlacedCatalogOrder, type PlacedCatalogOrder, type CartLine, type CheckoutForm, type PaymentChoice } from '@/lib/catalog';
+import { buildOrderMessage, cartTotal, validateCheckout, hasCatalogLocation, whatsappLink, restorePlacedCatalogOrder, type PlacedCatalogOrder, type CartLine, type CheckoutForm, type PaymentChoice } from '@/lib/catalog';
 import type { CatalogProduct } from '@/lib/catalog';
 import { DrinkRecommendation } from './DrinkRecommendation';
 
@@ -35,6 +35,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   const [form, setForm] = useState<CheckoutForm>(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [placed, setPlaced] = useState<PlacedCatalogOrder | null>(null);
   const keyRef = useRef<string | null>(null);
   const total = cartTotal(cart);
@@ -51,13 +52,28 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
     const visible = () => { if (!document.hidden) restore(); };
     document.addEventListener('visibilitychange', visible);
     const timer = window.setInterval(restore, 60000);
-    try { const f = localStorage.getItem('ub-catalog-customer'); if (f) setForm((x) => ({ ...x, ...(JSON.parse(f) as Partial<CheckoutForm>) })); } catch { /* ignore */ }
+    try { const f = localStorage.getItem('ub-catalog-customer'); if (f) setForm((x) => { const saved = JSON.parse(f) as Partial<CheckoutForm>; return { ...x, ...saved, address: { ...x.address, ...saved.address, latitude: '', longitude: '' } }; }); } catch { /* ignore */ }
     return () => { document.removeEventListener('visibilitychange', visible); window.clearInterval(timer); };
   }, []);
 
   const set = <K extends keyof CheckoutForm>(k: K, v: CheckoutForm[K]) => { keyRef.current = null; setForm((f) => ({ ...f, [k]: v })); };
   const setAddr = (k: keyof CheckoutForm['address'], v: string) => { keyRef.current = null; setForm((f) => ({ ...f, address: { ...f.address, [k]: v } })); };
   const qty = (id: string, d: number) => { keyRef.current = null; setCart((c) => c.flatMap((l) => l.productId !== id ? [l] : l.qty + d <= 0 ? [] : [{ ...l, qty: Math.min(99, l.qty + d) }])); };
+
+  function captureLocation() {
+    if (!navigator.geolocation) { setError('Este navegador não permite localização. Abra o cardápio no navegador do celular.'); return; }
+    setLocating(true); setError(null);
+    navigator.geolocation.getCurrentPosition(position => {
+      const address = { ...form.address, latitude: String(position.coords.latitude), longitude: String(position.coords.longitude) };
+      setLocating(false);
+      if (!hasCatalogLocation(address)) { setError('Não foi possível obter uma localização válida. Tente novamente.'); return; }
+      keyRef.current = null;
+      setForm(current => ({ ...current, address: { ...current.address, latitude: address.latitude, longitude: address.longitude } }));
+    }, failure => {
+      setLocating(false);
+      setError(failure.code === 1 ? 'Permita a localização nas configurações do navegador para pedir entrega.' : 'Não foi possível obter sua localização. Ative o GPS e tente novamente.');
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
 
   async function submit() {
     if (sending) return;
@@ -148,6 +164,12 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
                 {(['Delivery', 'Retirada'] as const).map((t) => <Button key={t} variant={form.type === t ? 'default' : 'outline'} onClick={() => set('type', t)}>{t === 'Delivery' ? 'Entrega' : 'Retirada'}</Button>)}
               </div>
               {form.type === 'Delivery' && <div className="grid grid-cols-[1fr_6rem] gap-2">
+                <div className="col-span-2 space-y-2 rounded-lg border border-primary/40 p-3">
+                  <p className="text-sm font-bold">Localização da entrega · obrigatória</p>
+                  <p className="text-xs text-muted-foreground">Ative no endereço onde deseja receber. O ponto será salvo no pedido e compartilhado apenas com a loja e o entregador responsável. Não acompanhamos seus deslocamentos.</p>
+                  <Button type="button" variant="outline" disabled={locating} onClick={captureLocation}>{locating ? 'Obtendo localização…' : hasCatalogLocation(form.address) ? 'Atualizar minha localização' : 'Ativar localização da entrega'}</Button>
+                  {hasCatalogLocation(form.address) && <p role="status" className="text-sm text-success">Localização capturada. Confira também rua, número e bairro.</p>}
+                </div>
                 <input className="field" placeholder="Rua" value={form.address.street} onChange={(e) => setAddr('street', e.target.value)} />
                 <input className="field" placeholder="Número" value={form.address.number} onChange={(e) => setAddr('number', e.target.value)} />
                 <input className="field col-span-2" placeholder="Bairro (Eunápolis)" value={form.address.neighborhood} onChange={(e) => setAddr('neighborhood', e.target.value)} />
@@ -186,7 +208,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
         </div>
         {cart.length > 0 && <div className="space-y-2 border-t border-border p-4">
           {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
-          <Button className="h-12 w-full text-base" disabled={sending || orderingDisabled} onClick={() => void submit()}>{orderingDisabled ? 'Indisponível no momento' : sending ? 'Registrando…' : `Finalizar pedido · ${brl(total)}`}</Button>
+          <Button className="h-12 w-full text-base" disabled={sending || locating || orderingDisabled} onClick={() => void submit()}>{orderingDisabled ? 'Indisponível no momento' : sending ? 'Registrando…' : `Finalizar pedido · ${brl(total)}`}</Button>
         </div>}
       </div>
     </div>

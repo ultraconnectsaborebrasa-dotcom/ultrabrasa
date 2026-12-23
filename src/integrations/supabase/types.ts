@@ -2254,6 +2254,7 @@ export type Database = {
         Returns: undefined
       }
       catalog_daily_drink_allowed: { Args: { p: Json }; Returns: boolean }
+      catalog_delivery_coordinates: { Args: { a: Json }; Returns: Json }
       catalog_place_order: {
         Args: { _client_key: string; _order: Json }
         Returns: Json
