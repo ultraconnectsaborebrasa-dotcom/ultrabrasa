@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Minus, Plus, ShoppingBag, X, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,8 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const locationAttempted = useRef(false);
   const [placed, setPlaced] = useState<PlacedCatalogOrder | null>(null);
   const keyRef = useRef<string | null>(null);
   const total = cartTotal(cart);
@@ -53,6 +55,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
     document.addEventListener('visibilitychange', visible);
     const timer = window.setInterval(restore, 60000);
     try { const f = localStorage.getItem('ub-catalog-customer'); if (f) setForm((x) => { const saved = JSON.parse(f) as Partial<CheckoutForm>; return { ...x, ...saved, address: { ...x.address, ...saved.address, latitude: '', longitude: '' } }; }); } catch { /* ignore */ }
+    setRestored(true);
     return () => { document.removeEventListener('visibilitychange', visible); window.clearInterval(timer); };
   }, []);
 
@@ -60,11 +63,11 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   const setAddr = (k: keyof CheckoutForm['address'], v: string) => { keyRef.current = null; setForm((f) => ({ ...f, address: { ...f.address, [k]: v } })); };
   const qty = (id: string, d: number) => { keyRef.current = null; setCart((c) => c.flatMap((l) => l.productId !== id ? [l] : l.qty + d <= 0 ? [] : [{ ...l, qty: Math.min(99, l.qty + d) }])); };
 
-  function captureLocation() {
+  const captureLocation = useCallback(() => {
     if (!navigator.geolocation) { setError('Este navegador não permite localização. Abra o cardápio no navegador do celular.'); return; }
     setLocating(true); setError(null);
     navigator.geolocation.getCurrentPosition(position => {
-      const address = { ...form.address, latitude: String(position.coords.latitude), longitude: String(position.coords.longitude) };
+      const address = { ...emptyForm.address, latitude: String(position.coords.latitude), longitude: String(position.coords.longitude) };
       setLocating(false);
       if (!hasCatalogLocation(address)) { setError('Não foi possível obter uma localização válida. Tente novamente.'); return; }
       keyRef.current = null;
@@ -73,7 +76,14 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
       setLocating(false);
       setError(failure.code === 1 ? 'Permita a localização nas configurações do navegador para pedir entrega.' : 'Não foi possível obter sua localização. Ative o GPS e tente novamente.');
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!open || form.type !== 'Delivery') { locationAttempted.current = false; return; }
+    if (!restored || !cart.length || orderingDisabled || locationAttempted.current || locating || hasCatalogLocation(form.address)) return;
+    locationAttempted.current = true;
+    captureLocation();
+  }, [open, form.type, form.address, restored, cart.length, orderingDisabled, locating, captureLocation]);
 
   async function submit() {
     if (sending) return;
@@ -166,8 +176,8 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
               {form.type === 'Delivery' && <div className="grid grid-cols-[1fr_6rem] gap-2">
                 <div className="col-span-2 space-y-2 rounded-lg border border-primary/40 p-3">
                   <p className="text-sm font-bold">Localização da entrega · obrigatória</p>
-                  <p className="text-xs text-muted-foreground">Ative no endereço onde deseja receber. O ponto será salvo no pedido e compartilhado apenas com a loja e o entregador responsável. Não acompanhamos seus deslocamentos.</p>
-                  <Button type="button" variant="outline" disabled={locating} onClick={captureLocation}>{locating ? 'Obtendo localização…' : hasCatalogLocation(form.address) ? 'Atualizar minha localização' : 'Ativar localização da entrega'}</Button>
+                  <p className="text-xs text-muted-foreground">Pedimos sua localização automaticamente. Permita o acesso no endereço onde deseja receber. O ponto será salvo no pedido e compartilhado apenas com a loja e o entregador responsável. Não acompanhamos seus deslocamentos.</p>
+                  {locating ? <p role="status" className="text-sm">Obtendo localização… Autorize o acesso no navegador.</p> : <Button type="button" variant="outline" onClick={captureLocation}>{hasCatalogLocation(form.address) ? 'Atualizar minha localização' : 'Tentar localização novamente'}</Button>}
                   {hasCatalogLocation(form.address) && <p role="status" className="text-sm text-success">Localização capturada. Confira também rua, número e bairro.</p>}
                 </div>
                 <input className="field" placeholder="Rua" value={form.address.street} onChange={(e) => setAddr('street', e.target.value)} />
