@@ -1,4 +1,4 @@
-import { fiscalOrderSchema, fiscalReadiness, buildFiscalPayload, fiscalIssueSchema, parseFiscalEmission, parseFiscalConsultation } from './fiscal-issuance';
+import { fiscalOrderSchema, fiscalReadiness, buildFiscalPayload, fiscalIssueSchema, parseFiscalEmission, parseFiscalConsultation, fiscalProviderReason } from './fiscal-issuance';
 import type { FiscalProfile } from './fiscal';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/integrations/supabase/types';
@@ -89,29 +89,44 @@ export async function fiscalAction(orderId: string, userId: string, action: Fisc
     if (claimed.existing) return { issue: fiscalIssueSchema.parse(claimed.issue), errors: [], tokenConfigured: true, file: null };
     // Once claimed, every ambiguous outcome remains reserved: never resend automatically.
     let result = parseFiscalEmission(null,environment,productionIssuer);
+    let reason: string | null = 'Não houve resposta legível do Brasil NFe (conexão, tempo esgotado ou resposta inválida).';
     try {
       const payload = buildFiscalPayload(fiscalOrderSchema.parse(claimed.order), claimed.profiles, environment);
-      result = parseFiscalEmission(await callBrasilNfe('EnviarNotaFiscal', payload, token),environment,productionIssuer);
-    } catch { /* Persist uncertainty without exposing provider bodies or credentials. */ }
+      const raw = await callBrasilNfe('EnviarNotaFiscal', payload, token);
+      result = parseFiscalEmission(raw,environment,productionIssuer);
+      reason = fiscalProviderReason(raw, token);
+    } catch (e) { if (e instanceof FiscalProviderError) reason = e.message; /* Persist uncertainty; only the allowlisted reason is kept, never bodies or credentials. */ }
+    if (result.status !== 'authorized' && reason) result = { ...result, message: `${result.message} ${reason}` };
     const saved = await db.from('order_fiscal_issues').update({ ...result, updated_at: new Date().toISOString() }).eq('id', claimed.issueId).eq('status', 'sending').select(columns).single();
     if (saved.error) throw new Error('Tentativa registrada. Consulte o resultado; não envie novamente.');
     const savedIssue=fiscalIssueSchema.parse(saved.data);
     return { issue:savedIssue, errors:await syncMarker(savedIssue), tokenConfigured: true, file: null };
   }
   if (!token) throw new Error('Token do Brasil NFe não configurado.');
-  let result: ReturnType<typeof parseFiscalConsultation> = null;
-  try { result = parseFiscalConsultation(await callBrasilNfe('ConsultarNotaFiscal', { TipoAmbiente: environment, ModeloDocumento: 65, IdentificadorInterno: issue.reference, RetornarArquivos: true }, token), environment, issue.issuer_cnpj); }
-  catch { throw new Error('Não foi possível consultar o Brasil NFe. A tentativa continua preservada, sem reenvio.'); }
-  if (!result || (issue.status === 'authorized' && !['authorized', 'cancelled'].includes(result.status))) return { issue, errors: ['Brasil NFe ainda não confirmou um novo resultado. Consulte novamente ou confira no painel do emissor.'], tokenConfigured: true, file: null };
+  let raw: unknown;
+  try { raw = await callBrasilNfe('ConsultarNotaFiscal', { TipoAmbiente: environment, ModeloDocumento: 65, IdentificadorInterno: issue.reference, RetornarArquivos: true }, token); }
+  catch (e) { throw new Error(`Não foi possível consultar o Brasil NFe. ${e instanceof FiscalProviderError ? `${e.message} ` : ''}A tentativa continua preservada, sem reenvio.`); }
+  const result = parseFiscalConsultation(raw, environment, issue.issuer_cnpj);
+  if (!result || (issue.status === 'authorized' && !['authorized', 'cancelled'].includes(result.status))) {
+    const reason = fiscalProviderReason(raw, token);
+    let shown = issue;
+    // Record why an unconfirmed attempt has no result. Status, numbers and keys are never changed here.
+    if (reason && (issue.status === 'uncertain' || issue.status === 'sending')) {
+      const noted = await db.from('order_fiscal_issues').update({ message: `Resultado não confirmado. ${reason}`, updated_at: new Date().toISOString() }).eq('id', issue.id).eq('updated_at', issue.updated_at).eq('status', issue.status).select(columns).maybeSingle();
+      if (!noted.error && noted.data) shown = fiscalIssueSchema.parse(noted.data);
+    }
+    return { issue: shown, errors: [reason ?? 'Brasil NFe ainda não confirmou um novo resultado. Consulte novamente ou confira no painel do emissor.'], tokenConfigured: true, file: null };
+  }
   const { xml_base64, document_base64, ...fields } = result;
   const saved = await db.from('order_fiscal_issues').update({ ...fields, ...(xml_base64 ? { xml_base64 } : {}), ...(document_base64 ? { document_base64 } : {}), updated_at: new Date().toISOString() }).eq('id', issue.id).eq('updated_at', issue.updated_at).select(columns).maybeSingle();
   if (saved.error) throw new Error('Falha ao salvar consulta. Não reenvie a nota.');
   const savedIssue=saved.data ? fiscalIssueSchema.parse(saved.data) : issue;
   return { issue:savedIssue, errors:await syncMarker(savedIssue), tokenConfigured: true, file: null };
 }
+export class FiscalProviderError extends Error {}
 export async function callBrasilNfe(endpoint: 'EnviarNotaFiscal' | 'ConsultarNotaFiscal', body: unknown, token: string) {
   const response = await fetch(`https://api.brasilnfe.com.br/services/fiscal/${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Token: token }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000), redirect: 'error' });
-  if (!response.ok) throw new Error('Brasil NFe indisponível.');
+  if (!response.ok) throw new FiscalProviderError(`O Brasil NFe respondeu com erro HTTP ${response.status}.`);
   const text = await response.text();
   if (text.length > 8_000_000) throw new Error('Resposta fiscal excedeu o limite.');
   return JSON.parse(text) as unknown;

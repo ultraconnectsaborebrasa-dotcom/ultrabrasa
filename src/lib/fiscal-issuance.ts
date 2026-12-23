@@ -109,6 +109,25 @@ export function parseFiscalEmission(value: unknown, environment: FiscalEnvironme
     message: authorized ? (environment===1 ? 'NFC-e autorizada em produção pela SEFAZ.' : 'NFC-e autorizada em homologação. Sem valor fiscal.') : rejected ? `SEFAZ rejeitou a nota (código ${nf?.CodStatusRespostaSefaz}). Confira os detalhes no Brasil NFe.` : 'Resultado não confirmado. Consulte antes de qualquer novo envio.',
     xml_base64: authorized && parsed.success ? parsed.data.Base64Xml ?? null : null, document_base64: authorized && parsed.success ? parsed.data.Base64File ?? null : null };
 }
+// Only the provider's documented error list is surfaced, trimmed and capped; raw bodies stay private.
+const providerErrorList = z.object({ erros: z.array(z.object({ codigo: z.unknown().optional(), descricao: z.unknown().optional(), correcao: z.unknown().optional() })).optional() });
+function providerText(value: unknown) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+}
+export function fiscalProviderErrors(value: unknown): string[] {
+  const parsed = providerErrorList.safeParse(value);
+  if (!parsed.success) return [];
+  return [...new Set((parsed.data.erros ?? []).slice(0, 5).map(e => {
+    const code = providerText(e.codigo), text = providerText(e.descricao), fix = providerText(e.correcao);
+    return [code, text].filter(Boolean).join(' — ') + (fix ? ` (Correção: ${fix})` : '');
+  }).filter(Boolean))];
+}
+export function fiscalProviderReason(value: unknown, secret?: string): string | null {
+  const errors = fiscalProviderErrors(value);
+  if (!errors.length) return null;
+  const text = `Motivo informado pelo Brasil NFe: ${errors.join(' | ')}`;
+  return (secret ? text.split(secret).join('[oculto]') : text).slice(0, 700);
+}
 export function parseFiscalConsultation(value: unknown, environment: FiscalEnvironment = 2, expectedIssuer?: string | null) {
   const parsed = z.object({ Encontrada: z.boolean().optional(), Nota: z.object({ Status: z.number().optional(), CodTipoAmbiente: z.number().optional(), Numero: z.union([z.string(), z.number()]).optional(), Chave: z.string().optional(), NumeroProtocolo: z.string().optional(), CodStatusResposta: z.number().optional(), Base64Xml: z.string().optional(), Base64File: z.string().optional() }).optional() }).safeParse(value);
   const note = parsed.success && parsed.data.Encontrada ? parsed.data.Nota : undefined;

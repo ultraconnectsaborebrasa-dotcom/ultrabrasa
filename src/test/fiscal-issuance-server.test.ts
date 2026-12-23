@@ -106,3 +106,32 @@ describe('produção protegida',()=>{
     expect(db.rpc).toHaveBeenLastCalledWith('sync_production_order_invoice',{p_issue_id:'i1'});
   });
 });
+
+describe('motivo informado pelo Brasil NFe', () => {
+  const refused = { erros: [{ codigo: 'BR0001', descricao: 'Token inválido, empresa não foi identificada!', correcao: '' }], avisos: [], status: 2 };
+  beforeEach(() => vi.stubEnv('BRASIL_NFE_TOKEN', 'fixture-only-not-a-real-key'));
+  it('guarda o motivo da recusa no envio sem mudar a situação incerta', async () => {
+    const update = vi.fn().mockImplementation((patch: object) => ({ eq: () => ({ eq: () => ({ select: () => ({ single: () => Promise.resolve({ data: { ...issue, ...patch }, error: null }) }) }) }) }));
+    db.from.mockReturnValueOnce(readChain(null)).mockReturnValue({ update }); db.rpc.mockResolvedValue({ data: validPacket(), error: null });
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(refused))); vi.stubGlobal('fetch', fetch);
+    const r = await fiscalTestAction('o1', 'admin', 'send');
+    expect(r.issue?.status).toBe('uncertain'); expect(fetch).toHaveBeenCalledTimes(1);
+    expect(r.issue?.message).toContain('BR0001 — Token inválido, empresa não foi identificada!');
+  });
+  it('consulta mostra o motivo, registra na tentativa e não reenvia', async () => {
+    const update = vi.fn().mockImplementation((patch: object) => ({ eq: () => ({ eq: () => ({ eq: () => ({ select: () => ({ maybeSingle: () => Promise.resolve({ data: { ...issue, ...patch }, error: null }) }) }) }) }) }));
+    db.from.mockReturnValueOnce(readChain(issue)).mockReturnValue({ update });
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(refused))); vi.stubGlobal('fetch', fetch);
+    const r = await fiscalTestAction('o1', 'admin', 'consult');
+    expect(r.errors).toEqual(['Motivo informado pelo Brasil NFe: BR0001 — Token inválido, empresa não foi identificada!']);
+    expect(r.issue?.status).toBe('uncertain'); expect(r.issue?.message).toContain('BR0001');
+    expect(fetch).toHaveBeenCalledTimes(1); expect(String(fetch.mock.calls[0]?.[0])).toContain('ConsultarNotaFiscal');
+    expect(update).toHaveBeenCalledWith(expect.not.objectContaining({ status: expect.anything() })); expect(db.rpc).not.toHaveBeenCalled();
+  });
+  it('nunca devolve a chave de acesso do emissor dentro do motivo', async () => {
+    db.from.mockReturnValueOnce(readChain({ ...issue, status: 'rejected' }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ erros: [{ codigo: 'X', descricao: 'chave fixture-only-not-a-real-key recusada' }] }))));
+    const r = await fiscalTestAction('o1', 'admin', 'consult');
+    expect(r.errors.join()).not.toContain('fixture-only-not-a-real-key'); expect(r.errors.join()).toContain('[oculto]');
+  });
+});
