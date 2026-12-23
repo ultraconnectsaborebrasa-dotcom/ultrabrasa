@@ -1373,6 +1373,13 @@
       "when": 1798000874577,
       "tag": "0195_harden_public_catalog_order_and_marmita_count",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1798000874578,
+      "tag": "0196_enable_nfce_production",
+      "breakpoints": true
     }
   ]
 }

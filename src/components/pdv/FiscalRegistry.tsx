@@ -52,7 +52,7 @@ export function FiscalRegistry() {
     void client.invalidateQueries({ queryKey: ['fiscal-profiles'] }); void client.invalidateQueries({ queryKey: ['fiscal-history'] });
   }
   async function applyApproved() {
-    if (!await confirmAction('Aplicar os códigos aprovados pelo contador aos produtos identificados de forma única no cadastro? Revendas sem origem confirmada ficarão pendentes. Não libera produção.', 'Aplicar tabela fiscal')) return;
+    if (!await confirmAction('Aplicar os códigos aprovados pelo contador aos produtos identificados de forma única no cadastro? Revendas sem origem confirmada ficarão pendentes. O envio de nota real exige homologação autorizada e confirmação da venda.', 'Aplicar tabela fiscal')) return;
     setBusy(true); setImportResult(null);
     try {
       const { data, error } = await supabase.rpc('apply_ultrabrasa_fiscal_20261223');
@@ -65,11 +65,11 @@ export function FiscalRegistry() {
   }
   const set = (patch: Partial<FiscalProfile>) => setEdit(e => e && { ...e, ...patch });
   return <section aria-label="Cadastro fiscal dos produtos" className="space-y-4">
-    <details className="rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Emitir e consultar notas fiscais de teste</summary><div className="mt-4"><FiscalIssuancePanel /></div></details>
+    <details className="rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Emitir e consultar notas fiscais (homologação e produção)</summary><div className="mt-4"><FiscalIssuancePanel /></div></details>
     <div className="rounded-xl border bg-amber-50 p-4 text-sm text-amber-950">Os códigos fiscais são <b>provisórios</b> até o contador conferir. Somente produtos marcados como <b>Validado pelo contador</b> poderão ter nota emitida. Este cadastro não altera estoque, vendas, caixa ou pedidos.</div>
     <div className="rounded-xl border p-4 space-y-2">
       <Button disabled={busy} onClick={applyApproved}>Aplicar tabela fiscal aprovada em 23/12/2026</Button>
-      <p className="text-xs text-muted-foreground">Ação de administrador. Importação auditada, sem alterar o estoque ou habilitar a emissão em produção.</p>
+      <p className="text-xs text-muted-foreground">Ação de administrador. Importação auditada, sem alterar o estoque ou transmitir notas reais.</p>
       {importResult && <div role="status" className="text-sm space-y-1"><p>{importResult.matched} de {importResult.expected} produtos identificados.</p>{importResult.unmatched.map(p => <p key={p.name}>{p.name}: {p.reason}</p>)}{importResult.pendingOrigin.length > 0 && <p>Confirmar origem: {importResult.pendingOrigin.join(', ')}</p>}</div>}
     </div>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -101,7 +101,7 @@ export function FiscalRegistry() {
           <label className="text-sm">CSOSN<input className={input} inputMode="numeric" value={edit.csosn ?? ''} onChange={e => set({ csosn: e.target.value })} placeholder="3 dígitos" /></label>
         </div>
         <div className="grid grid-cols-2 gap-3"><label className="text-sm">CST PIS<input aria-label="CST PIS" className={input} inputMode="numeric" maxLength={2} value={edit.pis_cst ?? ''} onChange={e => set({ pis_cst: e.target.value })} placeholder="Conferir com contador" /></label><label className="text-sm">CST COFINS<input aria-label="CST COFINS" className={input} inputMode="numeric" maxLength={2} value={edit.cofins_cst ?? ''} onChange={e => set({ cofins_cst: e.target.value })} placeholder="Conferir com contador" /></label></div>
-        <p className="text-xs text-muted-foreground">Não copie códigos de outro produto. Emissão inicial somente em homologação; tributações com alíquotas, crédito ou ST precisam de configuração complementar.</p>
+        <p className="text-xs text-muted-foreground">Não copie códigos de outro produto. A produção exige homologação autorizada; tributações com alíquotas, crédito ou ST precisam de configuração complementar.</p>
         <label className="block text-sm">Situação<select className={input} value={edit.status} onChange={e => set({ status: e.target.value as FiscalStatus })}>{(Object.keys(FISCAL_STATUS_LABELS) as FiscalStatus[]).map(s => <option key={s} value={s}>{FISCAL_STATUS_LABELS[s]}</option>)}</select></label>
         <label className="block text-sm">Observações<textarea className="w-full rounded-md border bg-background p-2 text-sm" rows={2} value={edit.notes} onChange={e => set({ notes: e.target.value })} /></label>
         <label className="block text-sm">Motivo da alteração<input className={input} value={reason} onChange={e => setReason(e.target.value)} placeholder="Ex.: conferido pelo contador" /></label>
@@ -116,3 +116,4 @@ export function FiscalRegistry() {
       </div></div>}
   </section>;
 }
+

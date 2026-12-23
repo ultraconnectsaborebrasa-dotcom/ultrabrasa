@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { canIssueInvoice, type FiscalProfile } from './fiscal';
+import { currentFiscalDay, fiscalReference, matchesProductionAuthorization, type FiscalEnvironment } from './fiscal-production';
 import { allocateCents, isFiscalCombo } from './fiscal-combos';
 
 export const fiscalOrderSchema = z.object({
-  id: z.string(), number: z.number(), customer: z.string().default(''), type: z.string(),
+  id: z.string(), number: z.number(), createdAt: z.number().optional(), customer: z.string().default(''), type: z.string(),
   status: z.string(), paymentStatus: z.string().optional(), balanceDue: z.number().nullable().optional(), refundDue: z.number().nullable().optional(),
   discount: z.number().default(0), fee: z.number().default(0), extraFee: z.number().default(0), serviceAmount: z.number().default(0),
   items: z.array(z.object({ productId: z.string(), name: z.string(), qty: z.number().positive(), price: z.number().positive() })).min(1),
@@ -13,7 +14,7 @@ export const fiscalOrderSchema = z.object({
 });
 export type FiscalOrder = z.infer<typeof fiscalOrderSchema>;
 export const fiscalIssueSchema = z.object({
-  id: z.string(), order_id: z.string(), reference: z.string(), environment: z.literal(2),
+  id: z.string(), order_id: z.string(), reference: z.string(), environment: z.union([z.literal(1), z.literal(2)]), issuer_cnpj: z.string().nullable().optional(),
   status: z.enum(['sending', 'authorized', 'rejected', 'uncertain', 'cancelled', 'denied']),
   number: z.string().nullable(), access_key: z.string().nullable(), protocol: z.string().nullable(),
   sefaz_code: z.number().nullable(), message: z.string(), updated_at: z.string(),
@@ -22,14 +23,19 @@ export type FiscalIssue = z.infer<typeof fiscalIssueSchema>;
 export const fiscalCandidateSchema = z.object({ id: z.string(), number: z.number(), customer: z.string().nullable(), createdAt: z.number(), requested: z.boolean() });
 export type FiscalCandidate = z.infer<typeof fiscalCandidateSchema>;
 export const issueLabels: Record<FiscalIssue['status'], string> = {
-  sending: 'Enviada · consultar resultado', authorized: 'Autorizada em teste', rejected: 'Rejeitada em teste', uncertain: 'Resultado não confirmado · consultar', cancelled: 'Cancelada em teste', denied: 'Uso denegado em teste',
+  sending: 'Enviada · consultar resultado', authorized: 'Autorizada pela SEFAZ', rejected: 'Rejeitada pela SEFAZ', uncertain: 'Resultado não confirmado · consultar', cancelled: 'Cancelada', denied: 'Uso denegado',
 };
 // CST 99 is other operations, not exemption. For the approved CRT 1 context,
 // send zero base/rate (Portal NF-e, Orientação de Preenchimento v2.02, p.20).
 const supportedPisCofinsCodes = ['04', '06', '07', '08', '09', '99'];
-export function fiscalReadiness(order: FiscalOrder, profiles: FiscalProfile[]): string[] {
+export function fiscalReadiness(order: FiscalOrder, profiles: FiscalProfile[], environment: FiscalEnvironment = 2): string[] {
   const errors: string[] = [];
   if (order.status === 'cancelado' || order.paymentStatus !== 'pago' || (order.balanceDue ?? 0) > 0 || (order.refundDue ?? 0) > 0) errors.push('Conclua o recebimento e as diferenças do pedido antes de emitir.');
+  if (environment===1) {
+    if (!currentFiscalDay(order.createdAt)) errors.push('Produção: selecione uma venda de hoje. Vendas anteriores exigem tratamento fiscal específico.');
+    if ((order.invoice?.document ?? '').replace(/\D/g,'').length===14) errors.push('Este fluxo de NFC-e em produção aceita consumidor pessoa física. Para compra com CNPJ, encaminhe ao fluxo de NF-e com o contador.');
+    if (order.invoice?.document && !order.customer.trim()) errors.push('Informe o nome verdadeiro do consumidor identificado.');
+  }
   if (order.invoice?.issued) errors.push('Pedido marcado como já emitido. Confira a nota existente.');
   for (const item of order.items) {
     const p = profiles.find(f => f.product_id === item.productId);
@@ -62,8 +68,8 @@ export function validFiscalDocument(value: string): boolean {
   return [12, 13].every(n => { const rem = digits.slice(0, n).reduce((s, v, i) => s + v * ((n - i - 1) % 8 + 2), 0) % 11; return (rem < 2 ? 0 : 11 - rem) === digits[n]; });
 }
 const paymentCodes: Record<string, string> = { Dinheiro: '01', Crédito: '03', Débito: '04', Pix: '17', 'Vale-refeição': '11', 'Descontar de funcionário': '99' };
-export function buildFiscalTestPayload(order: FiscalOrder, profiles: FiscalProfile[]) {
-  const errors = fiscalReadiness(order, profiles);
+export function buildFiscalPayload(order: FiscalOrder, profiles: FiscalProfile[], environment: FiscalEnvironment = 2) {
+  const errors = fiscalReadiness(order, profiles, environment);
   if (errors.length) throw new Error(errors.join('\n'));
   const gross = order.items.map(i => Math.round(i.price * i.qty * 100));
   const subtotal = gross.reduce((s, v) => s + v, 0);
@@ -74,10 +80,10 @@ export function buildFiscalTestPayload(order: FiscalOrder, profiles: FiscalProfi
   // Municipality source: https://cidades.ibge.gov.br/brasil/ba/eunapolis (2910727).
   const address = order.type === 'Delivery' && order.delivery ? { Cep: order.delivery.address.postalCode.replace(/\D/g, ''), Logradouro: order.delivery.address.street, Numero: order.delivery.address.number, Bairro: order.delivery.address.neighborhood, Complemento: order.delivery.address.complement, CodMunicipio: '2910727', Municipio: 'Eunápolis', Uf: 'BA', CodPais: 1058, Pais: 'BRASIL' } : null;
   return {
-    TipoAmbiente: 2, ModeloDocumento: 65, Finalidade: 1, NaturezaOperacao: 'Venda ao consumidor',
+    TipoAmbiente: environment, ModeloDocumento: 65, Finalidade: 1, NaturezaOperacao: 'Venda ao consumidor',
     ConsumidorFinal: true, IndicadorPresenca: order.type === 'Delivery' ? 4 : 1,
-    IdentificadorInterno: `ultrabrasa-homolog-${order.id}`,
-    ...(order.invoice?.document ? { Cliente: { CpfCnpj: order.invoice.document.replace(/\D/g, ''), NmCliente: 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL', IndicadorIe: 9, ...(address ? { Endereco: address } : {}) } } : {}),
+    IdentificadorInterno: fiscalReference(order.id, environment),
+    ...(order.invoice?.document ? { Cliente: { CpfCnpj: order.invoice.document.replace(/\D/g, ''), NmCliente: environment===2 ? 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL' : order.customer.trim(), IndicadorIe: 9, ...(address ? { Endereco: address } : {}) } } : {}),
     ...(address ? { Entrega: { CpfCnpj: order.invoice!.document!.replace(/\D/g, ''), Nome: order.customer || 'Consumidor', Endereco: address } } : {}),
     Produtos: order.items.map((i, index) => {
       const p = profiles.find(f => f.product_id === i.productId)!;
@@ -90,23 +96,26 @@ export function buildFiscalTestPayload(order: FiscalOrder, profiles: FiscalProfi
     ValorTotal: (subtotal - Math.round(order.discount * 100) + Math.round(order.fee * 100) + Math.round(order.serviceAmount * 100)) / 100,
   };
 }
+export function buildFiscalTestPayload(order: FiscalOrder, profiles: FiscalProfile[]) { return buildFiscalPayload(order, profiles, 2); }
 const emissionResponse = z.object({ ReturnNF: z.object({ Ok: z.boolean().optional(), CodTipoAmbiente: z.number().optional(), CodStatusRespostaSefaz: z.number().optional(), Numero: z.union([z.string(), z.number()]).optional(), ChaveNF: z.string().optional(), NumeroProtocolo: z.string().optional() }).optional(), Base64Xml: z.string().optional(), Base64File: z.string().optional() });
-export function parseFiscalEmission(value: unknown) {
+export function parseFiscalEmission(value: unknown, environment: FiscalEnvironment = 2, expectedIssuer?: string | null) {
   const parsed = emissionResponse.safeParse(value);
   const nf = parsed.success ? parsed.data.ReturnNF : undefined;
-  const authorized = nf?.Ok === true && nf.CodTipoAmbiente === 2 && [100, 150].includes(nf.CodStatusRespostaSefaz ?? 0) && /^\d{44}$/.test(nf.ChaveNF ?? '') && !!nf.NumeroProtocolo;
-  const rejected = !authorized && nf?.Ok === false && nf.CodTipoAmbiente === 2 && (nf.CodStatusRespostaSefaz ?? 0) > 0 && ![100, 150].includes(nf.CodStatusRespostaSefaz ?? 0);
+  const authorized = nf?.Ok === true && nf.CodTipoAmbiente === environment && [100, 150].includes(nf.CodStatusRespostaSefaz ?? 0) && /^\d{44}$/.test(nf.ChaveNF ?? '') && !!nf.NumeroProtocolo && (environment===2 || matchesProductionAuthorization(nf.ChaveNF,nf.NumeroProtocolo,nf.Numero,expectedIssuer));
+  const rejected = !authorized && nf?.Ok === false && nf.CodTipoAmbiente === environment && (nf.CodStatusRespostaSefaz ?? 0) > 0 && ![100, 150].includes(nf.CodStatusRespostaSefaz ?? 0);
   return { status: authorized ? 'authorized' as const : rejected ? 'rejected' as const : 'uncertain' as const,
     number: authorized ? String(nf?.Numero ?? '') : null, access_key: authorized ? nf?.ChaveNF ?? null : null, protocol: authorized ? nf?.NumeroProtocolo ?? null : null,
     sefaz_code: nf?.CodStatusRespostaSefaz ?? null,
-    message: authorized ? 'NFC-e autorizada em homologação. Sem valor fiscal.' : rejected ? `SEFAZ rejeitou a nota de teste (código ${nf?.CodStatusRespostaSefaz}). Confira os detalhes no Brasil NFe.` : 'Resultado não confirmado. Consulte antes de qualquer novo envio.',
+    message: authorized ? (environment===1 ? 'NFC-e autorizada em produção pela SEFAZ.' : 'NFC-e autorizada em homologação. Sem valor fiscal.') : rejected ? `SEFAZ rejeitou a nota (código ${nf?.CodStatusRespostaSefaz}). Confira os detalhes no Brasil NFe.` : 'Resultado não confirmado. Consulte antes de qualquer novo envio.',
     xml_base64: authorized && parsed.success ? parsed.data.Base64Xml ?? null : null, document_base64: authorized && parsed.success ? parsed.data.Base64File ?? null : null };
 }
-export function parseFiscalConsultation(value: unknown) {
+export function parseFiscalConsultation(value: unknown, environment: FiscalEnvironment = 2, expectedIssuer?: string | null) {
   const parsed = z.object({ Encontrada: z.boolean().optional(), Nota: z.object({ Status: z.number().optional(), CodTipoAmbiente: z.number().optional(), Numero: z.union([z.string(), z.number()]).optional(), Chave: z.string().optional(), NumeroProtocolo: z.string().optional(), CodStatusResposta: z.number().optional(), Base64Xml: z.string().optional(), Base64File: z.string().optional() }).optional() }).safeParse(value);
   const note = parsed.success && parsed.data.Encontrada ? parsed.data.Nota : undefined;
-  if (!note || note.CodTipoAmbiente !== 2) return null;
-  if (note.Status === 1) return parseFiscalEmission({ ReturnNF: { Ok: true, CodTipoAmbiente: 2, CodStatusRespostaSefaz: note.CodStatusResposta, Numero: note.Numero, ChaveNF: note.Chave, NumeroProtocolo: note.NumeroProtocolo }, Base64Xml: note.Base64Xml, Base64File: note.Base64File });
+  if (!note || note.CodTipoAmbiente !== environment) return null;
+  if (note.Status === 1) return parseFiscalEmission({ ReturnNF: { Ok: true, CodTipoAmbiente: environment, CodStatusRespostaSefaz: note.CodStatusResposta, Numero: note.Numero, ChaveNF: note.Chave, NumeroProtocolo: note.NumeroProtocolo }, Base64Xml: note.Base64Xml, Base64File: note.Base64File }, environment, expectedIssuer);
   if (![2, 3, 4].includes(note.Status ?? 0)) return null;
-  return { status: note.Status === 2 ? 'cancelled' as const : note.Status === 4 ? 'denied' as const : 'rejected' as const, number: String(note.Numero ?? ''), access_key: note.Chave ?? null, protocol: note.NumeroProtocolo ?? null, sefaz_code: note.CodStatusResposta ?? null, message: 'Situação de teste atualizada. Confira os detalhes no Brasil NFe.', xml_base64: null, document_base64: null };
+  if (environment===1 && note.Chave && !matchesProductionAuthorization(note.Chave,note.NumeroProtocolo,note.Numero,expectedIssuer)) return null;
+  return { status: note.Status === 2 ? 'cancelled' as const : note.Status === 4 ? 'denied' as const : 'rejected' as const, number: String(note.Numero ?? ''), access_key: note.Chave ?? null, protocol: note.NumeroProtocolo ?? null, sefaz_code: note.CodStatusResposta ?? null, message: 'Situação fiscal atualizada. Confira os detalhes no Brasil NFe.', xml_base64: null, document_base64: null };
 }
+
