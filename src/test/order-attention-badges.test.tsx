@@ -22,4 +22,14 @@ describe('avisos visíveis da comanda', () => {
     const { container } = render(<OrderAttentionBadges note="   " items={[{ name: 'Água', qty: 1, note: ' ' }]} />);
     expect(container).toBeEmptyDOMElement();
   });
+  it('não trata origem do robô e pagamento como observação', () => {
+    const { container } = render(<OrderAttentionBadges note="Origem: BOT AUTOMÁTICO · Pagamento: Pix — aguardando pagamento" items={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+  it('destaca instruções reais junto dos metadados sem mostrar a origem no aviso', () => {
+    render(<OrderAttentionBadges note="Origem: BOT AUTOMÁTICO · Levar maquininha · Pagamento: Cartão" items={[{ name: 'Hambúrguer', qty: 1, note: 'Sem cebola' }]} />);
+    expect(screen.getByText('Tem observação')).toBeVisible();
+    expect(screen.getByText('Levar maquininha · Hambúrguer: Sem cebola')).toBeVisible();
+    expect(screen.queryByText(/Origem:/)).toBeNull();
+  });
 });

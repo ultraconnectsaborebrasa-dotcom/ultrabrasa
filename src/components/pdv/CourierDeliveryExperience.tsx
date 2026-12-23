@@ -200,7 +200,7 @@ export function CourierDeliveryExperience({
             </button>
 
             <OrderAttentionBadges note={selectedStop.note} items={selectedStop.items} className="mt-4" />
-            {selectedStop.note && <p className="mt-3 rounded-lg border-l-4 border-warning bg-warning/10 p-3 text-sm font-semibold text-warning">Observação: {selectedStop.note}</p>}
+
             {softDrinkItems(selectedStop.items).length > 0 && <div role="status" className="mt-4 border-l-4 border-warning bg-warning/10 p-3 text-warning"><b className="block">Tem refrigerante · não esqueça de levar</b><ul className="mt-1 text-sm">{softDrinkItems(selectedStop.items).map((item, index) => <li key={index}>{item.qty}× {item.name}</li>)}</ul></div>}
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PackageCheck size={14} /> Itens do pedido</p><ul className="mt-2 space-y-1 text-sm">{selectedStop.items.map((item, index) => <li key={index}><b>{item.qty}×</b> {item.name}{item.note && <span className="block text-xs text-muted-foreground">{item.note}</span>}</li>)}</ul></div>

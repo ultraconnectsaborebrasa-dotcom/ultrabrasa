@@ -31,6 +31,8 @@ import { WhatsAppOrderConversation } from '@/components/pdv/WhatsAppOrderConvers
 import { registerWhatsAppOpener } from '@/lib/whatsapp-open';
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { deliverySearch?: string } =>
+    typeof search['deliverySearch'] === 'string' && search['deliverySearch'] ? { deliverySearch: search['deliverySearch'] } : {},
   head: () => ({
     meta: [
       { title: "Ultraconnect Sabor e Brasa — PDV" },

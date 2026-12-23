@@ -131,7 +131,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
             <ul>{stop.items.map((item, itemIndex) => <li key={itemIndex}>{item.qty}× {item.name}{item.note && <span className="block text-xs text-muted-foreground">{item.note}</span>}</li>)}</ul>
             {stop.total !== null && <div className="sm:text-right"><p>{stop.payment_method} · {stop.payment_status === 'Pendente' ? 'a receber' : stop.payment_status ?? 'informado'}</p><p className="font-semibold">{brl(stop.due ?? 0)} <span className="font-normal text-muted-foreground">de {brl(stop.total)}</span></p>{(stop.change ?? 0) > 0 && <p className="text-xs text-muted-foreground">Troco: {brl(stop.change ?? 0)}</p>}</div>}
           </div>
-          {stop.note && <p className="mt-3 rounded bg-warning/10 p-2 text-sm font-semibold text-warning">Observação: {stop.note}</p>}
+
           {stop.problem && <p className="mt-3 text-sm text-destructive">Problema: {stop.problem}</p>}
           {stop.arrived_at && canFinishDelivery(stop.status) && <p className="mt-2 text-xs text-primary">Chegada confirmada em {new Date(stop.arrived_at).toLocaleString('pt-BR')}</p>}
           {stop.delivered_at && <p className="mt-2 text-xs text-success">Entregue em {new Date(stop.delivered_at).toLocaleString('pt-BR')}</p>}

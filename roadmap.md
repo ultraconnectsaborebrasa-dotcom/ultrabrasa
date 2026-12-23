@@ -1,3 +1,8 @@
+## Observações reais e busca de entregas
+- [x] Separar metadados automáticos e destacar instruções reais em todas as comandas.
+- [x] Busca direta em Rotas por cliente, endereço, telefone e pedido, incluindo concluídas e responsável.
+- [x] 48 testes aprovados; busca por nome, endereço, telefone e pedido, concluída com motoboy e observações reais conferidas no navegador com respostas simuladas, sem gravações.
+
 ## Confirmação duplicada no WhatsApp
 - [x] Identificar duas confirmações do mesmo pedido pelos caminhos PDV e aceite do WhatsApp.
 - [x] Aplicar trava única por pedido antes de criar a confirmação e a chave Pix, preservando mensagens manuais e histórico.

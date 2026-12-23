@@ -33,7 +33,7 @@ export function CourierDeliveryHistory({ deliveries, routes }: { deliveries: Del
         <ChevronDown size={18} className="mt-2 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="mt-4 space-y-3 border-t pt-4 text-sm">
-        {delivery.note && <p className="rounded bg-warning/10 p-2 font-semibold text-warning">Observação: {delivery.note}</p>}
+
         <div className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0 text-primary" /><div><b className="block text-xs text-muted-foreground">Endereço</b><p className="mt-1 break-words">{addressText(delivery.address)}</p>{delivery.address.reference && <p className="mt-1 text-xs text-muted-foreground">Referência: {delivery.address.reference}</p>}</div></div>
         <div className="flex items-start gap-2"><PackageCheck size={16} className="mt-0.5 shrink-0 text-primary" /><div className="min-w-0 flex-1"><b className="block text-xs text-muted-foreground">Itens entregues</b><ul className="mt-1 space-y-1">{delivery.items.map((item, index) => <li key={index}>{item.qty}× {item.name}{item.note && <span className="block text-xs text-muted-foreground">Obs.: {item.note}</span>}</li>)}</ul></div></div>
         <div className="grid gap-2 rounded-lg bg-muted/50 p-3 text-xs sm:grid-cols-3"><span>Saída: <b>{delivery.departed_at ? formatCourierDeliveryDateTime(delivery.departed_at) : 'Não registrada'}</b></span><span>Chegada: <b>{delivery.arrived_at ? formatCourierDeliveryDateTime(delivery.arrived_at) : 'Não registrada'}</b></span><span>Conclusão: <b>{formatCourierDeliveryDateTime(delivery.delivered_at)}</b></span></div>
