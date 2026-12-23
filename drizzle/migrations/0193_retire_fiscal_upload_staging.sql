@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.fiscal_upload_20261223 IS 'DEPRECATED: completed private import from owner workbook on 2026-12-23. Retained only for unresolved combo, duplicate-name and supply-type review; no app-role grants or policies.';

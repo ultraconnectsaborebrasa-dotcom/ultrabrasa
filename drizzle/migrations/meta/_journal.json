@@ -1345,6 +1345,20 @@
       "when": 1797990899981,
       "tag": "0191_payment_actor_receipt_close_cashier_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797999776043,
+      "tag": "0192_stage_ultrabrasa_fiscal_upload",
+      "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797999835625,
+      "tag": "0193_retire_fiscal_upload_staging",
+      "breakpoints": true
     }
   ]
 }

@@ -1080,6 +1080,49 @@ export type Database = {
         }
         Relationships: []
       }
+      fiscal_upload_20261223: {
+        Row: {
+          cest: string | null
+          cfop: string | null
+          cofins_cst: string | null
+          csosn: string | null
+          evidence: string | null
+          fiscal_status: string | null
+          ncm: string | null
+          pis_cst: string | null
+          product_name: string
+          review_notes: string | null
+          supply_type: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cest?: string | null
+          cfop?: string | null
+          cofins_cst?: string | null
+          csosn?: string | null
+          evidence?: string | null
+          fiscal_status?: string | null
+          ncm?: string | null
+          pis_cst?: string | null
+          product_name: string
+          review_notes?: string | null
+          supply_type?: string | null
+        }
+        Update: {
+          cest?: string | null
+          cfop?: string | null
+          cofins_cst?: string | null
+          csosn?: string | null
+          evidence?: string | null
+          fiscal_status?: string | null
+          ncm?: string | null
+          pis_cst?: string | null
+          product_name?: string
+          review_notes?: string | null
+          supply_type?: string | null
+        }
+        Relationships: []
+      }
       kitchen_order_numbers: {
         Row: {
           created_at: string

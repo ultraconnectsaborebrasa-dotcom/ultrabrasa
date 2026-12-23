@@ -1,0 +1,3 @@
+CREATE TABLE public.fiscal_upload_20261223 (product_name text PRIMARY KEY, supply_type text, ncm text, cfop text, csosn text, pis_cst text, cofins_cst text, cest text, review_notes text, evidence text, fiscal_status text);
+ALTER TABLE public.fiscal_upload_20261223 ENABLE ROW LEVEL SECURITY;
+COMMENT ON TABLE public.fiscal_upload_20261223 IS 'Private staging for owner-supplied fiscal workbook; no app-role grants or policies by design.';
