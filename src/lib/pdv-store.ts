@@ -17,7 +17,7 @@ export type Product = {
 };
 export type CartItem = { uid: string; productId: string; name: string; price: number; qty: number; note: string };
 export type OrderType = "Balcão" | "Mesa" | "Retirada" | "Delivery";
-export type Payment = { method: string; amount: number; receiptId?: string; origin?: string; verification?: 'unverified'|'confirmed'|'bank_confirmed' };
+export type Payment = { method: string; amount: number; receiptId?: string; origin?: string; verification?: 'unverified'|'confirmed'|'bank_confirmed'; at?: number; by?: string; byName?: string; confirmedByName?: string };
 export type OrderStatus = "aberta" | "cozinha" | "pronto" | "entrega" | "entregue" | "retirado" | "pago" | "cancelado";
 export type Order = {
   id: string;
@@ -43,6 +43,9 @@ export type Order = {
   refundDue?: number | null | undefined;
   sellerId?: string;
   sellerName?: string;
+  cashierId?: string;
+  paidBy?: string;
+  paidByName?: string;
   serviceAmount?: number;
   tableNumber?: number | undefined;
   source?: 'mobile' | 'desktop' | 'catalog';

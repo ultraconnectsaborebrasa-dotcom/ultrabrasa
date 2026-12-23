@@ -9,7 +9,7 @@ import {
 } from "@/lib/pdv-store";
 import { EditProduct } from "./EditProduct";
 import { SalesHistory } from "./SalesHistory";
-import { paidSalesSince, received, summarizeSales } from '@/lib/sales-history';
+import { paidSalesSince, received, summarizeSales, summarizeShifts } from '@/lib/sales-history';
 import { kitchenTone } from "@/lib/pdv-settings";
 import { tableLabel } from '@/lib/pdv-tables';
 import { Button } from '@/components/ui/button';
@@ -242,6 +242,7 @@ export function CashView() {
         <Kpi k="Lucro bruto estimado" v={brl(revenue - cmv)} sub={revenue ? `${(((revenue - cmv) / revenue) * 100).toFixed(0)}% de margem` : ""} />
         <Kpi k="Dinheiro esperado na gaveta" v={brl(expectedCash)} />
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">{summarizeShifts(paidOrders).map(s => <Kpi key={s.shift} k={`Turno · ${s.label}`} v={brl(s.revenue)} sub={`${s.count} vendas pagas`} />)}</div>
       <div className="rounded-2xl border bg-card p-4">
         <div className="mb-2 flex justify-between text-sm"><span>Meta do dia</span><span className="font-mono">{brl(revenue)} / {brl(settings.dailyGoal)}</span></div>
         <div className="h-3 overflow-hidden rounded-full bg-background"><div className="h-full bg-ember-gradient transition-all" style={{ width: `${goalPct}%` }} /></div>

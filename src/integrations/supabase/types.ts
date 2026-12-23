@@ -14,6 +14,43 @@ export type Database = {
   }
   public: {
     Tables: {
+      cashier_sessions: {
+        Row: {
+          abandoned: boolean
+          closed_at: string | null
+          closing_amount: number | null
+          id: string
+          opened_at: string
+          opening_amount: number
+          shift_code: string
+          user_id: string
+          user_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          abandoned?: boolean
+          closed_at?: string | null
+          closing_amount?: number | null
+          id?: string
+          opened_at?: string
+          opening_amount: number
+          shift_code: string
+          user_id: string
+          user_name: string
+        }
+        Update: {
+          abandoned?: boolean
+          closed_at?: string | null
+          closing_amount?: number | null
+          id?: string
+          opened_at?: string
+          opening_amount?: number
+          shift_code?: string
+          user_id?: string
+          user_name?: string
+        }
+        Relationships: []
+      }
       catalog_products: {
         Row: {
           description: string
@@ -2253,6 +2290,10 @@ export type Database = {
         Args: { order_id: string }
         Returns: undefined
       }
+      cashier_session_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       catalog_daily_drink_allowed: { Args: { p: Json }; Returns: boolean }
       catalog_delivery_coordinates: { Args: { a: Json }; Returns: Json }
       catalog_place_order: {
@@ -2264,6 +2305,7 @@ export type Database = {
         Args: { p_action: string; p_shift: string }
         Returns: undefined
       }
+      close_cashier_session: { Args: { p_amount: number }; Returns: boolean }
       close_pdv_order: {
         Args: { _id: string; _reason: string }
         Returns: undefined
@@ -2438,6 +2480,10 @@ export type Database = {
         Returns: undefined
       }
       normalize_phone: { Args: { _raw: string }; Returns: string }
+      open_cashier_session: {
+        Args: { p_amount: number; p_shift: string }
+        Returns: Json
+      }
       open_kitchen_shift: {
         Args: { p_code: string; p_expected?: string }
         Returns: Json

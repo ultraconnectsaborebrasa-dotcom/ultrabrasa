@@ -33,3 +33,6 @@
 - Automatic WhatsApp jobs and keyword-flow steps check persisted same-turn confirmation across Brazilian phone aliases before interpreting and sending; this prevents duplicate ordering after attendance resets without merging histories or blocking manual staff replies.
 
 - Courier direct sales run through one locked idempotent RPC that derives price from the PDV product, creates a settled non-Delivery order, and decrements courier and PDV stock together; settlement reads them from their own ledger so delivery sync and receipt-answer guards stay untouched.
+
+- "Quem deu baixa" comes from a pdv_state trigger that stamps only newly added payments with the authenticated user, so every payment path is covered without touching amounts or stages; closing a paid order's same-phone pending receipt happens in the existing paid-order trigger and never creates a payment.
+- Cashier blind counts live in an RPC-only table readable by admins; the cashier screen never receives amounts, and expected cash is derived on the admin side from payments stamped by that user.

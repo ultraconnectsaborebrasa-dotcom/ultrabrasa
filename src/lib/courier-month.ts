@@ -29,9 +29,17 @@ export function courierWeekEnd(start: string) {
   date.setUTCDate(date.getUTCDate() + 6);
   return date.toISOString().slice(0, 10);
 }
-export function courierPayrollPeriod(mode: 'week' | 'month', day: string, month: string) {
+export type CourierPayrollMode = 'week' | 'fortnight' | 'month';
+const monthEnd = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0, 12)).toISOString().slice(0, 10);
+// Quinzena: dias 1 a 15 e dia 16 ao último dia do mês do dia escolhido.
+export function courierFortnight(day: string) {
+  const month = day.slice(0, 7);
+  return Number(day.slice(8, 10)) <= 15 ? { start: `${month}-01`, end: `${month}-15` } : { start: `${month}-16`, end: monthEnd(month) };
+}
+export function courierPayrollPeriod(mode: CourierPayrollMode, day: string, month: string) {
+  if (mode === 'fortnight') { const period = courierFortnight(day); return { ...period, months: [day.slice(0, 7)] }; }
   const start = mode === 'week' ? courierWeekStart(day) : `${month}-01`;
-  const end = mode === 'week' ? courierWeekEnd(start) : new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0, 12)).toISOString().slice(0, 10);
+  const end = mode === 'week' ? courierWeekEnd(start) : monthEnd(month);
   return { start, end, months: [...new Set([start.slice(0, 7), end.slice(0, 7)])] };
 }
 export function courierMoneyInput(value: string) {

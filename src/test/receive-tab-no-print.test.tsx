@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OrdersView } from '@/components/pdv/Views';
 import { setState, type Order } from '@/lib/pdv-store';
 
@@ -39,7 +40,7 @@ describe('baixa na aba Receber', () => {
   });
 
   it('registra pagamento Pix sem acionar a impressora', async () => {
-    render(<OrdersView admin />);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OrdersView admin /></QueryClientProvider>);
 
     fireEvent.click(screen.getByRole('button', { name: 'Dar baixa' }));
     fireEvent.change(screen.getByLabelText('Forma de pagamento'), { target: { value: 'Pix' } });

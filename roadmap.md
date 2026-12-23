@@ -1,3 +1,11 @@
+## Turnos, conferência do caixa, baixa e acertos quinzenais
+- [x] Acertos dos motoboys: visão quinzenal e "Marcar pago" em um toque.
+- [x] Baixa da comanda: gravar e mostrar quem deu baixa; encerrar comprovante pendente do mesmo cliente sem criar pagamento nem concluir entrega.
+- [x] Valores por turno (Manhã/Noite) no histórico e no caixa do administrador.
+- [x] Conferência cega do usuário Caixa na abertura e na saída, com painel só do administrador.
+- [x] Testes das telas e verificação no banco com dados de teste desfeitos; nenhuma comanda real alterada.
+- [ ] Publicar e conferir com o usuário Caixa e uma baixa real; depende da publicação e do acesso da equipe. Não conferido no navegador.
+
 ## Confirmação do PDV sem conversa anterior
 - [x] Corrigir indicador Pix vazio na gravação e aceitar o legado sem gerar cobrança ou reenviar histórico.
 - [x] 44 testes aprovados, incluindo indicador vazio e modelo para cliente que nunca mandou mensagem; sem envio real.

@@ -1338,6 +1338,13 @@
       "when": 1797989287369,
       "tag": "0190_fix_pdv_confirmation_empty_pix_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797990899981,
+      "tag": "0191_payment_actor_receipt_close_cashier_sessions",
+      "breakpoints": true
     }
   ]
 }

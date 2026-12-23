@@ -33,3 +33,19 @@ export function summarizeSales(orders: Order[]) {
   return {count:sales.length,revenue,unverified,units:sales.reduce((n,o) => n+o.items.reduce((v,i)=>v+i.qty,0),0),ticket:sales.length?revenue/sales.length:0,products:[...products.values()].sort((a,b)=>b.qty-a.qty),payments:[...methods].map(([method,amount])=>({method,amount})).sort((a,b)=>b.amount-a.amount),days:[...days.values()].sort((a,b)=>b.date.localeCompare(a.date))};
 }
 export const dateInput = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+export type SalesShift = 'morning' | 'night';
+const bahiaHour = (time: number) => Number(new Intl.DateTimeFormat('en', { timeZone: 'America/Bahia', hour: '2-digit', hourCycle: 'h23' }).format(new Date(time)));
+// Turno da comanda; pedidos antigos sem turno usam o horário da venda: antes das 16h é manhã.
+export const saleShift = (o: Order): SalesShift => o.kitchen?.shift ?? (bahiaHour(saleTime(o)) < 16 ? 'morning' : 'night');
+export function summarizeShifts(orders: Order[]) {
+  return (['morning', 'night'] as const).map(shift => {
+    const summary = summarizeSales(orders.filter(o => saleShift(o) === shift));
+    return { shift, label: shift === 'morning' ? 'Manhã' : 'Noite', count: summary.count, units: summary.units, revenue: summary.revenue, payments: summary.payments };
+  });
+}
+// Quem deu baixa: nome gravado na baixa; comandas antigas usam o cadastro de quem registrou o pagamento.
+export function paidByName(o: Order, names?: ReadonlyMap<string, string>): string | null {
+  const stamped = [...o.payments].reverse().find(p => p.byName || p.confirmedByName);
+  return o.paidByName || stamped?.byName || stamped?.confirmedByName || (o.cashierId ? names?.get(o.cashierId) : undefined) || null;
+}

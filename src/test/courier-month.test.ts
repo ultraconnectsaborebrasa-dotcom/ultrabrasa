@@ -19,6 +19,11 @@ describe('pagamentos semanais e descontos', () => {
  it('inclui segunda a domingo mesmo na virada do mês e ano', () => {
   expect(courierPayrollPeriod('week','2027-01-01','2027-01')).toEqual({start:'2026-12-28',end:'2027-01-03',months:['2026-12','2027-01']});
  });
+ it('divide o mês em quinzenas: 1 a 15 e 16 ao último dia', () => {
+  expect(courierPayrollPeriod('fortnight','2026-12-15','2026-01')).toEqual({start:'2026-12-01',end:'2026-12-15',months:['2026-12']});
+  expect(courierPayrollPeriod('fortnight','2026-12-16','2026-01')).toEqual({start:'2026-12-16',end:'2026-12-31',months:['2026-12']});
+  expect(courierPayrollPeriod('fortnight','2027-02-20','2026-01')).toEqual({start:'2027-02-16',end:'2027-02-28',months:['2027-02']});
+ });
  it('permite visão mensal incluindo o último dia', () => {
   expect(courierPayrollPeriod('month','2026-12-14','2026-02')).toEqual({start:'2026-02-01',end:'2026-02-28',months:['2026-02']});
  });

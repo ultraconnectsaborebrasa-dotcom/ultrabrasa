@@ -13,23 +13,23 @@ function show() { render(<QueryClientProvider client={new QueryClient({defaultOp
 beforeEach(() => { rpc.mockReset(); rpc.mockImplementation(async (name: string) => ({data: name === 'read_courier_deductions' ? [] : [row],error:null})); });
 describe('pagamentos mensais e ponto manual', () => {
  it('não consulta dados antes de selecionar entregador', () => { show(); expect(rpc).not.toHaveBeenCalled(); expect(screen.getByRole('button',{name:'Registrar ponto manual'})).toBeDisabled(); });
- it('exige motivo e preserva segundos ao marcar pago sem alterar horário', async () => {
+ it('marca pago em um toque, sem abrir a edição nem pedir motivo, preservando horários', async () => {
   show(); fireEvent.change(screen.getByLabelText('Entregador dos pagamentos'),{target:{value:'c'}});
   fireEvent.click(await screen.findByRole('button',{name:'Marcar pago'}));
-  expect(screen.getByRole('button',{name:'Confirmar e salvar'})).toBeDisabled();
-  expect(screen.getByLabelText('Valor já pago')).toHaveValue('60');
-  fireEvent.change(screen.getByLabelText('Motivo do ponto e pagamento'),{target:{value:'Pagamento conferido'}});
-  fireEvent.click(screen.getByRole('button',{name:'Confirmar e salvar'}));
-  await waitFor(() => expect(rpc).toHaveBeenCalledWith('manage_courier_time',expect.objectContaining({p_entry_at:row.entry_at,p_exit_at:row.exit_at,p_paid_amount:60,p_expected_updated_at:row.updated_at})));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith('manage_courier_time',expect.objectContaining({p_entry_id:'e',p_entry_at:row.entry_at,p_exit_at:row.exit_at,p_amount:60,p_paid_amount:60,p_reason:'Marcado como pago',p_expected_updated_at:row.updated_at})));
+  expect(screen.queryByLabelText('Motivo do ponto e pagamento')).not.toBeInTheDocument();
  });
- it('marca pendente enviando zero, sem apagar o turno', async () => {
+ it('marca pendente em um toque enviando zero, sem apagar o turno', async () => {
   rpc.mockImplementation(async (name: string) => ({data: name === 'read_courier_deductions' ? [] : [{...row,paid_amount:60}],error:null})); show();
   fireEvent.change(screen.getByLabelText('Entregador dos pagamentos'),{target:{value:'c'}});
   fireEvent.click(await screen.findByRole('button',{name:'Marcar pendente'}));
-  expect(screen.getByLabelText('Valor já pago')).toHaveValue('0');
-  fireEvent.change(screen.getByLabelText('Motivo do ponto e pagamento'),{target:{value:'Correção conferida'}});
-  fireEvent.click(screen.getByRole('button',{name:'Confirmar e salvar'}));
-  await waitFor(() => expect(rpc).toHaveBeenCalledWith('manage_courier_time',expect.objectContaining({p_entry_id:'e',p_paid_amount:0,p_amount:60})));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith('manage_courier_time',expect.objectContaining({p_entry_id:'e',p_paid_amount:0,p_amount:60,p_reason:'Marcado como pendente'})));
+  expect(screen.queryByLabelText('Motivo do ponto e pagamento')).not.toBeInTheDocument();
+ });
+ it('mostra a quinzena do dia escolhido', async () => {
+  show(); fireEvent.change(screen.getByLabelText('Entregador dos pagamentos'),{target:{value:'c'}});
+  fireEvent.change(screen.getByLabelText('Período dos pagamentos'),{target:{value:'fortnight'}});
+  expect(await screen.findByText(/01\/12\/2026 a 15\/12\/2026/)).toBeInTheDocument();
  });
 });
 
