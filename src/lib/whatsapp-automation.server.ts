@@ -246,11 +246,16 @@ export async function processJobs(db:Admin,limit=2){
       if(!['interpret','receipt'].includes(j.kind)&&(business.circuitPaused||cfg.account_state!=='ok')){
         checkEmpty(await db.from('whatsapp_jobs').update({state:'pending',lease_until:null,next_attempt_at:new Date(Date.now()+60000).toISOString()}).eq('id',j.id));continue;
       }
-      let pdvOrder: {id:string;status:string;number?:number|undefined;customer?:string|undefined} | undefined;
-      if(confirmation&&j.dedup_key.startsWith('accepted:pdv:')&&p.orderId){
+      let pdvOrder: {id:string;status:string;number?:number|undefined;customer?:string|undefined;paymentStatus?:string|undefined;payments:unknown[]} | undefined;
+      const pdvPixJob=j.dedup_key.startsWith('accepted:pdv:')&&j.dedup_key.endsWith(':pix-key');
+      if((confirmation||pdvPixJob)&&j.dedup_key.startsWith('accepted:pdv:')&&p.orderId){
         const snapshot=check(await db.from('pdv_state').select('data').eq('id',1).single());
-        pdvOrder=z.object({orders:z.array(z.object({id:z.string(),status:z.string(),number:z.number().optional(),customer:z.string().optional()}))}).parse(snapshot.data).orders.find(o=>o.id===p.orderId);
+        pdvOrder=z.object({orders:z.array(z.object({id:z.string(),status:z.string(),number:z.number().optional(),customer:z.string().optional(),paymentStatus:z.string().optional(),payments:z.array(z.unknown()).default([])}))}).parse(snapshot.data).orders.find(o=>o.id===p.orderId);
         if(!canSendPdvOrderConfirmation(pdvOrder?.status)){
+          checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
+        }
+        // A confirmação independe da baixa; a cobrança Pix não deve ser enviada depois que a comanda já foi paga.
+        if(pdvPixJob&&pdvOrder&&(pdvOrder.payments.length>0||pdvOrder.paymentStatus==='pago'||pdvOrder.status==='pago')){
           checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
         }
       }
@@ -320,10 +325,9 @@ export async function processJobs(db:Admin,limit=2){
           const pixKeyJob=j.dedup_key.endsWith(':pix-key');
           if((confirmation||pixKeyJob)&&p.orderId&&j.kind==='text'){
             const req=checkEmpty(await db.from('whatsapp_order_requests').select('public_code,order_number,request').eq('order_id',p.orderId).maybeSingle());
-            const payment=String((req?.request as {payment?:unknown}|null)?.payment??'');
             const code=req?.public_code??(req?.order_number?`#${req.order_number}`:pdvOrder?.number?`#${pdvOrder.number}`:'');
             // Fora da janela: só confirmação (com prazo) e, se o pagamento for Pix, a chave. Nada mais.
-            if(code&&(confirmation||/pix/i.test(payment))){
+            if(code&&(confirmation||pixKeyJob)){
               const {sendTemplateMessage}=await import('./whatsapp.server');
               const night=botWindow()==='night';
               const waId=confirmation

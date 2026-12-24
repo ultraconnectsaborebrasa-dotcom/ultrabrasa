@@ -1429,6 +1429,13 @@
       "when": 1798074610767,
       "tag": "0203_qr_readiness_for_assigned_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1798128615021,
+      "tag": "0204_pdv_pix_after_confirmation",
+      "breakpoints": true
     }
   ]
 }
