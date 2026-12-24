@@ -1,3 +1,9 @@
+## Confirmação da Luciana — endereço Caminho 5
+- [x] Corrigir o endereço aceito no resumo, mas recusado pela gravação; incluir Caminho, BR e abreviação R sem afrouxar as demais validações.
+- [x] Teste da função instalada passou com quatro endereços válidos, endereço inválido, repetição e pausa humana; fixtures desfeitas. 68 testes de atendimento e confirmação aprovados.
+- [x] Conversa real localizada no WhatsApp do PDV pelo navegador, sem mensagens ou alterações de atendimento.
+- [ ] Recuperar o resumo como pedido aguardando aceite; depende da escolha do titular, pois a equipe assumiu a conversa. Recuperação automática interrompida sem alterações.
+
 ## Edição da Marmita do Dia
 - [x] Troca de foto diretamente na oferta, compartilhada com o cardápio digital, usando o envio e a autorização existentes.
 - [x] Título, carnes, descrição e acompanhamentos reunidos no mesmo editor.
