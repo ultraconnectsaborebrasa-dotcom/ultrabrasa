@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kitchenNumber, kitchenOrderCompare, kitchenPrintLines, type KitchenIdentity } from '@/lib/kitchen-number';
+import { kitchenNumber, kitchenOrderDate, kitchenOrderCompare, kitchenPrintLines, type KitchenIdentity } from '@/lib/kitchen-number';
 import { printableKitchenOrder } from '@/lib/kitchen-print';
 import { formatReceipt } from '@/services/thermalPrinter';
 import type { Order } from '@/lib/pdv-store';
@@ -8,6 +8,17 @@ const kitchen: KitchenIdentity = { shiftId: 'shift-morning', shift: 'morning', n
 const order: Order = { id: 'order-900', number: 900, kitchen, type: 'Balcão', customer: 'Teste', items: [{ uid: 'item', productId: 'product', name: 'Hambúrguer', price: 20, qty: 1, note: 'Sem cebola' }], note: '', discount: 0, fee: 0, serviceFee: false, payments: [], status: 'cozinha', createdAt: 1796554801000 };
 
 describe('identificação operacional da cozinha', () => {
+  it('mostra a data da comanda, não a abertura antiga do turno', () => {
+    expect(kitchenOrderDate({ kitchen, createdAt: Date.parse('2026-12-24T00:36:00Z') })).toBe('23/12/2026');
+  });
+  it('mantém a data histórica da comanda em vez da data atual', () => {
+    expect(kitchenOrderDate({ kitchen, createdAt: Date.parse('2026-12-20T23:00:00Z') })).toBe('20/12/2026');
+  });
+  it('usa a abertura somente quando o pedido não tem data e não exibe datas inválidas', () => {
+    expect(kitchenOrderDate({ kitchen })).toBe(kitchenOrderDate({ createdAt: kitchen.openedAt }));
+    expect(kitchenOrderDate({})).toBeNull();
+    expect(kitchenOrderDate({ createdAt: NaN })).toBeNull();
+  });
   it('exibe 01, 02 e 03, sem limitar a sequência a dois dígitos', () => {
     expect([1, 2, 3, 100].map(number => kitchenNumber({ kitchen: { ...kitchen, number } }))).toEqual(['01', '02', '03', '100']);
   });
