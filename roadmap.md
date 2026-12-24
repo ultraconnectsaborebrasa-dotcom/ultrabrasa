@@ -1,3 +1,8 @@
+## Edição da Marmita do Dia
+- [x] Troca de foto diretamente na oferta, compartilhada com o cardápio digital, usando o envio e a autorização existentes.
+- [x] Título, carnes, descrição e acompanhamentos reunidos no mesmo editor.
+- [x] 35 testes passaram; envio de foto, título, carnes e acompanhamentos conferidos no navegador com respostas simuladas, sem alterar o cardápio real. Editor no celular sem rolagem lateral.
+
 ## QR code nas comandas da noite
 - [x] Impressão com código privado por entrega e leitura na conta do motoboy.
 - [x] Designação atômica com ponto aberto, sem assumir entrega de outro motoboy ou alterar pagamento.

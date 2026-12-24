@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ExternalLink, Flame } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,7 +24,7 @@ function makeForm(config: DailyOfferConfig | undefined, products: Product[]): Fo
   };
 }
 
-export function DailyOfferAdmin() {
+export function DailyOfferAdmin({ renderPhoto }: { renderPhoto: (productId: string) => ReactNode }) {
   const products = useStore((s) => s.products);
   const marmitas = products.filter((p) => p.category.toLowerCase() === 'marmitas');
   const [form, setForm] = useState<Form | null>(null);
@@ -68,10 +68,11 @@ export function DailyOfferAdmin() {
   return (
     <section className="space-y-4 rounded-xl border border-primary/40 bg-card p-4" aria-labelledby="daily-offer-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 id="daily-offer-title" className="flex items-center gap-2 font-display text-lg font-bold"><Flame className="h-5 w-5 text-primary" />Marmita do Dia</h3><p className="mt-1 text-sm text-muted-foreground">Conteúdo da página pública. Preço, disponibilidade e estoque alteram o mesmo produto do PDV.</p></div>
+        <div><h3 id="daily-offer-title" className="flex items-center gap-2 font-display text-lg font-bold"><Flame className="h-5 w-5 text-primary" />Marmita do Dia</h3><p className="mt-1 text-sm text-muted-foreground">Troque a foto e edite todo o cardápio do dia aqui: título, carnes, descrição e acompanhamentos.</p></div>
         <Button variant="outline" size="sm" asChild><a href="/marmita-do-dia" target="_blank" rel="noreferrer">Abrir página pública<ExternalLink className="h-4 w-4" /></a></Button>
       </div>
       {!marmitas.length ? <p className="text-sm text-warning">Cadastre uma marmita em Produtos antes de configurar a oferta.</p> : <>
+        {renderPhoto(form.productId)}
         <div className="grid gap-3 md:grid-cols-2">
           <label className="space-y-1 text-sm md:col-span-2"><span>Produto do PDV</span><select className="field" value={form.productId} onChange={(e) => selectProduct(e.target.value)}>{marmitas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label className="space-y-1 text-sm"><span>Título</span><Input maxLength={80} value={form.title} onChange={(e) => set('title', e.target.value)} /></label>
@@ -89,7 +90,7 @@ export function DailyOfferAdmin() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.productAvailable} onChange={(e) => set('productAvailable', e.target.checked)} />Produto disponível para venda no PDV</label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          <p className="text-xs text-muted-foreground">Entrega grátis somente em Eunápolis · pedidos das 09:00 às 14:00 · pagamento continua manual.</p>
+          <p className="text-xs text-muted-foreground">Preço, disponibilidade e estoque são os mesmos do PDV. Entrega grátis somente em Eunápolis · pedidos das 08:00 às 14:00 · pagamento continua manual.</p>
           <Button disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar oferta do dia'}</Button>
         </div>
       </>}

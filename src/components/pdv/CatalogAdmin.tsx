@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DailyOfferAdmin } from "@/components/pdv/DailyOfferAdmin";
+import { Camera } from "lucide-react";
 
 type Row = { product_id: string; description: string; image_url: string | null; illustrative: boolean; published: boolean; featured: boolean; sort: number };
 
@@ -38,6 +39,7 @@ export function CatalogAdmin() {
       setNames(previous=>{const next={...previous};delete next[id];return next;});
     }
     error ? toast.error(error.message) : toast.success("Cardápio atualizado");
+    return !error;
   }
 
   async function upload(id: string, file: File) {
@@ -49,13 +51,27 @@ export function CatalogAdmin() {
     const { error } = await supabase.storage.from("catalog-photos").upload(name, file, { contentType: file.type });
     if (error) { setSaving(null); toast.error("Não foi possível enviar a foto"); return; }
     const url = `/api/public/catalog-photo/${name}`;
-    set(id, { image_url: url });
-    await save(id, { image_url: url });
+    if (await save(id, { image_url: url })) set(id, { image_url: url });
   }
 
   return (
     <div className="space-y-4">
-      <DailyOfferAdmin />
+      <DailyOfferAdmin renderPhoto={(id) => {
+        const row = get(id);
+        return <div className="grid gap-4 rounded-xl border bg-background p-3 sm:grid-cols-[180px_minmax(0,1fr)]">
+          <div className="aspect-square overflow-hidden rounded-lg bg-muted">
+            {row.image_url ? <AdminPhoto url={row.image_url} published={row.published} alt="Foto da Marmita do Dia" /> : <div className="grid h-full place-items-center text-sm text-muted-foreground">Sem foto cadastrada</div>}
+          </div>
+          <div className="min-w-0 space-y-3 self-center">
+            <div><h4 className="font-bold">Foto da Marmita do Dia</h4><p className="mt-1 text-sm text-muted-foreground">A mesma foto aparece na página da marmita e no cardápio digital.</p></div>
+            <label className="block w-fit">
+              <span className={`inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-semibold ${saving === id ? 'opacity-50' : 'cursor-pointer'}`}><Camera className="h-4 w-4" />{saving === id ? 'Enviando foto…' : 'Trocar foto da Marmita do Dia'}</span>
+              <input aria-label="Trocar foto da Marmita do Dia" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={saving === id} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(id, file); }} />
+            </label>
+            <p className="text-xs text-muted-foreground">JPG, PNG ou WEBP de até 5 MB. A foto é salva assim que o envio termina; os textos são salvos no botão abaixo.</p>
+          </div>
+        </div>;
+      }} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-bold">Cardápio digital</h2>
