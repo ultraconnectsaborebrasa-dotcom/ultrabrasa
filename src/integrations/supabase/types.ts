@@ -961,6 +961,33 @@ export type Database = {
           },
         ]
       }
+      delivery_qr_codes: {
+        Row: {
+          created_at: string
+          order_id: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          order_id: string
+          token?: string
+        }
+        Update: {
+          created_at?: string
+          order_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_qr_codes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "delivery_orders"
+            referencedColumns: ["order_id"]
+          },
+        ]
+      }
       delivery_routes: {
         Row: {
           courier_id: string | null
@@ -2350,6 +2377,7 @@ export type Database = {
         Args: { _client_key: string; _order: Json }
         Returns: Json
       }
+      claim_night_delivery_qr: { Args: { p_token: string }; Returns: Json }
       claim_pdv_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       clock_courier_shift: {
         Args: { p_action: string; p_shift: string }
@@ -2472,6 +2500,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      issue_night_delivery_qr: { Args: { p_order_id: string }; Returns: string }
       lease_courier_push_jobs: {
         Args: Record<PropertyKey, never>
         Returns: {

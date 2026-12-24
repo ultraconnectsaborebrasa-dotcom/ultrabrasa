@@ -32,6 +32,7 @@ import { CourierDirectSaleDialog } from './CourierDirectSaleDialog';
 import { DeliveryPaymentDialog } from './DeliveryPaymentDialog';
 import { softDrinkItems } from '@/lib/order-beverages';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
+import { CourierQrScanner } from './CourierQrScanner';
 
 function openMaps(url: string) {
   window.open(url, '_blank', 'noopener,noreferrer');
@@ -134,6 +135,7 @@ export function CourierDeliveryExperience({
       <Button variant="outline" size="icon" aria-label="Atualizar minhas entregas" disabled={refreshing} onClick={onRefresh}><RefreshCw className={refreshing ? 'animate-spin' : ''} size={18} /></Button>
     </header>
 
+    <CourierQrScanner onAssigned={onRefresh} />
     {showMarmitas && couriers[0] && <div className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Minhas marmitas</h3><p className="text-xs text-muted-foreground">{couriers[0].product_name ?? 'Carga ainda não registrada'}</p></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${couriers[0].operational_status === 'returning' ? 'bg-warning/10 text-warning' : (couriers[0].operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{couriers[0].operational_status === 'returning' ? 'Voltando à base' : (couriers[0].operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-muted/50 p-2"><b className="block text-xl">{ownStock.remaining ?? '—'}</b><span className="text-[10px] text-muted-foreground">Comigo</span></div><div className="rounded-lg bg-muted/50 p-2"><b className="block text-xl">{ownStock.reserved}</b><span className="text-[10px] text-muted-foreground">Reservadas</span></div><div className="rounded-lg bg-primary/10 p-2"><b className="block text-xl text-primary">{ownStock.available ?? '—'}</b><span className="text-[10px] text-muted-foreground">Livres</span></div></div><Button className="mt-3 h-12 w-full" disabled={busy || (ownStock.available ?? 0) < 1} onClick={() => setSelling(true)}><ShoppingBag size={18} />Vender marmita</Button>{(ownStock.available ?? 0) < 1 && <p className="mt-2 text-center text-xs text-muted-foreground">Sem marmitas livres para vender agora.</p>}</div>}
     {selling && <CourierDirectSaleDialog free={Math.max(0, ownStock.available ?? 0)} onClose={() => setSelling(false)} onSold={onRefresh} />}
     {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}

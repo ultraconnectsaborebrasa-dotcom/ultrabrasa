@@ -1415,6 +1415,20 @@
       "when": 1798041386658,
       "tag": "0201_close_receipts_when_order_paid_and_match_9_digit_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1798074348887,
+      "tag": "0202_night_delivery_qr_claim",
+      "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1798074610767,
+      "tag": "0203_qr_readiness_for_assigned_delivery",
+      "breakpoints": true
     }
   ]
 }

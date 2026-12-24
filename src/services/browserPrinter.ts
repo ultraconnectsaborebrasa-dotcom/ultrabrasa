@@ -1,6 +1,6 @@
 // Browser printing uses the installed operating-system driver, never a local bridge.
 // The browser owns printer selection; closing its dialog does not prove paper was printed.
-export async function printBrowserReceipt(text: string, paperWidth: 58 | 80): Promise<void> {
+export async function printBrowserReceipt(text: string, paperWidth: 58 | 80, qrSvg?: string): Promise<void> {
   if (!text.trim()) throw new Error('Não há conteúdo para imprimir.');
   if (typeof document === 'undefined') throw new Error('Impressão disponível apenas no computador.');
   const frame = document.createElement('iframe');
@@ -19,6 +19,18 @@ export async function printBrowserReceipt(text: string, paperWidth: 58 | 80): Pr
   const receipt = printDocument.querySelector('pre');
   if (!receipt) { frame.remove(); throw new Error('Não foi possível preparar o cupom.'); }
   receipt.textContent = text;
+  if (qrSvg) {
+    const box = printDocument.createElement('div');
+    box.style.cssText = 'text-align:center;break-inside:avoid;margin:3mm 0';
+    // Generated locally by qrcode from an opaque database token, never customer HTML.
+    box.innerHTML = qrSvg;
+    const svg = box.querySelector('svg');
+    svg?.setAttribute('width', '38mm');svg?.setAttribute('height', '38mm');
+    const label = printDocument.createElement('p');
+    label.style.cssText = 'font: bold 9pt sans-serif;margin:0';
+    label.textContent = 'ENTREGADOR: LER PARA DESIGNAR';
+    box.appendChild(label);printDocument.body.appendChild(box);
+  }
   await new Promise<void>((resolve, reject) => {
     const cleanup = () => { window.clearTimeout(timer); frame.remove(); };
     const timer = window.setTimeout(() => { cleanup(); reject(new Error('A janela de impressão não foi concluída. Tente imprimir novamente.')); }, 120000);

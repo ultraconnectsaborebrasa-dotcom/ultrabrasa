@@ -1,3 +1,9 @@
+## QR code nas comandas da noite
+- [x] Impressão com código privado por entrega e leitura na conta do motoboy.
+- [x] Designação atômica com ponto aberto, sem assumir entrega de outro motoboy ou alterar pagamento.
+- [x] 24 testes e cenários transacionais de permissões, repetição e etapas passaram; câmera simulada leu QR no navegador. Registros de teste desfeitos.
+- [ ] Conferir impressão física e câmera do celular após publicação. APK atual não tem autorização de câmera; usar Chrome até atualização do APK.
+
 ## Observações reais e busca de entregas
 - [x] Separar metadados automáticos e destacar instruções reais em todas as comandas.
 - [x] Busca direta em Rotas por cliente, endereço, telefone e pedido, incluindo concluídas e responsável.

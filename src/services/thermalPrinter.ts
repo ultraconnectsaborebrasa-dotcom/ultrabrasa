@@ -6,6 +6,7 @@ import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { receiptOrderWithDelivery, isDeliveryOrder } from './deliveryReceipt';
 import { paperWidthForPrinter, parsePrinterModel, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
 import { printBrowserReceipt } from './browserPrinter';
+import { receiptDeliveryQr } from './deliveryQr';
 
 const districtLabel = (address: DeliveryAddress) => `DISTRITO: ${(deliveryZone(address)?.name ?? 'A confirmar').replace('·', '-')}`;
 
@@ -173,10 +174,11 @@ async function ensurePrinter(target?: PrintTarget) {
  const specific = target === 'kitchen' ? printerPreferences.kitchenPrinter : target === 'cashier' ? printerPreferences.cashierPrinter : '';
  return specific || printerPreferences.selectedPrinter || 'EPSON TM-T20';
 }
-async function sendText(printerName: string, text: string) {
- return printBrowserReceipt(text, paperWidthForPrinter(printerName, printerPreferences.printerModel));
+async function sendText(printerName: string, text: string, qrSvg?: string) {
+ const width = paperWidthForPrinter(printerName, printerPreferences.printerModel);
+ return qrSvg ? printBrowserReceipt(text, width, qrSvg) : printBrowserReceipt(text, width);
 }
-type Job = { target: PrintTarget | undefined; order: Order; pct: number; manual: boolean; force: boolean; text?: (columns: PrintColumns) => string; resolve: () => void; reject: (error: unknown) => void };
+type Job = { target: PrintTarget | undefined; order: Order; pct: number; manual: boolean; force: boolean; text?: (columns: PrintColumns) => string; qrDelivery?: Delivery; resolve: () => void; reject: (error: unknown) => void };
 const queue: Job[] = [];
 let working = false;
 async function drain() {
@@ -204,7 +206,8 @@ async function drain() {
     const columns = receiptColumnsForPrinter(printerName, printerPreferences.printerModel);
     const text = job.text ? job.text(columns) : formatReceipt(receiptOrder, job.pct, columns);
     log('Opening print dialog:', job.order.number, printerName, columns);
-     await sendText(printerName, text);
+     const qrSvg = job.qrDelivery ? await receiptDeliveryQr(job.qrDelivery.order_id, job.qrDelivery) : !job.text && isDeliveryOrder(receiptOrder) ? await receiptDeliveryQr(receiptOrder.id, receiptOrder) : undefined;
+     await sendText(printerName, text, qrSvg);
     if (!job.manual) {
      const ids = printed(); ids.add(job.order.id); saveSet('printedOrderIds', ids);
      const waiting = pending(); waiting.delete(job.order.id); saveSet('pendingOrderIds', waiting);
@@ -230,7 +233,7 @@ export function printOrder(order: Order, serviceFeePct: number, options: { manua
 export function printDeliveryTicket(delivery: Delivery) {
  return new Promise<void>((resolve, reject) => {
   const order = { id: 'delivery-' + delivery.id, number: delivery.number, items: [] } as unknown as Order;
-  queue.push({ target: undefined, order, pct: 0, manual: true, force: true, text: columns => formatDeliveryTicket(delivery, columns), resolve, reject });
+  queue.push({ target: undefined, order, pct: 0, manual: true, force: true, text: columns => formatDeliveryTicket(delivery, columns), qrDelivery: delivery, resolve, reject });
   void drain();
  });
 }

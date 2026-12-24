@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { deliveryQrToken, isNightDeliveryQr } from '@/lib/delivery-qr';
+describe('QR das entregas noturnas', () => {
+  it('aceita somente o código de comanda, nunca telefone, endereço ou QR externo', () => {
+    expect(deliveryQrToken('UBDEL1:550e8400-e29b-41d4-a716-446655440000')).toBe('550e8400-e29b-41d4-a716-446655440000');
+    for (const value of ['https://site/pedido/1', 'UBDEL1:1', '5573999999999', 'Rua 1']) expect(deliveryQrToken(value)).toBeNull();
+  });
+  it('usa o início da noite às 16h na Bahia, não um turno antigo do sistema', () => {
+    expect(isNightDeliveryQr({type:'Delivery',createdAt:Date.parse('2026-12-23T18:59:59Z'),kitchen:{number:1,shift:'night',shiftId:'antigo',openedAt:0}})).toBe(false);
+    expect(isNightDeliveryQr({type:'Delivery',createdAt:Date.parse('2026-12-23T19:00:00Z')})).toBe(true);
+  });
+  it('não inclui balcão ou mesa e aceita o horário da projeção de entrega', () => {
+    expect(isNightDeliveryQr({type:'Balcão',createdAt:Date.parse('2026-12-23T22:00:00Z')})).toBe(false);
+    expect(isNightDeliveryQr({created_at:'2026-12-23T22:00:00Z'})).toBe(true);
+    expect(isNightDeliveryQr({created_at:'inválido'})).toBe(false);
+  });
+});

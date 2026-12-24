@@ -36,3 +36,5 @@
 
 - "Quem deu baixa" comes from a pdv_state trigger that stamps only newly added payments with the authenticated user, so every payment path is covered without touching amounts or stages; closing a paid order's same-phone pending receipt happens in the existing paid-order trigger and never creates a payment.
 - Cashier blind counts live in an RPC-only table readable by admins; the cashier screen never receives amounts, and expected cash is derived on the admin side from payments stamped by that user.
+
+- Night-delivery QR codes are opaque RPC-only capabilities; locked courier claims enforce same-day, open-shift and ownership checks, preserve payments and atomically mark ready and assign. QR graphics and camera decoding stay local.
