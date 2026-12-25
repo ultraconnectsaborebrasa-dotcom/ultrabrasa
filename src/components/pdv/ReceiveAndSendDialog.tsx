@@ -6,13 +6,15 @@ import { brl } from '@/lib/pdv-store';
 import { moneyInput } from '@/lib/order-adjustments';
 import type { CashierPayment } from '@/lib/cashier-sale';
 import { EmployeeConsumptionSelect } from './EmployeeConsumptionSelect';
+import { OrderContactInfo } from './OrderContactInfo';
 import { EMPLOYEE_CONSUMPTION_METHOD, isEmployeeConsumptionMethod, type EmployeeConsumptionSelection } from '@/lib/employee-consumption';
 
-export function ReceiveAndSendDialog({ total, methods, busy, delivery = false, onClose, onConfirm }: {
+export function ReceiveAndSendDialog({ total, methods, busy, delivery = false, phone, onClose, onConfirm }: {
   total: number;
   methods: string[];
   busy: boolean;
   delivery?: boolean;
+  phone?: string | undefined;
   onClose: () => void;
   onConfirm: (method: string, payments?: CashierPayment[], employee?: EmployeeConsumptionSelection) => Promise<void>;
 }) {
@@ -44,6 +46,7 @@ export function ReceiveAndSendDialog({ total, methods, busy, delivery = false, o
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
       <DialogHeader><DialogTitle>{employeeMode ? 'Lançar consumo de funcionário' : 'Receber pagamento'}</DialogTitle></DialogHeader>
+      <OrderContactInfo phone={phone} onOpen={onClose} />
       <div className="flex items-center justify-between border-y py-4"><span>{employeeMode ? 'Valor para descontar' : 'Valor a receber'}</span><strong className="text-2xl text-primary">{brl(total)}</strong></div>
       <label className="space-y-2 text-sm">Forma de pagamento<select aria-label="Forma de pagamento do novo pedido" className="field w-full" value={method} disabled={busy} onChange={event => { setMethod(event.target.value); if (isEmployeeConsumptionMethod(event.target.value)) setSplit(false); }}><option value="">Selecione</option>{methods.filter(item => !isEmployeeConsumptionMethod(item)).map(item => <option key={item} value={item}>{item}</option>)}<option value={EMPLOYEE_CONSUMPTION_METHOD}>{EMPLOYEE_CONSUMPTION_METHOD}</option></select></label>
       {employeeMode && <EmployeeConsumptionSelect value={employee} onChange={setEmployee} disabled={busy} />}

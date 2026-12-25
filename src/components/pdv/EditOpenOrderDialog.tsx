@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { normalizeDeliveryInput, validateDelivery, type DeliveryInput } from '@/lib/delivery';
 import { DeliveryFields } from './DeliveryFields';
+import { OrderContactInfo } from './OrderContactInfo';
 import { flushCourierPush } from '@/lib/courier-push.functions';
 
 export type EditableOpenOrderProduct = { id: string; name: string; category: string; price: number; stock: number | null; active: boolean };
@@ -136,6 +137,7 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
       <p className="rounded-lg border bg-muted/30 p-3 text-sm">A edição mantém a etapa e os pagamentos registrados. Se o total mudar, a diferença fica a receber ou a devolver; nenhum estorno é automático.</p>
       <section className="space-y-3 border-b pb-4">
         <h3 className="font-semibold">Cliente e entrega</h3>
+        <OrderContactInfo phone={phone} onOpen={onClose} />
         <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Nome do cliente<input className="field mt-1" maxLength={120} value={customer} onChange={event => setCustomer(event.target.value)} /></label><label className="text-sm">WhatsApp<input className="field mt-1" type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label></div>
         {order.type === 'Delivery' && <DeliveryFields value={delivery} lookup={false} onChange={value => {
           const moved = (['street', 'number', 'neighborhood', 'city', 'state'] as const).some(key => value.address[key] !== delivery.address[key]);

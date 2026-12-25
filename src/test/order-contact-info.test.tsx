@@ -34,6 +34,7 @@ describe('WhatsApp da comanda', () => {
   it('preserva o aviso sem inventar telefone quando não há contato', () => {
     render(<OrderContactInfo claimedAt="2026-12-25T15:00:00Z" />);
     expect(screen.getByRole('status')).toBeVisible();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button')).toBeDisabled();
+    expect(screen.getByRole('button')).toHaveTextContent('Telefone não cadastrado na comanda');
   });
 });

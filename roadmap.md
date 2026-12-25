@@ -1,3 +1,8 @@
+## Correção dos atalhos no Caixa
+- [x] Destacar WhatsApp do cliente na Cozinha, Receber e Rotas/entregas; indicar quando falta telefone.
+- [x] Acrescentar WhatsApp na montagem, adição de itens, edição, recebimento de novo pedido e baixa em lote.
+- [x] Cozinha, Receber, Rotas, montagem, edição e baixa em lote abriram a conversa no navegador com dados fictícios; quatro testes passaram e compilação sem erros.
+
 ## WhatsApp nas comandas
 - [x] Completar atalhos nas abas, Caixa e janelas de recebimento.
 - [x] Mostrar o aviso do entregador com acesso à conversa, sem dar baixa.
