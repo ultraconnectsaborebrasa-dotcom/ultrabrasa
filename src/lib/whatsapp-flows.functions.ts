@@ -15,7 +15,7 @@ export const whatsappFlows = createServerFn({method:'POST'}).middleware([require
   return {flows:flows.data,runs:runs.data,robotMessages:businessSchema.parse(settings.data.business).robotMessages};
 });
 export const saveNativeWhatsAppFlow=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>nativeMessageSchema.parse(d)).handler(async({data,context})=>{
-  const r=await context.supabase.rpc('save_wa_robot_message',{p_key:data.id,p_text:data.text,p_keywords:data.keywords});
+  const r=await context.supabase.rpc('save_wa_robot_message_media',{p_key:data.id,p_text:data.text,p_keywords:data.keywords,p_media:data.media??null});
   if(r.error)throw new Error(r.error.message);
   return {ok:true};
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { robotMediaSchema } from './whatsapp-flows';
 
 export const attendanceLabels = { new: 'Novos', needs_reply: 'Precisam de resposta', in_service: 'Em atendimento', waiting_customer: 'Aguardando cliente', finished: 'Finalizados' } as const;
 export const businessSchema = z.object({
@@ -20,7 +21,7 @@ export const businessSchema = z.object({
   acceptAdvanceOrders: z.boolean().default(true),
   circuitPaused: z.boolean().default(false),
   circuitReason: z.string().max(500).default(''),
-  robotMessages: z.record(z.string(),z.object({text:z.string().min(1).max(4000),keywords:z.array(z.string().min(1).max(100)).max(20)})).default({}),
+  robotMessages: z.record(z.string(),z.object({text:z.string().min(1).max(4000),keywords:z.array(z.string().min(1).max(100)).max(20),media:robotMediaSchema.nullable().optional()})).default({}),
 });
 export type Business = z.infer<typeof businessSchema>;
 export const defaultBusiness = businessSchema.parse({});

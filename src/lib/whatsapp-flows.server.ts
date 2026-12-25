@@ -26,9 +26,9 @@ export async function startFlow(db:DB,userDb:DB,actor:string,d:{id:string;flowId
   checked(await db.from('whatsapp_flow_runs').insert({id:d.id,flow_id:d.flowId,phone:d.phone,steps:flow.steps,started_by:actor,due_at:nextFlowDue(flow.steps[0]!)}));
   return {id:d.id};
 }
-async function sendMedia(db:DB,phone:string,step:FlowStep,key:string,actor:string|null) {
+export async function sendMedia(db:DB,phone:string,step:FlowStep,key:string,actor:string|null,source='pdv') {
   const signed=checked(await db.storage.from('whatsapp-flow-media').createSignedUrl(step.path,300));
-  const reserved=checked(await db.from('whatsapp_messages').insert({phone,direction:'out',source:'pdv',kind:step.kind,body:step.text||`[${step.kind}]`,status:'sending',reply_to:key,sent_by:actor}).select('id').single());
+  const reserved=checked(await db.from('whatsapp_messages').insert({phone,direction:'out',source,kind:step.kind,body:step.text||`[${step.kind}]`,status:'sending',reply_to:key,sent_by:actor}).select('id').single());
   let accepted=false;
   try {
     const media={link:signed.signedUrl,...(step.kind!=='audio'&&step.text?{caption:step.text}:{})};
@@ -37,6 +37,7 @@ async function sendMedia(db:DB,phone:string,step:FlowStep,key:string,actor:strin
     checked(await db.from('whatsapp_messages').update({wa_message_id:id,status:'accepted'}).eq('id',reserved.id));
     checked(await db.rpc('wa_reconcile',{_id:id}));
     checked(await db.from('whatsapp_conversations').update({last_message:step.text||`[${step.kind}]`,last_message_at:new Date().toISOString()}).eq('phone',phone));
+    return id as string;
   } catch(e) {
     const error=e instanceof Error?e.message:'Falha de envio';
     checked(await db.from('whatsapp_messages').update({status:accepted||!error.startsWith('WhatsApp [')?'unknown':'failed',error}).eq('id',reserved.id));throw e;

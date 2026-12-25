@@ -1,3 +1,8 @@
+## Mensagens iniciais e estoque esgotado
+- [ ] Mostrar textos atuais completos e permitir editar aberturas por horário.
+- [ ] Anexar foto, áudio ou vídeo ao aviso normal e ao aviso de descanso, com envio protegido.
+- [ ] Conferir testes, editor no navegador e compilação sem enviar mensagens reais.
+
 ## Confirmação da Luciana — endereço Caminho 5
 - [x] Corrigir o endereço aceito no resumo, mas recusado pela gravação; incluir Caminho, BR e abreviação R sem afrouxar as demais validações.
 - [x] Teste da função instalada passou com quatro endereços válidos, endereço inválido, repetição e pausa humana; fixtures desfeitas. 68 testes de atendimento e confirmação aprovados.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export const robotMediaSchema=z.object({kind:z.enum(['image','audio','video']),path:z.string().regex(/^flows\/[a-zA-Z0-9-]+\.(jpg|png|mp3|ogg|m4a|mp4|3gp)$/)});
 export const flowStepSchema = z.object({
   kind: z.enum(['text','image','audio','video']),
   text: z.string().max(1000).default(''),

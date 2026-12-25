@@ -9,16 +9,16 @@ import { ATTACHMENT_ACK, ATTACHMENT_GROUP_MS, hasRecentReply } from './whatsapp-
 import { personalizeRobotMessage } from './whatsapp-personalization';
 import { isOrderConfirmationJob, canSendOrderConfirmation, canSendPdvOrderConfirmation, orderConfirmedMessage } from './whatsapp-confirmation';
 import { pixPaymentMessage } from './whatsapp-payment';
-import { STOCK_EXHAUSTED_MESSAGE, stockExhaustedMessage, isStockExhaustedJob } from './whatsapp-stock-exhausted';
+import { isStockExhaustedJob } from './whatsapp-stock-exhausted';
 import { SERVICE_RETURN_MESSAGE, isServiceReturnJob } from './whatsapp-service-return';
-import { nativeText, nativeKeyword, nativeKeywordReply } from './whatsapp-native-flows';
+import { nativeText, nativeKeyword, nativeKeywordReply, stockRobotMessage } from './whatsapp-native-flows';
 import { isMarmitaPriceQuestion, marmitaPriceMessage } from './whatsapp-rulebot';
 import { NIGHT_MENU_MESSAGE, NIGHT_REMINDER_MESSAGE, NIGHT_REMINDER_DELAY_MS, isNightOpeningJob, isNightReminderJob, personalizeNightMessage } from './whatsapp-rulebot';
 import { brazilPhoneAlias, confirmedThisTurn } from './whatsapp-confirmed-turn.server';
 export { brazilPhoneAlias } from './whatsapp-confirmed-turn.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
 type Job = {id:string;phone:string;kind:string;payload:unknown};
-const jobPayload=z.object({text:z.string().max(4000).optional(),serviceReturnId:z.string().uuid().optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().nullish().transform(value=>value??false),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
+const jobPayload=z.object({stockMedia:z.boolean().optional(),text:z.string().max(4000).optional(),serviceReturnId:z.string().uuid().optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().nullish().transform(value=>value??false),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
 const check = <T>(r:{data:T;error:{message:string}|null}):NonNullable<T> => {if(r.error) throw new Error(r.error.message);if(r.data===null||r.data===undefined)throw new Error('Dados não encontrados');return r.data;};
 const checkEmpty = <T>(r:{data:T;error:{message:string}|null}):T => {if(r.error)throw new Error(r.error.message);return r.data;};
 /** Uses the existing managed recovery schedule; never broadcasts to the contact directory. */
@@ -99,7 +99,7 @@ async function interpret(db:Admin,j:Job){
     return;
   }
   if(b.stockExhausted){
-    const stockMessage=stockExhaustedMessage(now,nativeText(b.robotMessages,STOCK_EXHAUSTED_MESSAGE));
+    const stockMessage=stockRobotMessage(b.robotMessages,now).text;
     if(!already(stockMessage))await queueJob(db,`stock-exhausted:${since}:${j.phone}`,j.phone,'text',{text:stockMessage,automatic:true,inboundId:payload.inboundId});
     return;
   }
@@ -362,7 +362,7 @@ export async function processJobs(db:Admin,limit=2){
           let text=serviceReturn?SERVICE_RETURN_MESSAGE:confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
           if(p.automatic&&!serviceReturn&&!confirmation)text=nativeText(business.robotMessages,text);
           if(p.automatic&&(isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)||text.includes('{{primeiro_nome}}')))text=personalizeNightMessage(text,c.name);
-          if(p.automatic&&isStockExhaustedJob(j.dedup_key))text=stockExhaustedMessage(new Date(),nativeText(business.robotMessages,STOCK_EXHAUSTED_MESSAGE));
+          if(p.automatic&&isStockExhaustedJob(j.dedup_key))text=p.stockMedia?`[${stockRobotMessage(business.robotMessages).media?.kind??'arquivo'}]`:stockRobotMessage(business.robotMessages).text;
           if(p.automatic&&(j.dedup_key.startsWith('campaign:')||isFirstContactJob(j.dedup_key)||isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key))&&p.inboundId){
             const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
             if(latest[0]?.wa_message_id!==p.inboundId){
@@ -408,9 +408,17 @@ export async function processJobs(db:Admin,limit=2){
               checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
             }
           }
-          providerId=p.location
+          if(p.stockMedia&&p.automatic&&isStockExhaustedJob(j.dedup_key)){
+            const attachment=stockRobotMessage(businessSchema.parse(check(await db.from('whatsapp_settings').select('business').eq('id',1).single()).business).robotMessages).media;
+            if(!attachment){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
+            const {sendMedia}=await import('./whatsapp-flows.server');
+            providerId=await sendMedia(db,j.phone,{...attachment,text:'',delay:0,typing:0},j.id,null,'auto');
+          }else providerId=p.location
             ?await sendLocation(db,j.phone,p.location,{fallbackText:STORE_LOCATION_MAPS_MESSAGE,source:p.automatic?'auto':'pdv',replyTo:j.id})
             :await sendText(db,j.phone,text,{source:p.automatic?'auto':'pdv',replyTo:j.id,orderId:p.orderId??null});
+          if(p.automatic&&isStockExhaustedJob(j.dedup_key)&&!p.stockMedia&&stockRobotMessage(business.robotMessages).media){
+            await queueJob(db,`${j.dedup_key}:media`,j.phone,'text',{text:'',automatic:true,stockMedia:true,inboundId:p.inboundId},{delayMs:1000});
+          }
           if(p.automatic&&p.inboundId&&p.attendanceStartedAt&&isFirstContactJob(j.dedup_key)&&!isFirstContactReminderJob(j.dedup_key)){
             await queueJob(db,`first-contact-reminder:${p.attendanceStartedAt}:${j.phone}`,j.phone,'text',{text:FIRST_CONTACT_REMINDER_MESSAGE,automatic:true,inboundId:p.inboundId,attendanceStartedAt:p.attendanceStartedAt},{delayMs:FIRST_CONTACT_REMINDER_DELAY_MS});
           }

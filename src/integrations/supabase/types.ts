@@ -2806,6 +2806,15 @@ export type Database = {
         Args: { p_key: string; p_keywords: Json; p_text: string }
         Returns: undefined
       }
+      save_wa_robot_message_media: {
+        Args: {
+          p_key: string
+          p_keywords: Json
+          p_media?: Json
+          p_text: string
+        }
+        Returns: undefined
+      }
       set_courier_availability: {
         Args: { p_status: string }
         Returns: undefined
