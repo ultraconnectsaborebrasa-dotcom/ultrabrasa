@@ -31,6 +31,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-order-time: var(--order-time);
   --color-wa-panel: var(--wa-panel);
   --color-wa-surface: var(--wa-surface);
   --color-wa-active: var(--wa-active);
@@ -80,6 +81,7 @@
   --accent-foreground: oklch(0.18 0.02 60);
   --success: oklch(0.74 0.15 150);
   --warning: oklch(0.82 0.15 85);
+  --order-time: oklch(0.80 0.12 235);
   --destructive: oklch(0.64 0.21 25);
   --destructive-foreground: oklch(0.98 0 0);
   --border: oklch(0.31 0.003 60);

@@ -1,3 +1,8 @@
+## Horários e observações organizados
+- [x] Mostrar horário original e tempo nas comandas de Caixa, recebimento, cozinha, mesas e entregas.
+- [x] Separar visualmente tempo e observações humanas; retirar repetições dos recados automáticos sem alterar os registros.
+- [x] 52 testes aprovados; Caixa, cozinha e janela de baixa conferidos no navegador com comandas fictícias, inclusive celular sem rolagem lateral; nenhuma venda ou pagamento real alterado.
+
 ## Áudios como mensagens de voz
 - [x] Usar envio oficial de mensagem de voz para OGG/Opus nos avisos de estoque e fluxos, preservando MP3/M4A como áudio comum.
 - [x] Informar o formato necessário nos dois editores; indicador de gravação não documentado pelo WhatsApp oficial, sem inventar um envio incompatível.

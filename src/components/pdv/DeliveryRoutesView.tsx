@@ -126,9 +126,9 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{index + 1}</span>
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">#{stop.number} · {stop.customer || 'Cliente'}</h4><span className="text-xs text-muted-foreground">{stop.status === 'Em rota' ? 'Saiu para entrega' : stop.status}</span></div><button className="mt-2 flex items-start gap-2 text-left text-sm hover:text-primary" onClick={() => openMaps(googleMapsLink(stop.address))}><MapPin size={16} className="mt-0.5 shrink-0 text-primary" /><span>{addressText(stop.address)}{stop.address.reference && <small className="mt-1 block text-muted-foreground">Referência: {stop.address.reference}</small>}</span></button></div>
           </div>
-          <OrderAttentionBadges note={stop.note} items={stop.items} className="mt-3"/>
+          <OrderAttentionBadges createdAt={stop.created_at ?? null} note={stop.note} items={stop.items} className="mt-3"/>
           <div className="mt-3 grid gap-3 border-t pt-3 text-sm sm:grid-cols-2">
-            <ul>{stop.items.map((item, itemIndex) => <li key={itemIndex}>{item.qty}× {item.name}{item.note && <span className="block text-xs text-muted-foreground">{item.note}</span>}</li>)}</ul>
+            <ul>{stop.items.map((item, itemIndex) => <li key={itemIndex}>{item.qty}× {item.name}</li>)}</ul>
             {stop.total !== null && <div className="sm:text-right"><p>{stop.payment_method} · {stop.payment_status === 'Pendente' ? 'a receber' : stop.payment_status ?? 'informado'}</p><p className="font-semibold">{brl(stop.due ?? 0)} <span className="font-normal text-muted-foreground">de {brl(stop.total)}</span></p>{(stop.change ?? 0) > 0 && <p className="text-xs text-muted-foreground">Troco: {brl(stop.change ?? 0)}</p>}</div>}
           </div>
 

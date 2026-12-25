@@ -165,7 +165,7 @@ export function CourierDeliveryExperience({
                   <span className="mt-1 block text-sm font-medium">{stop.address.neighborhood || 'Bairro não informado'}</span>
                   <span className="mt-0.5 block break-words text-xs text-muted-foreground">{stop.address.street}, {stop.address.number}</span>
                   <span className="mt-2 block text-xs text-muted-foreground">{stop.status}</span>
-                  <OrderAttentionBadges note={stop.note} items={stop.items} className="mt-2" />
+                  <OrderAttentionBadges createdAt={stop.created_at ?? null} note={stop.note} items={stop.items} className="mt-2" />
                 </span>
                 {selected && <Check size={16} className="shrink-0 text-primary" />}
               </button>
@@ -201,11 +201,11 @@ export function CourierDeliveryExperience({
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{addressText(selectedStop.address)}</span>{selectedStop.address.reference && <span className="mt-1.5 block break-words text-xs text-muted-foreground">Referência: {selectedStop.address.reference}</span>}<span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">Abrir no mapa <ArrowRight size={13} /></span></span>
             </button>
 
-            <OrderAttentionBadges note={selectedStop.note} items={selectedStop.items} className="mt-4" />
+            <OrderAttentionBadges createdAt={selectedStop.created_at ?? null} note={selectedStop.note} items={selectedStop.items} className="mt-4" />
 
             {softDrinkItems(selectedStop.items).length > 0 && <div role="status" className="mt-4 border-l-4 border-warning bg-warning/10 p-3 text-warning"><b className="block">Tem refrigerante · não esqueça de levar</b><ul className="mt-1 text-sm">{softDrinkItems(selectedStop.items).map((item, index) => <li key={index}>{item.qty}× {item.name}</li>)}</ul></div>}
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PackageCheck size={14} /> Itens do pedido</p><ul className="mt-2 space-y-1 text-sm">{selectedStop.items.map((item, index) => <li key={index}><b>{item.qty}×</b> {item.name}{item.note && <span className="block text-xs text-muted-foreground">{item.note}</span>}</li>)}</ul></div>
+              <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PackageCheck size={14} /> Itens do pedido</p><ul className="mt-2 space-y-1 text-sm">{selectedStop.items.map((item, index) => <li key={index}><b>{item.qty}×</b> {item.name}</li>)}</ul></div>
               {selectedStop.total !== null && <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><CircleDollarSign size={14} /> Pagamento</p><p className="mt-2 text-sm font-semibold">{selectedStop.payment_method} · {selectedStop.payment_status === 'Pendente' ? 'receber na entrega' : selectedStop.payment_status ?? 'informado'}</p><p className="mt-1 text-lg font-black">{brl(selectedStop.due ?? 0)} <span className="text-xs font-normal text-muted-foreground">de {brl(selectedStop.total)}</span></p>{(selectedStop.change ?? 0) > 0 && <p className="text-xs text-muted-foreground">Troco: {brl(selectedStop.change ?? 0)}</p>}</div>}
             </div>
 

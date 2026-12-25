@@ -13,6 +13,15 @@ describe('consulta de entregas', () => {
   it('não mostra registros quando busca vazia ou não corresponde', () => { expect(matchesDeliverySearch(delivery, '')).toBe(false); expect(matchesDeliverySearch(delivery, 'Maria')).toBe(false); });
 });
 describe('observação sem metadados', () => {
+  it('oculta os recados automáticos separados por linha ou barra', () => {
+    expect(customerObservation('Origem: BOT AUTOMATICO!\nLevar a maquininha de cartão. | Pagamento na entrega: Cartão')).toBe('');
+  });
+  it('preserva somente a instrução humana junto dos recados automáticos', () => {
+    expect(customerObservation('BOT AUTOMÁTICO · Levar maquininha · Sem cebola e tocar a campainha · Pagamento: Pix')).toBe('Sem cebola e tocar a campainha');
+  });
+  it('não apaga uma instrução humana que apenas menciona a maquininha', () => {
+    expect(customerObservation('Não esquecer a maquininha, vou pagar no portão')).toBe('Não esquecer a maquininha, vou pagar no portão');
+  });
   it('retira origem e pagamento sem apagar instrução do cliente', () => expect(customerObservation('Origem: BOT AUTOMÁTICO · Sem salada · Pagamento: Pix')).toBe('Sem salada'));
   it('não alerta pelo resumo automático do cardápio', () => expect(customerObservation('Marmita do Dia — cardápio público — pedido C1715 · Pagamento na entrega (pendente): Pix')).toBe(''));
 });

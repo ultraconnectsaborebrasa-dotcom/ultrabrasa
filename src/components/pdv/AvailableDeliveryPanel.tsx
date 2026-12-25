@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowRight, Check, Clock, Crosshair, Layers3, LoaderCircle, MapPin, Navigation, Package, Pencil, Search, UserRound, X } from 'lucide-react';
+import { ArrowRight, Check, Crosshair, Layers3, LoaderCircle, MapPin, Navigation, Package, Pencil, Search, UserRound, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { addressText, canFinishDelivery, canReceiveCourierAssignments, deliveryCoordinates, deliveryMarmitaQuantity, type Courier, type Delivery } from '@/lib/delivery';
 import { formatCourierDistance, isCourierLocationStale, rankCourierLocations, type CourierLiveLocation } from '@/lib/courier-operations';
 import { groupDeliveriesByDistrict, rankDispatchCouriers, type CourierLocationQuality } from '@/lib/delivery-dispatch';
 import { estimateCourierDelivery, locateDeliveryOnMap } from '@/lib/delivery-route.functions';
-import { deliveryOrderTime } from '@/lib/delivery-order-time';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
 
 export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMarmitas = true, baseAddress, selectedDeliveryId, selectedDeliveryIds, busy = false, onFocusDelivery, onSelectDeliveries, onLocated, onEditLocation, onAssign, onDeliverUnassigned }: {
@@ -35,13 +34,6 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(6);
   const [locatingId, setLocatingId] = useState<string | null>(null);
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const update = () => setNow(Date.now());
-    update();
-    const timer = window.setInterval(update, 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
   const filtered = deliveries.filter(delivery => `${delivery.number} ${delivery.customer} ${addressText(delivery.address)}`.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
   const districts = useMemo(() => groupDeliveriesByDistrict(deliveries), [deliveries]);
   const selectedIds = selectedDeliveryIds ?? (selectedDeliveryId ? [selectedDeliveryId] : []);
@@ -143,16 +135,11 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
         const selectedCard = selectedIds.includes(delivery.id);
         const hasPoint = Boolean(deliveryCoordinates(delivery));
         const loading = locatingId === delivery.id;
-        const orderTime = now === null ? null : deliveryOrderTime(delivery.created_at, now);
         return <article key={delivery.id} className={`rounded-xl border bg-card transition-all duration-200 hover:border-primary ${selectedCard ? 'border-primary shadow-glow ring-1 ring-primary' : ''}`}>
           <button type="button" aria-pressed={selectedCard} disabled={Boolean(locatingId)} onClick={() => void chooseDelivery(delivery)} className="group flex w-full items-start gap-3 rounded-t-xl p-3 text-left">
             <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${selectedCard ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>{loading ? <LoaderCircle size={18} className="animate-spin" /> : <MapPin size={18} />}</span>
-            <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b>#{delivery.number} · {delivery.customer}</b><span className="rounded-full bg-muted px-2 py-0.5 text-xs">{showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}{delivery.status === 'Em rota' ? 'Na rua' : 'Pronta'}</span></span><OrderAttentionBadges note={delivery.note} items={delivery.items} className="mt-2"/><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{addressText(delivery.address)}</span><span className={`mt-2 inline-flex items-center gap-1 text-xs font-medium ${hasPoint ? 'text-success' : 'text-primary'}`}>{loading ? 'Localizando endereço…' : hasPoint ? <><Check size={13} />No mapa · toque para destacar</> : <><Crosshair size={13} />Toque para localizar</>}</span></span>
+            <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b>#{delivery.number} · {delivery.customer}</b><span className="rounded-full bg-muted px-2 py-0.5 text-xs">{showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}{delivery.status === 'Em rota' ? 'Na rua' : 'Pronta'}</span></span><OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{addressText(delivery.address)}</span><span className={`mt-2 inline-flex items-center gap-1 text-xs font-medium ${hasPoint ? 'text-success' : 'text-primary'}`}>{loading ? 'Localizando endereço…' : hasPoint ? <><Check size={13} />No mapa · toque para destacar</> : <><Crosshair size={13} />Toque para localizar</>}</span></span>
           </button>
-          <div className="mx-3 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-primary/5 px-2.5 py-2 text-xs">
-            <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock size={14} />{orderTime ? <time dateTime={delivery.created_at}>Pedido às {orderTime.clock}</time> : 'Horário não informado'}</span>
-            {orderTime && <span className="font-semibold text-primary">Há {orderTime.elapsed}</span>}
-          </div>
           {onDeliverUnassigned && !delivery.route_id && !delivery.courier_id && canFinishDelivery(delivery.status) && <div className="flex justify-end border-t px-2 py-1"><Button size="sm" variant="outline" className="h-7 gap-1 rounded-full px-2.5 text-[11px] font-semibold" disabled={busy} aria-label={`Marcar entrega #${delivery.number} como entregue`} onClick={() => onDeliverUnassigned(delivery.id)}><Check size={12} />Entregue sem motoboy</Button></div>}
         </article>;
       })}

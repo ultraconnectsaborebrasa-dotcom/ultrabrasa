@@ -32,7 +32,7 @@ export function DeliverySearchPanel({ deliveries, couriers }: { deliveries: Deli
           {delivery.departed_at && <p className="text-xs">Saída: {new Date(delivery.departed_at).toLocaleString('pt-BR')}</p>}
           {delivery.delivered_at && <p className="text-xs text-success">Entregue em: {new Date(delivery.delivered_at).toLocaleString('pt-BR')}</p>}
           <ul className="text-sm">{delivery.items.map((item, index) => <li key={index}>{item.qty}× {item.name}</li>)}</ul>
-          <OrderAttentionBadges note={delivery.note} items={delivery.items} />
+          <OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} />
           {delivery.problem && <p className="text-sm text-destructive">Ocorrência: {delivery.problem}</p>}
         </article>;
       })}</div>

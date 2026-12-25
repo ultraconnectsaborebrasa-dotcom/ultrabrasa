@@ -1,9 +1,28 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OrderAttentionBadges } from '@/components/pdv/OrderAttentionBadges';
 
 describe('avisos visíveis da comanda', () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
+  it('mostra o horário original e atualiza o tempo mesmo sem observação', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-25T15:14:00Z'));
+    render(<OrderAttentionBadges createdAt={Date.parse('2026-12-25T15:00:00Z')} note="Levar maquininha · Pagamento: Cartão" items={[]}/>);
+    expect(screen.getByText('12:00')).toBeVisible();
+    expect(screen.getByText('Há 14 min')).toBeVisible();
+    expect(screen.queryByText('Tem observação')).toBeNull();
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.getByText('Há 15 min')).toBeVisible();
+    expect(screen.getByText('12:00')).toBeVisible();
+  });
+  it('mostra o horário de uma entrega com data textual sem inventar observações', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-25T15:14:00Z'));
+    render(<OrderAttentionBadges createdAt="2026-12-25T14:00:00Z" items={[{name:'Marmita',qty:1,note:'Pagamento: Pix'}]}/>);
+    expect(screen.getByText('11:00')).toBeVisible();
+    expect(screen.getByText('Há 1h 14min')).toBeVisible();
+    expect(screen.queryByText('Tem observação')).toBeNull();
+  });
   it('avisa observação geral mesmo sem refrigerante', () => {
     render(<OrderAttentionBadges note="Entregar depois das 18h" items={[{ name: 'Marmita completa', qty: 1 }]} />);
     expect(screen.getByText('Tem observação')).toBeVisible();

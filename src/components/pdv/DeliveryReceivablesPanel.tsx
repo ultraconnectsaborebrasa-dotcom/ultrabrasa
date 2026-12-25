@@ -1,3 +1,4 @@
+import type { Delivery } from '@/lib/delivery';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CircleDollarSign, Search } from 'lucide-react';
@@ -9,6 +10,7 @@ import { OrderAttentionBadges } from './OrderAttentionBadges';
 
 export function DeliveryReceivablesPanel({ date, courier = false, onPaid, allowedOrderIds, excludedOrderIds }: { date: string; courier?: boolean; onPaid?: () => Promise<void>; allowedOrderIds?: string[]; excludedOrderIds?: string[] }) {
   const query = useQuery(deliveryReceivablesQuery(date));
+  const board = useQuery<{ deliveries: Delivery[] }>({ queryKey: ['delivery-board'], enabled: false });
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const normalized = search.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -20,7 +22,7 @@ export function DeliveryReceivablesPanel({ date, courier = false, onPaid, allowe
     {query.isPending && <p role="status">Carregando pendências…</p>}
     {!courier && !normalized && !orders.length && <p className="border-b py-8 text-center text-sm text-muted-foreground">Nenhum pedido selecionado</p>}
     {(courier || normalized) && !query.isPending && !query.error && !orders.length && <p role="status" className="py-6 text-center text-sm text-muted-foreground">Nenhum recebimento pendente encontrado.</p>}
-    <div className="divide-y">{orders.map(order => <article key={order.id} className="space-y-3 py-4"><div className="flex flex-wrap justify-between gap-2"><h4 className="min-w-0 break-words font-semibold">#{order.number} · {order.customer || 'Cliente'}</h4><strong className="text-warning">{brl(order.total)}</strong></div><OrderAttentionBadges note={order.note} items={order.items}/>{order.customer_paid_reported_at && <p className="border-l-2 border-warning pl-2 text-sm font-medium text-warning">Cliente informou que já pagou · conferir na loja</p>}<p className="text-sm text-muted-foreground">{order.courier_name || 'Sem entregador designado'} · {order.status}</p><Button variant="outline" onClick={() => setSelected(order.id)}><CircleDollarSign size={16} />Conferir pedido e receber</Button></article>)}</div>
+    <div className="divide-y">{orders.map(order => <article key={order.id} className="space-y-3 py-4"><div className="flex flex-wrap justify-between gap-2"><h4 className="min-w-0 break-words font-semibold">#{order.number} · {order.customer || 'Cliente'}</h4><strong className="text-warning">{brl(order.total)}</strong></div><OrderAttentionBadges createdAt={board.data?.deliveries?.find(delivery => delivery.order_id === order.id)?.created_at ?? null} note={order.note} items={order.items}/>{order.customer_paid_reported_at && <p className="border-l-2 border-warning pl-2 text-sm font-medium text-warning">Cliente informou que já pagou · conferir na loja</p>}<p className="text-sm text-muted-foreground">{order.courier_name || 'Sem entregador designado'} · {order.status}</p><Button variant="outline" onClick={() => setSelected(order.id)}><CircleDollarSign size={16} />Conferir pedido e receber</Button></article>)}</div>
     {orders.some(order => order.customer_paid_reported_at) && <p role="status" className="text-sm font-medium text-warning">Cliente informou pagamento · aguardando conferência da loja</p>}
     {selected && <DeliveryPaymentDialog orderId={selected} courier={courier} date={date} onClose={() => setSelected(null)} {...(onPaid ? { onPaid } : {})} />}
   </section>;

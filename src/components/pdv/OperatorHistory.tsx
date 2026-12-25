@@ -19,9 +19,9 @@ export function OperatorHistory({ orders }: { orders: OperatorHistoryOrder[] }) 
       <div className="flex items-start justify-between gap-3"><h3 className="flex min-w-0 items-center gap-2 font-semibold"><UserRound size={18} className="shrink-0 text-primary"/><span className="break-words">{o.customer || 'Cliente não identificado'}</span></h3><span className="shrink-0 font-mono text-muted-foreground">#{o.number}</span></div>
       {o.customerPhone&&<p className="mt-1 text-sm text-muted-foreground">+{o.customerPhone}</p>}
       <div className="my-3 flex flex-wrap justify-between gap-2 text-sm"><span>{tableLabel(o)}</span><span className={o.status==='cancelado'?'text-destructive':o.status==='pago'?'text-success':'text-warning'}>{statuses[o.status] ?? o.status}</span></div>
-      <OrderAttentionBadges note={o.note} items={o.items} className="mb-3"/>
+      <OrderAttentionBadges createdAt={o.createdAt ?? null} note={o.note} items={o.items} className="mb-3"/>
       <p className="text-xs text-muted-foreground">Aberto em {new Date(o.createdAt).toLocaleString('pt-BR')}</p>{o.paidAt&&<p className="mt-1 text-xs text-muted-foreground">Concluído em {new Date(o.paidAt).toLocaleString('pt-BR')}</p>}
-      <ul className="mt-3 space-y-2 border-t pt-3 text-sm">{o.items.map((i,index)=><li key={index}><b className="text-primary">{i.qty}×</b> {i.name}{i.note&&<p className="text-xs text-accent">↳ {i.note}</p>}</li>)}</ul>{o.note&&<p className="mt-3 text-sm text-muted-foreground">{o.note}</p>}
+      <ul className="mt-3 space-y-2 border-t pt-3 text-sm">{o.items.map((i,index)=><li key={index}><b className="text-primary">{i.qty}×</b> {i.name}</li>)}</ul>
     </article>)}</div>{!list.length&&<p className="py-10 text-center text-muted-foreground">Nenhum atendimento encontrado.</p>}
   </main>;
 }
