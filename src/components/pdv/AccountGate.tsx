@@ -21,6 +21,7 @@ export function AccountGate({children}:{children:(admin:boolean,name:string,sign
  const loading=useRef(false);
  async function load(){if(loading.current)return;loading.current=true;setBusy(true);setError('');try{
  const session=await supabase.auth.getSession();if(session.error)throw session.error;
+ if(!session.data.session){setError('Entre na sua conta para acessar o PDV.');return;}
  const {data,error}=await supabase.auth.getUser();if(error)throw error;if(!data.user){setError('Entre na sua conta para acessar o PDV.');return;}
  const claimed=await supabase.rpc('claim_pdv_admin');if(claimed.error)throw claimed.error;
  const roles=await supabase.from('user_roles').select('role').eq('user_id',data.user.id);if(roles.error)throw roles.error;
