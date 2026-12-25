@@ -1,0 +1,18 @@
+import {fireEvent,render,screen,waitFor,cleanup} from '@testing-library/react';
+import {afterEach,beforeEach,describe,it,expect,vi} from 'vitest';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {WhatsAppNativeFlows} from '@/components/pdv/WhatsAppNativeFlows';
+const mocks=vi.hoisted(()=>({save:vi.fn(),upload:vi.fn(),signed:vi.fn(),error:vi.fn()}));
+vi.mock('@tanstack/react-start',()=>({useServerFn:(fn:unknown)=>fn}));
+vi.mock('@/lib/whatsapp-flows.functions',()=>({saveNativeWhatsAppFlow:mocks.save}));
+vi.mock('sonner',()=>({toast:{error:mocks.error,success:vi.fn()}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{storage:{from:()=>({upload:mocks.upload,createSignedUrl:mocks.signed})}}}));
+function open(messages={}){render(<QueryClientProvider client={new QueryClient({defaultOptions:{mutations:{retry:false}}})}><WhatsAppNativeFlows messages={messages} enabled stock/></QueryClientProvider>);}
+afterEach(cleanup);
+beforeEach(()=>{vi.clearAllMocks();mocks.save.mockResolvedValue({ok:true});mocks.upload.mockResolvedValue({error:null});mocks.signed.mockResolvedValue({data:{signedUrl:'https://example.com/preview'},error:null});});
+describe('Editor das mensagens do robô',()=>{
+ it('mostra o texto salvo e salva somente ao clicar',async()=>{open({'lunch-opening':{text:'Olá, {{primeiro_nome}}! Texto atual!',keywords:[]}});fireEvent.click(screen.getByRole('button',{name:'Editar Abertura do almoço'}));expect(screen.getByLabelText('Texto do robô')).toHaveValue('Olá, {{primeiro_nome}}! Texto atual!');fireEvent.change(screen.getByLabelText('Texto do robô'),{target:{value:'Nova abertura'}});expect(mocks.save).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Salvar texto do robô'}));await waitFor(()=>expect(mocks.save.mock.calls[0]?.[0]).toEqual({data:{id:'lunch-opening',text:'Nova abertura',keywords:[],media:null}}));});
+ it.each([['foto.png','image/png','image'],['audio.mp3','audio/mpeg','audio'],['video.mp4','video/mp4','video']])('anexa %s sem salvar automaticamente',async(name,type,kind)=>{open();fireEvent.click(screen.getByRole('button',{name:'Editar Estoque encerrado'}));fireEvent.change(screen.getByLabelText('Foto, áudio ou vídeo do aviso'),{target:{files:[new File(['arquivo'],name!,{type:type!})]}});await waitFor(()=>expect(mocks.upload).toHaveBeenCalledTimes(1));await waitFor(()=>expect(screen.getByRole('button',{name:'Remover arquivo'})).toBeEnabled());expect(mocks.save).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Salvar texto do robô'}));await waitFor(()=>expect(mocks.save.mock.calls[0]?.[0]).toEqual({data:expect.objectContaining({id:'stock',media:{kind,path:expect.stringMatching(/^flows\//)}})}));});
+ it('remove arquivo existente mantendo o texto',async()=>{open({stock:{text:'{{primeiro_nome}}, encerrado por hoje',keywords:[],media:{kind:'audio',path:'flows/abc.mp3'}}});fireEvent.click(screen.getByRole('button',{name:'Editar Estoque encerrado'}));fireEvent.click(screen.getByRole('button',{name:'Remover arquivo'}));fireEvent.click(screen.getByRole('button',{name:'Salvar texto do robô'}));await waitFor(()=>expect(mocks.save.mock.calls[0]?.[0]).toEqual({data:{id:'stock',text:'{{primeiro_nome}}, encerrado por hoje',keywords:[],media:null}}));});
+ it('recusa arquivo inválido sem carregar ou salvar',()=>{open();fireEvent.click(screen.getByRole('button',{name:'Editar Estoque encerrado'}));fireEvent.change(screen.getByLabelText('Foto, áudio ou vídeo do aviso'),{target:{files:[new File(['arquivo'],'teste.txt',{type:'text/plain'})]}});expect(mocks.upload).not.toHaveBeenCalled();expect(mocks.save).not.toHaveBeenCalled();expect(mocks.error).toHaveBeenCalled();});
+});
