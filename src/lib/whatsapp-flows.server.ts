@@ -31,7 +31,8 @@ export async function sendMedia(db:DB,phone:string,step:FlowStep,key:string,acto
   const reserved=checked(await db.from('whatsapp_messages').insert({phone,direction:'out',source,kind:step.kind,body:step.text||`[${step.kind}]`,status:'sending',reply_to:key,sent_by:actor}).select('id').single());
   let accepted=false;
   try {
-    const media={link:signed.signedUrl,...(step.kind!=='audio'&&step.text?{caption:step.text}:{})};
+    // WhatsApp voice notes require OGG/Opus; MP3/M4A remain basic audio.
+    const media={link:signed.signedUrl,...(step.kind==='audio'&&step.path.endsWith('.ogg')?{voice:true}:{}),...(step.kind!=='audio'&&step.text?{caption:step.text}:{})};
     const r=await gateway('/messages',{method:'POST',body:{messaging_product:'whatsapp',to:phone,type:step.kind,[step.kind]:media}});
     accepted=true;const id=r?.messages?.[0]?.id;if(!id)throw new Error('Envio sem identificador; conferir conversa.');
     checked(await db.from('whatsapp_messages').update({wa_message_id:id,status:'accepted'}).eq('id',reserved.id));

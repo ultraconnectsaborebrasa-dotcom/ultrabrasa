@@ -1,3 +1,9 @@
+## Áudios como mensagens de voz
+- [x] Usar envio oficial de mensagem de voz para OGG/Opus nos avisos de estoque e fluxos, preservando MP3/M4A como áudio comum.
+- [x] Informar o formato necessário nos dois editores; indicador de gravação não documentado pelo WhatsApp oficial, sem inventar um envio incompatível.
+- [x] 70 testes aprovados e compilação sem erros; orientações conferidas nos dois editores no navegador, sem salvar configurações ou enviar mensagens reais.
+- [ ] Conferir aparência e recepção da mensagem de voz no WhatsApp após publicar; depende de áudio OGG/Opus e aparelho real. Indicador “gravando áudio” não disponível na documentação oficial.
+
 ## Mensagens iniciais e estoque esgotado
 - [x] Mostrar textos atuais completos e permitir editar aberturas por horário.
 - [x] Anexar foto, áudio ou vídeo ao aviso normal e ao aviso de descanso, com envio protegido.
