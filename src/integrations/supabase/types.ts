@@ -2611,6 +2611,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      pdv_search_text: { Args: { value: string }; Returns: string }
       prepare_fiscal_composed_order: {
         Args: {
           p_claim?: boolean
@@ -2815,6 +2816,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      search_pdv_order_history: { Args: { p_query: string }; Returns: Json }
       set_courier_availability: {
         Args: { p_status: string }
         Returns: undefined

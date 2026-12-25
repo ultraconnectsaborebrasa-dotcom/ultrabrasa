@@ -15,6 +15,7 @@ import { CashView, KitchenView, OrdersView, ProductsView } from "@/components/pd
 import { SettingsView } from "@/components/pdv/SettingsView";
 import { Brand } from "@/components/pdv/Brand";
 import { TablesView } from "@/components/pdv/TablesView";
+import { OrderHistorySearch } from "@/components/pdv/OrderHistorySearch";
 import { DeliveryBoard } from "@/components/pdv/DeliveryBoard";
 import { CustomersView } from "@/components/pdv/CustomersView";
 import { CatalogAdmin } from "@/components/pdv/CatalogAdmin";
@@ -129,6 +130,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm sm:gap-4">
           <span className="hidden text-xs text-muted-foreground sm:inline">{name} · {admin ? 'Administrador' : 'Atendente'}</span>
           <span title={sync==='live'?'Atualização automática conectada':sync==='offline'?'Sem conexão: confira sua internet':'Conectando dispositivos'} className={sync==='live'?'text-success':sync==='offline'?'text-destructive':'text-warning'}>{sync==='live'?<Wifi size={16}/>:sync==='offline'?<WifiOff size={16}/>:<LoaderCircle size={16} className="animate-spin"/>}</span>
+          <OrderHistorySearch/>
           <WindowMode/>
           <Button variant="ghost" size="icon" title={alerts?'Desativar avisos de pedidos do celular':'Ativar avisos de pedidos do celular'} aria-label="Avisos de pedidos do celular" aria-pressed={alerts} onClick={toggleOrderAlerts}>{alerts?<Bell/>:<BellOff/>}</Button>
           <Button variant="ghost" size="icon" title="Sair da conta" aria-label="Sair da conta" onClick={()=>void signOut()}><LogOut/></Button>

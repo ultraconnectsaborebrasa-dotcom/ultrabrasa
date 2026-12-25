@@ -810,3 +810,8 @@
 - [x] Causa: abertura da noite descartada quando o cliente mandava duas mensagens seguidas ou tinha atendimento antigo nunca encerrado; depois disso o robô ficava calado no turno.
 - [x] Abertura mantém o envio, atendimento antigo reinicia no novo expediente e abertura descartada é reagendada; 164 testes do robô aprovados, sem enviar mensagens reais.
 - [ ] Publicar para o robô oficial usar a correção; depende da publicação.
+
+## Busca de pedidos com histórico completo
+- [x] Botão "Buscar pedido" em todas as abas do administrador e do Caixa (nome, telefone, número do pedido ou da comanda).
+- [x] Histórico: atendente, baixa (quem e como), cancelamento (quem e motivo), edições, ajustes, entrega e comprovantes.
+- [x] Conferido no Caixa (dados fictícios), no celular e na conta de administrador (leitura real); 5 testes novos.

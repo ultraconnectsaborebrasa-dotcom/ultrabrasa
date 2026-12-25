@@ -55,3 +55,4 @@ Subdirectories may have their own AGENTS.md (desktop rules: electron/AGENTS.md);
 - Shift triggers synchronize courier availability; board projections and assignment guards require open attendance, preventing stale terminals from dispatching off-duty couriers.
 
 
+- Order history search is one read-only allowlisted RPC for admin/cashier that resolves actor names server-side; the header dialog never reads the shared snapshot directly, so the Caixa gets full history without receiving the whole PDV state.
