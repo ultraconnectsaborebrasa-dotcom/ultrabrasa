@@ -784,3 +784,8 @@
 - [x] Priorizar o ponto salvo no mapa; correção existente permanece disponível após designação e o entregador recebe o endereço atualizado pela leitura protegida periódica.
 - [x] Trinta e um testes de GPS autorizado/negado, retirada e endereço aprovados; seis casos no Lovable Cloud aprovados sem criar pedidos. Cardápio real indisponível: captura completa na tela pública não exercitada.
 - [ ] Publicar e conferir GPS físico e mapa no celular; depende da publicação e dos aparelhos.
+
+## Robô sem responder à noite (+55 73 9957-8054)
+- [x] Causa: abertura da noite descartada quando o cliente mandava duas mensagens seguidas ou tinha atendimento antigo nunca encerrado; depois disso o robô ficava calado no turno.
+- [x] Abertura mantém o envio, atendimento antigo reinicia no novo expediente e abertura descartada é reagendada; 164 testes do robô aprovados, sem enviar mensagens reais.
+- [ ] Publicar para o robô oficial usar a correção; depende da publicação.

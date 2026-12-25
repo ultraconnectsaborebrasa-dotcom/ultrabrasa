@@ -60,6 +60,19 @@ async function interpret(db:Admin,j:Job){
   if(payload.inboundId&&await startKeywordFlow(db,j.phone,payload.inboundId,text))return;
   const now=new Date();const win=botWindow(now);const since=windowStart(now);
   const attendanceStartedAt=c.attendance_started_at??c.last_inbound_at;
+  // Atendimento antigo que ninguém encerrou: chamar em outro expediente da noite começa um novo, senão a abertura seria descartada.
+  const nightAttendance=async()=>{
+    if(!c.attendance_started_at||!c.last_inbound_at||Date.parse(c.attendance_started_at)>=Date.parse(since))return attendanceStartedAt;
+    const restarted=Date.parse(c.last_inbound_at)>=Date.parse(since)?c.last_inbound_at:since;
+    const rows=checkEmpty(await db.from('whatsapp_conversations').update({attendance_started_at:restarted}).eq('phone',j.phone).eq('attendance_started_at',c.attendance_started_at).select('attendance_started_at'))??[];
+    return rows[0]?.attendance_started_at??attendanceStartedAt;
+  };
+  // A abertura é única por atendimento; se foi descartada sem ser enviada, uma nova mensagem do cliente a reagenda.
+  const queueNightOpening=async(text:string,startedAt:string)=>{
+    const key=`night-opening:${startedAt}:${j.phone}`;const jobData={text,automatic:true,inboundId:payload.inboundId,attendanceStartedAt:startedAt};
+    await queueJob(db,key,j.phone,'text',jobData);
+    checkEmpty(await db.from('whatsapp_jobs').update({state:'pending',payload:jobData as never,next_attempt_at:new Date().toISOString(),lease_until:null,completed_at:null,processing_error:null}).eq('dedup_key',key).eq('state','cancelled'));
+  };
   const sentSince=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',since)) ?? [];
   const firstContactCandidates=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',attendanceStartedAt).order('created_at',{ascending:true}).limit(100)) ?? [];
   const firstContactTexts=[FIRST_CONTACT_MESSAGE,nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE),personalizeRobotMessage(nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE),c.name)];
@@ -101,7 +114,8 @@ async function interpret(db:Admin,j:Job){
   if(keywordReply){
     if(!already(keywordReply)){
       if(win==='night'&&!c.attendance_started_at)checkEmpty(await db.from('whatsapp_conversations').update({attendance_started_at:attendanceStartedAt}).eq('phone',j.phone).is('attendance_started_at',null));
-      const key=win==='lunch'?`first-contact:${attendanceStartedAt}:${j.phone}`:win==='night'&&keywordReply===nativeText(b.robotMessages,NIGHT_MENU_MESSAGE)?`night-opening:${attendanceStartedAt}:${j.phone}`:`native-keyword:${payload.inboundId??j.id}`;
+      if(win==='night'&&keywordReply===nativeText(b.robotMessages,NIGHT_MENU_MESSAGE)){await queueNightOpening(keywordReply,await nightAttendance());return;}
+      const key=win==='lunch'?`first-contact:${attendanceStartedAt}:${j.phone}`:`native-keyword:${payload.inboundId??j.id}`;
       await queueJob(db,key,j.phone,'text',{text:keywordReply,automatic:true,inboundId:payload.inboundId,attendanceStartedAt});
     }
     return;
@@ -137,7 +151,7 @@ async function interpret(db:Admin,j:Job){
       const opening=nightOpeningMessage(now);
       if(!already(opening)){
         if(opening===NIGHT_MENU_MESSAGE&&!c.attendance_started_at)checkEmpty(await db.from('whatsapp_conversations').update({attendance_started_at:attendanceStartedAt}).eq('phone',j.phone).is('attendance_started_at',null));
-        if(opening===NIGHT_MENU_MESSAGE)await queueJob(db,`night-opening:${attendanceStartedAt}:${j.phone}`,j.phone,'text',{text:opening,automatic:true,inboundId:payload.inboundId,attendanceStartedAt});
+        if(opening===NIGHT_MENU_MESSAGE)await queueNightOpening(opening,await nightAttendance());
         else await say('night',opening);
         return;
       }
@@ -352,7 +366,8 @@ export async function processJobs(db:Admin,limit=2){
           if(p.automatic&&(j.dedup_key.startsWith('campaign:')||isFirstContactJob(j.dedup_key)||isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key))&&p.inboundId){
             const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
             if(latest[0]?.wa_message_id!==p.inboundId){
-              if(isFirstContactJob(j.dedup_key)&&p.attendanceStartedAt&&latest[0]?.wa_message_id){
+              // Outra mensagem do cliente não cancela a abertura; só os lembretes dependem do silêncio.
+              if((isFirstContactJob(j.dedup_key)||isNightOpeningJob(j.dedup_key))&&p.attendanceStartedAt&&latest[0]?.wa_message_id){
                 p.inboundId=latest[0].wa_message_id;
               }else{checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
             }
@@ -384,6 +399,7 @@ export async function processJobs(db:Admin,limit=2){
             if(isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)){
               const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
               const active=check(await db.from('whatsapp_conversations').select('attendance_started_at,assigned_to,order_confirmed_at').eq('phone',j.phone).single());
+              if(isNightOpeningJob(j.dedup_key)&&latest[0]?.wa_message_id)p.inboundId=latest[0].wa_message_id;
               if(latest[0]?.wa_message_id!==p.inboundId||active.attendance_started_at!==p.attendanceStartedAt||active.assigned_to||active.order_confirmed_at||botWindow()!=='night'){
                 checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;
               }

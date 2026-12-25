@@ -22,6 +22,7 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
   const outbound: { body: string; created_at: string }[] = [];
   const requests: string[] = [];
   const cancelledAutomaticJobs: Record<string, unknown>[] = [];
+  const revivedJobs: Record<string, unknown>[] = [];
   const db = {
     from(table: string) {
       let update: Record<string, unknown> | undefined;
@@ -46,8 +47,9 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
           if (update && 'order_confirmed_at' in update) confirmedAt = update['order_confirmed_at'] as string | null;
           if (update && 'attendance_started_at' in update) attendanceStartedAt = update['attendance_started_at'] as string;
           if (update && table === 'whatsapp_jobs' && update['state'] === 'cancelled') cancelledAutomaticJobs.push(update);
+          if (update && table === 'whatsapp_jobs' && update['state'] === 'pending') revivedJobs.push(update);
           const messages = direction === 'out' ? outbound.filter(message => (!body || message.body === body) && (!bodyPrefix || message.body.startsWith(bodyPrefix)) && (!createdAfter || Date.parse(message.created_at) >= Date.parse(createdAfter))) : [inbound];
-          return Promise.resolve({ error: null, data: update ? [{ phone: 'test' }] : ['whatsapp_order_requests','whatsapp_flows','whatsapp_flow_runs'].includes(table) ? [] : messages }).then(resolve);
+          return Promise.resolve({ error: null, data: update ? [{ phone: 'test', attendance_started_at: attendanceStartedAt }] : ['whatsapp_order_requests','whatsapp_flows','whatsapp_flow_runs'].includes(table) ? [] : messages }).then(resolve);
         },
       };
       return q;
@@ -59,7 +61,8 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
     },
   };
   return {
-    queued, requests, cancelledAutomaticJobs, draft: () => draft, paused: () => paused,
+    queued, requests, cancelledAutomaticJobs, revivedJobs, draft: () => draft, paused: () => paused,
+    seedAttendance(at: string) { attendanceStartedAt = at; },
     appendPromotionInvitation() { const opening = outbound.find(m => m.body === FIRST_CONTACT_MESSAGE); if (opening) opening.body += `\n\n${PROMOTION_INVITATION}`; },
     seedDraft(value: unknown) { draft = conversationDraftSchema.parse(value); version += 1; },
     pauseForConfirmedOrder(at: string) { paused = true; pauseReason = 'order_confirmed'; confirmedAt = at; },
@@ -301,6 +304,24 @@ describe('marmitas: atendimento por regras', () => {
     expect(flow.queued).toHaveLength(2);
     expect(flow.requests).toEqual([]);
     expect(generateResponse).not.toHaveBeenCalled();
+  });
+  it('responde à noite quem voltou a chamar com um atendimento antigo nunca encerrado', async () => {
+    vi.useFakeTimers();
+    const returning = attendance('Martins');
+    returning.seedAttendance('2026-11-10T14:01:10+00:00');
+    await returning.receive('Boa noite', '20:53', 'stale-night');
+    const startedAt = new Date('2026-11-16T20:53:00-03:00').toISOString();
+    expect(returning.queued).toHaveLength(1);
+    expect(returning.queued[0]?.dedup_key).toBe(`night-opening:${startedAt}:test`);
+    expect(returning.queued[0]?.payload.text).toBe(NIGHT_MENU_MESSAGE);
+    expect(returning.paused()).toBe(false);
+  });
+  it('reagenda a abertura da noite descartada quando o cliente escreve de novo', async () => {
+    vi.useFakeTimers();
+    const again = attendance(null, false, false, true);
+    await again.receive('Boa noite', '20:59', 'night-retry');
+    expect(again.revivedJobs).toHaveLength(1);
+    expect(again.revivedJobs[0]?.['payload']).toMatchObject({ text: NIGHT_MENU_MESSAGE, inboundId: 'night-retry', automatic: true });
   });
   it('apresenta a noite a partir das 17h, envia o cardápio após 18h e encerra às 22h10', async () => {
     vi.useFakeTimers();

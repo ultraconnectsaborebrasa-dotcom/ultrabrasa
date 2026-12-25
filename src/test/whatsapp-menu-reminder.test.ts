@@ -273,6 +273,23 @@ describe('Abertura e lembrete da noite', () => {
     night(); vi.mocked(sendText).mockRejectedValue(new Error('WhatsApp [400]: envio recusado'));
     const { db, queued } = mockDb(opening, { attendance: nightAttendance }); await finishTimers(db); expect(queued).toHaveLength(0);
   });
+  it('envia a abertura mesmo quando o cliente manda outra mensagem em seguida', async () => {
+    night(); const { db, queued } = mockDb(opening, { attendance: nightAttendance, latestInbound: 'wamid.new' }); await finishTimers(db);
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect(queued[0]?.payload['inboundId']).toBe('wamid.new');
+  });
+  it('envia a abertura mesmo se a segunda mensagem chegar durante o indicador de digitação', async () => {
+    night(); let latest = 'wamid.old';
+    vi.mocked(sendTyping).mockImplementation(async () => { latest = 'wamid.new'; });
+    const { db, queued } = mockDb(opening, { attendance: nightAttendance, latestInbound: () => latest }); await finishTimers(db);
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect(queued[0]?.dedup_key).toBe(`night-reminder:${nightAttendance}:${opening.phone}`);
+    expect(queued[0]?.payload['inboundId']).toBe('wamid.new');
+  });
+  it.each([{ paused: true }, { orderConfirmed: true }, { enabled: false }])('não envia a abertura com atendente, pedido ou robô desligado: %j', async options => {
+    night(); const { db } = mockDb(opening, { attendance: nightAttendance, ...options }); await finishTimers(db);
+    expect(sendText).not.toHaveBeenCalled();
+  });
   it('cancela se o cliente responder durante o indicador de digitação', async () => {
     night(); let latest = 'wamid.old';
     vi.mocked(sendTyping).mockImplementation(async () => { latest = 'wamid.new'; });
