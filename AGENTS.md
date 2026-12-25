@@ -53,6 +53,3 @@ Subdirectories may have their own AGENTS.md (desktop rules: electron/AGENTS.md);
 - Permanent person deletion records order-ID tombstones and filters stale snapshot writes before terminal guards, so deleted sales cannot be restored by old terminals; unrelated people and products remain untouched.
 - Courier GPS mounts outside the map, recovers signal/network loss with consent and open-shift checks, and stops when the app closes; markers distinguish live from last-known positions.
 - Shift triggers synchronize courier availability; board projections and assignment guards require open attendance, preventing stale terminals from dispatching off-duty couriers.
-
-
-- Order history search is one read-only allowlisted RPC for admin/cashier that resolves actor names server-side; the header dialog never reads the shared snapshot directly, so the Caixa gets full history without receiving the whole PDV state.

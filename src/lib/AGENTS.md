@@ -38,3 +38,5 @@
 - Cashier blind counts live in an RPC-only table readable by admins; the cashier screen never receives amounts, and expected cash is derived on the admin side from payments stamped by that user.
 
 - Night-delivery QR codes are opaque RPC-only capabilities; locked courier claims enforce same-day, open-shift and ownership checks, preserve payments and atomically mark ready and assign. QR graphics and camera decoding stay local.
+
+- Order history search is one read-only allowlisted admin/cashier RPC resolving actor names server-side, so the Caixa gets full history without receiving the whole PDV snapshot.
