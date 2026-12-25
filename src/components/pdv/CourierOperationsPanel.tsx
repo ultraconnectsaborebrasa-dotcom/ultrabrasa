@@ -1,9 +1,9 @@
+import { useCustomerPaidClaims } from '@/lib/delivery-payment';
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { openWhatsAppOrWarn } from './OrderContactInfo';
-import { customerPhoneLabel } from '@/lib/whatsapp-open';
-import { Boxes, Clock3, Crosshair, Eye, EyeOff, LocateFixed, MapPin, MessageCircle, Motorbike, Navigation, PackageCheck, PackagePlus, Pencil, Radio, Route as RouteIcon, Users } from 'lucide-react';
+import { OrderContactInfo } from './OrderContactInfo';
+import { Boxes, Clock3, Crosshair, Eye, EyeOff, LocateFixed, MapPin, Motorbike, Navigation, PackageCheck, PackagePlus, Pencil, Radio, Route as RouteIcon, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   onExchange?: ((first: Delivery, second: Delivery) => Promise<boolean>) | undefined;
 }) {
   const canManage = admin || manager;
+  const paidClaims = useCustomerPaidClaims(canManage && !courier);
   const client = useQueryClient();
   const [day, setDay] = useState(saoPauloDay);
   const [routeId, setRouteId] = useState('');
@@ -241,7 +242,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
       </div>}
       {!liveLocations.length && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Para ver uma moto se movendo, o entregador precisa bater a entrada, ativar a localização no celular e manter a página aberta. Posições antigas são identificadas como última posição, não ao vivo.</p>}
 
-      {canManage && <AvailableDeliveryPanel deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
+      {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
       {canManage && <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 font-semibold"><Users size={18} /> Motoboys disponíveis</h3><p className="text-xs text-muted-foreground">Somente quem está disponível aparece para localização, carga e novas designações.</p></div>{unavailableCourierCount > 0 && <Button size="sm" variant="outline" aria-pressed={showUnavailable} onClick={() => setShowUnavailable(current => !current)}>{showUnavailable ? <EyeOff size={15} /> : <Eye size={15} />}{showUnavailable ? 'Ocultar indisponíveis' : `Mostrar indisponíveis · ${unavailableCourierCount}`}</Button>}</div>
@@ -276,7 +277,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                       {delivery.address.reference && <span className="mt-0.5 block text-xs text-muted-foreground">Referência: {delivery.address.reference}</span>}
                       <span className="mt-0.5 block text-xs text-muted-foreground">Toque para ver no mapa</span>
                     </button>
-                    {delivery.phone && <Button size="sm" variant="outline" className="w-full border-success/40 text-success hover:text-success" aria-label={`Abrir WhatsApp de ${delivery.customer || 'cliente'} do pedido #${delivery.number}`} onClick={() => openWhatsAppOrWarn(delivery.phone)}><MessageCircle size={14} />WhatsApp · {customerPhoneLabel(delivery.phone)}</Button>}
+                    <OrderContactInfo phone={delivery.phone} claimedAt={paidClaims.get(delivery.order_id)}/>
                     {canCorrectDeliveryMapPin(delivery) && <Button size="sm" variant="outline" className="w-full" aria-label={`Corrigir ponto do pedido #${delivery.number}`} onClick={() => beginLocationEdit(delivery)}><Pencil size={14} />Corrigir ponto no mapa</Button>}
                     {onRelease && <ReleaseDeliveryControl delivery={delivery} busy={busy} onRelease={onRelease} />}
                     {onTransfer && <div className="flex flex-wrap gap-2"><TransferDeliveryControl delivery={delivery} deliveries={deliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} /></div>}

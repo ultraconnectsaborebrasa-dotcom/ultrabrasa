@@ -1,12 +1,13 @@
+import { OrderContactInfo } from './OrderContactInfo';
+import { useCustomerPaidClaims } from '@/lib/delivery-payment';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
 import { useMemo, useState } from 'react';
-import { Check, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Clock3, Map, MapPin, MessageCircle, Navigation, Phone, Printer, Route as RouteIcon, Search, Truck, UserRound, X } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Clock3, Map, MapPin, Navigation, Phone, Printer, Route as RouteIcon, Search, Truck, UserRound, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { addressText, canFinishDelivery, googleMapsLink, routeMapsLink, routeTotals, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { currentKitchenDeliveries, currentKitchenRoutes } from '@/lib/delivery-operation';
 import { brl } from '@/lib/pdv-store';
-import { whatsappLink } from '@/lib/pdv-customers';
 import { printDeliveryTicket, printRouteSheet } from '@/services/thermalPrinter';
 import { CourierOperationsPanel } from './CourierOperationsPanel';
 import { TransferDeliveryControl } from './TransferDeliveryControl';
@@ -36,6 +37,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   onRelease?: ((delivery: Delivery) => Promise<boolean>) | undefined;
   onExchange?: ((first: Delivery, second: Delivery) => Promise<boolean>) | undefined;
 }) {
+  const paidClaims = useCustomerPaidClaims((admin || manager) && !courier);
   const [section, setSection] = useState<'routes' | 'payments'>('routes');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null | undefined>(undefined);
@@ -126,7 +128,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{index + 1}</span>
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">#{stop.number} · {stop.customer || 'Cliente'}</h4><span className="text-xs text-muted-foreground">{stop.status === 'Em rota' ? 'Saiu para entrega' : stop.status}</span></div><button className="mt-2 flex items-start gap-2 text-left text-sm hover:text-primary" onClick={() => openMaps(googleMapsLink(stop.address))}><MapPin size={16} className="mt-0.5 shrink-0 text-primary" /><span>{addressText(stop.address)}{stop.address.reference && <small className="mt-1 block text-muted-foreground">Referência: {stop.address.reference}</small>}</span></button></div>
           </div>
-          <OrderAttentionBadges createdAt={stop.created_at ?? null} note={stop.note} items={stop.items} className="mt-3"/>
+          <OrderAttentionBadges createdAt={stop.created_at ?? null} note={stop.note} items={stop.items} className="mt-3"/><OrderContactInfo phone={stop.phone} claimedAt={paidClaims.get(stop.order_id)}/>
           <div className="mt-3 grid gap-3 border-t pt-3 text-sm sm:grid-cols-2">
             <ul>{stop.items.map((item, itemIndex) => <li key={itemIndex}>{item.qty}× {item.name}</li>)}</ul>
             {stop.total !== null && <div className="sm:text-right"><p>{stop.payment_method} · {stop.payment_status === 'Pendente' ? 'a receber' : stop.payment_status ?? 'informado'}</p><p className="font-semibold">{brl(stop.due ?? 0)} <span className="font-normal text-muted-foreground">de {brl(stop.total)}</span></p>{(stop.change ?? 0) > 0 && <p className="text-xs text-muted-foreground">Troco: {brl(stop.change ?? 0)}</p>}</div>}
@@ -137,7 +139,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
           {stop.delivered_at && <p className="mt-2 text-xs text-success">Entregue em {new Date(stop.delivered_at).toLocaleString('pt-BR')}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => openMaps(googleMapsLink(stop.address))}><Navigation size={14} />Navegar</Button>
-            {stop.phone && <><Button size="icon" variant="outline" aria-label={`Ligar para ${stop.customer}`} onClick={() => { window.location.href = `tel:+${stop.phone.replace(/\D/g, '')}`; }}><Phone size={15} /></Button><Button size="icon" variant="outline" aria-label={`WhatsApp de ${stop.customer}`} onClick={() => window.open(whatsappLink(stop.phone, ''), '_blank', 'noopener,noreferrer')}><MessageCircle size={15} /></Button></>}
+            {stop.phone && <><Button size="icon" variant="outline" aria-label={`Ligar para ${stop.customer}`} onClick={() => { window.location.href = `tel:+${stop.phone.replace(/\D/g, '')}`; }}><Phone size={15} /></Button></>}
             <Button size="icon" variant="outline" aria-label={`Imprimir entrega ${stop.number}`} onClick={() => void printDeliveryTicket(stop).then(() => toast.success(`Entrega #${stop.number} impressa.`)).catch(error => toast.error(error instanceof Error ? error.message : 'Falha ao imprimir.'))}><Printer size={15} /></Button>
             {!courier && onRelease && <ReleaseDeliveryControl delivery={stop} busy={busy} onRelease={onRelease} />}
             {!courier && onTransfer && canFinishDelivery(stop.status) && <TransferDeliveryControl delivery={stop} deliveries={currentDeliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} />}

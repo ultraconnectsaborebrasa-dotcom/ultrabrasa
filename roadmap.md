@@ -1,3 +1,8 @@
+## WhatsApp nas comandas
+- [x] Completar atalhos nas abas, Caixa e janelas de recebimento.
+- [x] Mostrar o aviso do entregador com acesso à conversa, sem dar baixa.
+- [x] 27 testes aprovados; Caixa, janela de baixa, abertura da conversa interna e celular conferidos com pedidos fictícios, sem mensagens ou pagamentos reais.
+
 ## Horários e observações organizados
 - [x] Mostrar horário original e tempo nas comandas de Caixa, recebimento, cozinha, mesas e entregas.
 - [x] Separar visualmente tempo e observações humanas; retirar repetições dos recados automáticos sem alterar os registros.

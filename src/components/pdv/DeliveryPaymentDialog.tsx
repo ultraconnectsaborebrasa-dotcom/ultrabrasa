@@ -1,3 +1,4 @@
+import { OrderContactInfo } from './OrderContactInfo';
 import type { Delivery } from '@/lib/delivery';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -63,7 +64,7 @@ export function DeliveryPaymentDialog({ orderId, date = saoPauloDay(), courier =
     {!query.isPending && !query.error && !order && <p role="status">Este pedido já foi pago ou não está disponível para recebimento nesta conta.</p>}
     {order && <><div><h3 className="break-words font-semibold">{order.customer || 'Cliente'}</h3><p className="text-sm text-muted-foreground">{order.status} · {order.courier_name || 'Sem entregador'}</p></div>
       <OrderAttentionBadges createdAt={board.data?.deliveries?.find(delivery => delivery.order_id === order.id)?.created_at ?? null} note={order.note} items={order.items}/>
-      <ul className="divide-y border-y">{order.items.map((item, index) => <li key={index} className="py-2 text-sm"><b>{item.qty}×</b> {item.name}</li>)}</ul>
+      <OrderContactInfo phone={board.data?.deliveries?.find(delivery => delivery.order_id === order.id)?.phone} claimedAt={order.customer_paid_reported_at} onOpen={onClose}/><ul className="divide-y border-y">{order.items.map((item, index) => <li key={index} className="py-2 text-sm"><b>{item.qty}×</b> {item.name}</li>)}</ul>
       <div className="flex flex-wrap items-center justify-between gap-2"><span>Valor pendente</span><strong className="text-2xl text-primary">{brl(order.total)}</strong></div>
       {order.customer_paid_reported_at && <div role="status" className="border-l-4 border-warning bg-warning/10 p-3 text-sm"><b>Cliente informou que já pagou</b><p>{courier ? 'Aguardando Caixa ou Administrador conferir. Ainda não foi dada baixa.' : 'Confira o recebimento na loja antes de confirmar a baixa.'}</p></div>}
       {!awaitingStore && <label className="space-y-2 text-sm">Recebido em<select aria-label="Forma de pagamento recebida" className="field w-full" disabled={busy} value={selectedMethod} onChange={event => setMethod(event.target.value)}><option value="">Selecione</option>{query.data?.methods.map(item => <option key={item}>{item}</option>)}</select></label>}
