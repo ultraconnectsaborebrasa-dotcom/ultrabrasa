@@ -34,7 +34,7 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-20T15:08:00Z'));
     const panel = renderPanel([], vi.fn(), { ...delivery, created_at: '2026-12-20T14:40:00Z' });
-    expect(screen.getByText('Pedido às 11:40')).toBeTruthy();
+    expect(screen.getByLabelText('Horário e tempo do pedido')).toHaveTextContent('Pedido às 11:40');
     expect(screen.getByText('Há 28 min')).toBeTruthy();
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(screen.getByText('Há 29 min')).toBeTruthy();
