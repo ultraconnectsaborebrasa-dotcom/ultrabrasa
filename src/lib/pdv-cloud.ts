@@ -43,7 +43,7 @@ export function watchCloud(){
  }
  // With a healthy subscription, only reconcile periodically. In degraded mode,
  // keep the original three-second fallback; failed reads back off progressively.
- const poll=startAdaptivePolling(refresh,()=>realtime?30000:3000,{online:()=>navigator.onLine});
+ const poll=startAdaptivePolling(refresh,()=>realtime?30000:3000,{online:()=>navigator.onLine,immediate:false});
  const unsubscribe=subscribeState(()=>{if(pending&&!isSaving()){const next=pending;pending=null;receive(next);}});
  const channel=supabase.channel('pdv-live-devices').on('postgres_changes',{event:'*',schema:'public',table:'pdv_state',filter:'id=eq.1'},p=>{
   if('revision' in p.new&&typeof p.new.revision==='number'&&'data' in p.new){
