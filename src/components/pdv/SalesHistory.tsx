@@ -14,14 +14,14 @@ import { EditOpenOrderDialog } from './EditOpenOrderDialog';
 import { CancelOrderButton } from './CancelOrderButton';
 import { ManualPaymentDialog } from './ManualPaymentDialog';
 import { canEditOpenOrder } from '@/lib/open-order-edit';
-import { openCloud } from '@/lib/pdv-cloud';
+import { refreshCloud } from '@/lib/pdv-cloud';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
 const stamp = (n:number) => new Date(n).toLocaleString('pt-BR');
 export function SalesHistory() {
  const paidClaims = useCustomerPaidClaims();
  const editProducts = useStore(s=>s.products); const settings = useStore(s=>s.settings);
  const [editing,setEditing]=useState<Order|null>(null); const [paying,setPaying]=useState<Order|null>(null);
- const refresh=()=>{setSelected(null);void openCloud().catch(()=>toast.error('Não foi possível atualizar as vendas. Reabra o histórico.'));};
+ const refresh=()=>{setSelected(null);void refreshCloud().catch(()=>toast.error('Não foi possível atualizar as vendas. Reabra o histórico.'));};
  const orders = useStore(s=>s.orders); const pct = useStore(s=>s.settings.serviceFeePct);
  const [from,setFrom] = useState(()=>dateInput(new Date())); const [to,setTo] = useState(()=>dateInput(new Date())); const [search,setSearch] = useState(''); const [status,setStatus] = useState('todos'); const [selected,setSelected] = useState<Order|null>(null);
  const filtered = useMemo(()=>filterSales(orders,from,to).filter(o => (status==='todos'||(status==='pago'?(o.status!=='cancelado'&&(o.status==='pago'||o.paymentStatus==='pago')):o.status===status)) && `${o.number} ${o.customer} ${o.sellerName??''} ${o.items.map(i=>i.name).join(' ')}`.toLowerCase().includes(search.toLowerCase())),[orders,from,to,search,status]);

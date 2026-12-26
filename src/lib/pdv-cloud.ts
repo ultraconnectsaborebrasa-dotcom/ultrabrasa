@@ -58,6 +58,14 @@ export function watchCloud(){
  window.addEventListener('online',online);window.addEventListener('offline',offline);document.addEventListener('visibilitychange',focus);
  return()=>{active=false;poll.stop();unsubscribe();void supabase.removeChannel(channel);window.removeEventListener('online',online);window.removeEventListener('offline',offline);document.removeEventListener('visibilitychange',focus);setStatus('connecting');};
 }
+// Manual refreshes run only after the authenticated PDV has loaded its initial snapshot.
+// A matching revision means the full shared state is already present in memory.
+export async function refreshCloud() {
+ const {data,error}=await supabase.from('pdv_state').select('revision').eq('id',1).maybeSingle();
+ if(error)throw error;
+ if(data&&data.revision===revision&&!isSaving())return;
+ await openCloud();
+}
 export async function openCloud() {
  const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
  if(error)throw error;

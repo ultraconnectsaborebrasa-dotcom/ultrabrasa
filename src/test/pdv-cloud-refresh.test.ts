@@ -32,6 +32,41 @@ describe('PDV lightweight refresh', () => {
     const stop = cloud.watchCloud();
     return { stop, snapshot };
   }
+  it('manual refresh does not download unchanged history', async () => {
+    const {stop}=await start();
+    const cloud=await import('@/lib/pdv-cloud');
+    mocks.read.mockResolvedValue({data:{revision:10},error:null});
+    await cloud.refreshCloud();
+    expect(mocks.selects).toEqual(['revision']);
+    stop();
+  });
+  it('manual refresh downloads a changed snapshot and preserves the draft', async () => {
+    const {stop,snapshot}=await start();
+    const cloud=await import('@/lib/pdv-cloud');const store=await import('@/lib/pdv-store');
+    store.replaceState({...store.getState(),draft:{...store.getState().draft,customer:'local'}});
+    mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:11}:{...snapshot,data:{...snapshot.data,nextNumber:9876},revision:11},error:null}));
+    await cloud.refreshCloud();
+    expect(mocks.selects).toEqual(['revision','data,revision']);
+    expect(store.getState().nextNumber).toBe(9876);
+    expect(store.getState().draft.customer).toBe('local');
+    stop();
+  });
+  it('initial open still downloads the snapshot even when revision is known',async()=>{
+    const {stop,snapshot}=await start();
+    const cloud=await import('@/lib/pdv-cloud');
+    mocks.read.mockResolvedValue({data:snapshot,error:null});
+    await cloud.openCloud();
+    expect(mocks.selects).toEqual(['data,revision']);
+    stop();
+  });
+  it('manual refresh reports network errors without replacing the state',async()=>{
+    const {stop}=await start();
+    const cloud=await import('@/lib/pdv-cloud');const store=await import('@/lib/pdv-store');const before=store.getState();
+    mocks.read.mockResolvedValue({data:null,error:{message:'network'}});
+    await expect(cloud.refreshCloud()).rejects.toMatchObject({message:'network'});
+    expect(store.getState()).toBe(before);
+    stop();
+  });
   it('does not download the full state on unchanged revision', async () => {
     const { stop } = await start();
     mocks.read.mockResolvedValue({ data: { revision: 10 }, error: null });
