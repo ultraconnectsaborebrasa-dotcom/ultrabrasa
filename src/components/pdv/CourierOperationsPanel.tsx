@@ -88,7 +88,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     refetchInterval: 15_000,
   });
   const operations = query.data ?? { base: null, current_courier_id: null, locations: [], time_entries: [] };
-  const mappedDeliveries = deliveries.map(delivery => !deliveryCoordinates(delivery) && locatedPositions[delivery.id]?.addressKey === addressText(delivery.address) ? { ...delivery, address: { ...delivery.address, latitude: locatedPositions[delivery.id].latitude, longitude: locatedPositions[delivery.id].longitude } } : delivery);
+  const mappedDeliveries = deliveries.map(delivery => !deliveryCoordinates(delivery) && locatedPositions[delivery.id]?.addressKey === addressText(delivery.address) ? { ...delivery, address: { ...delivery.address, latitude: locatedPositions[delivery.id]!.latitude, longitude: locatedPositions[delivery.id]!.longitude } } : delivery);
   const activeDeliveries = mappedDeliveries.filter(delivery => !['Entregue', 'Cancelado'].includes(delivery.status));
   const availableDeliveries = activeDeliveries.filter(delivery => !delivery.route_id && delivery.status === 'Pronto para entrega');
   const hasReadyToAssign = availableDeliveries.some(delivery => delivery.status === 'Pronto para entrega');

@@ -13,10 +13,10 @@ vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc}}));
 const delivery=(overrides:Partial<Delivery>={}):Delivery=>({id:'delivery-1',order_id:'order-1',number:123,customer:'João Teste',phone:'73999999999',address:emptyAddress(),created_at:new Date().toISOString(),delivered_at:null,status:'Entregue',route_id:null,position:1,courier_id:'courier-1',total:20,due:0,payment_method:'Pix',change:0,problem:null,items:[],...overrides});
 describe('contornos livres',()=>{
  it('mantém as demais zonas, permite desenho irregular e cor livre e desfaz',()=>{
-  const id=DEFAULT_DISTRICTS[0].id;
+  const id=DEFAULT_DISTRICTS[0]!.id;
   const points=[{lat:-16.35,lng:-39.58},{lat:-16.36,lng:-39.57},{lat:-16.37,lng:-39.58},{lat:-16.365,lng:-39.59},{lat:-16.355,lng:-39.588}];
   const zones=changeDistrictContour(DEFAULT_DISTRICTS,id,()=>({color:'#123abc',contour:points}));
-  expect(zones[0].contour).toEqual(points);expect(zones[0].color).toBe('#123abc');
+  expect(zones[0]!.contour).toEqual(points);expect(zones[0]!.color).toBe('#123abc');
   expect(zones[1]).toBe(DEFAULT_DISTRICTS[1]);expect(canSaveContours(zones)).toBe(true);
   expect(undoContourPoint(points)).toHaveLength(4);
   expect(canSaveContours(changeDistrictContour(zones,id,()=>({contour:[]})))).toBe(false);
