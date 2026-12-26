@@ -55,10 +55,35 @@ describe('PDV lightweight refresh', () => {
     mocks.read.mockResolvedValue({data:{revision:10},error:null});
     await act(async()=>{mocks.subscribed?.('SUBSCRIBED');await vi.advanceTimersByTimeAsync(0);});expect(result.current).toBe('live');
     mocks.read.mockResolvedValue({data:null,error:{message:'network'}});
-    await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(result.current).toBe('offline');
+    await act(async()=>{await vi.advanceTimersByTimeAsync(30000);});expect(result.current).toBe('offline');
     mocks.read.mockResolvedValue({data:{revision:10},error:null});
     await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(result.current).toBe('live');
     unmount();stop();
+  });
+  it('uses immediate realtime events and 30 second safety reconciliation when healthy', async () => {
+    const {stop,snapshot}=await start();
+    mocks.read.mockResolvedValue({data:{revision:10},error:null});
+    mocks.subscribed?.('SUBSCRIBED');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.selects).toEqual(['revision']);
+    await vi.advanceTimersByTimeAsync(29999);
+    expect(mocks.selects).toEqual(['revision']);
+    const store=await import('@/lib/pdv-store');
+    mocks.event?.({new:{data:{...snapshot.data,nextNumber:12345},revision:11}});
+    expect(store.getState().nextNumber).toBe(12345);
+    expect(mocks.selects).toEqual(['revision']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mocks.selects).toEqual(['revision','revision']);
+    stop();
+  });
+  it('reconciles incomplete realtime payloads without waiting for the timer',async()=>{
+    const {stop,snapshot}=await start();
+    mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:11}:{...snapshot,data:{...snapshot.data,nextNumber:12346},revision:11},error:null}));
+    mocks.event?.({new:{revision:11}});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.selects).toEqual(['revision','data,revision']);
+    const store=await import('@/lib/pdv-store');expect(store.getState().nextNumber).toBe(12346);
+    stop();
   });
   it('does not overlap slow reads or poll after unmount', async () => {
     const { stop } = await start();
