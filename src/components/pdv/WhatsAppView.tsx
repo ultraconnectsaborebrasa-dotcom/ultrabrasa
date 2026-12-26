@@ -2,6 +2,7 @@ import { WhatsAppFlows } from './WhatsAppFlows';
 import { EditWhatsAppRequest } from './EditWhatsAppRequest';
 import { confirmAction, promptAction } from '@/lib/confirm-action';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { startVisiblePolling } from '@/lib/visible-polling';
 import {
   AlertTriangle, Archive, ArrowLeft, ArrowRight, Bot, Check, CheckCheck, Clock3, FileText,
   History, Inbox, MessageCircle, PanelRight, ReceiptText, RefreshCw, Search,
@@ -94,6 +95,9 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   const [linkingMsg, setLinkingMsg] = useState<string | null>(null);
   const messagesCanvas = useRef<HTMLDivElement>(null);
   const requestsLoading = useRef(false);
+  const threadScope=JSON.stringify([active,period,day,clearedAt]);
+  const thread=useRef({scope:threadScope,phone:active,msg:0,note:0});
+  if(thread.current.scope!==threadScope)thread.current={scope:threadScope,phone:active,msg:0,note:0};
 
   const statusFn = useServerFn(whatsappStatus);
   const sendFn = useServerFn(whatsappSend);
@@ -149,8 +153,10 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
     });
   }
   async function loadNotes(phone: string) {
+    const target=thread.current;if(target.scope!==threadScope||target.phone!==phone)return;
+    const seq=++target.note;
     const r = await supabase.from('whatsapp_notes').select('id,body,author_name').eq('phone', phone).order('created_at');
-    if (!r.error) setNotes(r.data);
+    if (!r.error && thread.current===target && target.note===seq) setNotes(r.data);
   }
   async function loadRequests() {
     if (requestsLoading.current) return;
@@ -178,10 +184,12 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
     setLoadingConvs(false);
   };
   const loadMsgs = async (phone: string) => {
+    const target=thread.current;if(target.scope!==threadScope||target.phone!==phone)return;
+    const seq=++target.msg;
     let q = supabase.from('whatsapp_messages').select('id,direction,source,kind,body,media_id,status,error,provider_at,order_id,sent_by_name').eq('phone', phone);
     if (period === 'today') q = q.gte('provider_at', since());
     const r = await q.order('provider_at', { ascending: false }).limit(500);
-    if (!r.error) setMsgs(previous => stableRefresh(previous, [...r.data].reverse()));
+    if (!r.error && thread.current===target && target.msg===seq) setMsgs(previous => stableRefresh(previous, [...r.data].reverse()));
   };
   const loadCfg = async () => {
     const r = await supabase.from('whatsapp_settings').select('stock_exhausted_until,auto_reply_enabled,auto_reply_text,quick_replies,account_state,account_event,business').eq('id', 1).single();
@@ -192,12 +200,10 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   useEffect(() => { setLoadingConvs(true); void loadConvs(); const refresh = () => { if (!document.hidden) { setDay(storeDayStart()); void loadConvs(); } }; const t = setInterval(refresh, 5000); document.addEventListener('visibilitychange', refresh); return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); }; }, [period, day, clearedAt]);
   useEffect(() => {
     if (!active) return;
-    setMsgs([]);
-    void loadMsgs(active);
+    setMsgs([]);setNotes([]);setOrderId('');setNote('');
     void loadNotes(active);
     void actionFn({ data: { phone: active, action: 'read' } }).then(() => void loadConvs()).catch(() => {});
-    const t = setInterval(() => { if (!document.hidden) void loadMsgs(active); }, 4000);
-    return () => clearInterval(t);
+    return startVisiblePolling(()=>loadMsgs(active),4000);
   }, [active, period, day, clearedAt]);
 
   async function runAction(phone: string, kind: ActionKind, body?: string, success?: string) {
@@ -207,7 +213,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
       if (success) toast.success(success);
       await loadConvs();
       void refreshWhatsAppConversations();
-      if (kind === 'finish' && active === phone) setActive(null);
+      if (kind === 'finish' && thread.current.phone === phone) setActive(null);
       return true;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Não foi possível atualizar o atendimento');
@@ -239,7 +245,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   async function send(body = text) {
     if (!active || !body.trim()) return;
     setBusy(true);
-    try { await sendFn({ data: { phone: active, text: body, orderId: orderId || null } }); write(''); await loadMsgs(active); await loadConvs(); }
+    try { await sendFn({ data: { phone: active, text: body, orderId: orderId || null } }); if(thread.current.phone===active)write('');else setDrafts(prev=>{const next={...prev,[active]:''};localStorage.setItem('ultrabrasa-wa-drafts',JSON.stringify(next));return next;}); await loadMsgs(active); await loadConvs(); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Falha ao enviar'); await loadMsgs(active); }
     finally { setBusy(false); }
   }

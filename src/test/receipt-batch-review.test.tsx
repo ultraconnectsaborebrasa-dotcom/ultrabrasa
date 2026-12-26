@@ -8,10 +8,10 @@ import type { Database } from '@/integrations/supabase/types';
 type Receipt = Database['public']['Tables']['payment_receipts']['Row'];
 type Query = {
   select: () => Query;
-  eq: () => Query;
-  in: () => Query;
+  eq: (column?:string,value?:string) => Query;
+  in: (column?:string,values?:string[]) => Query;
   order: () => Query;
-  limit: () => Promise<{ data: Receipt[]; error: null }>;
+  range: (from: number,to: number) => Promise<{ data: Receipt[]; error: null; count:number }>;
 };
 
 vi.mock('@/integrations/supabase/client', () => ({
@@ -41,12 +41,13 @@ const receipt = (id: string, linked: boolean): Receipt => ({
 });
 
 function query(): Query {
+  let filtered=rows;
   const q: Query = {
     select: () => q,
-    eq: () => q,
-    in: () => q,
+    eq: (column?: string,value?: string) => { if(column==='state')filtered=filtered.filter(r=>r.state===value);return q; },
+    in: (column?: string,values?: string[]) => { if(column==='state')filtered=filtered.filter(r=>values?.includes(r.state));return q; },
     order: () => q,
-    limit: async () => ({ data: rows, error: null }),
+    range: async (from,to) => ({ data: filtered.slice(from,to+1), error: null,count:filtered.length }),
   };
   return q;
 }
@@ -71,6 +72,14 @@ describe('Baixa em lote na conferência de comprovantes', () => {
     expect(screen.getByText(/1 arquivo\(s\) sem pedido serão apenas confirmados/)).toBeInTheDocument();
   });
 
+  it('filtra antes de paginar e mantém os pendentes antigos acessíveis', async()=>{
+    rows=[...Array.from({length:100},(_,i)=>({...receipt('paid'+i,true),state:'confirmed'})),...Array.from({length:104},(_,i)=>receipt('pending'+i,true))];
+    render(<ReceiptReview/>);
+    expect(await screen.findByRole('button',{name:'Dar baixa em todos (100)'})).toBeEnabled();
+    fireEvent.click(screen.getByRole('button',{name:'Próxima'}));
+    expect(await screen.findByRole('button',{name:'Dar baixa em todos (4)'})).toBeEnabled();
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
   it('permite confirmar individualmente um arquivo sem pedido sem alterar vendas', async () => {
     rows = [receipt('r3', false)];
     vi.mocked(supabase.rpc).mockResolvedValue({ data: { withoutOrder: true, confirmed: true, amount: 0 }, error: null } as never);

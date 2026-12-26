@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { brl } from '@/lib/pdv-store';
-import { canReadCourierOperations, COURIER_SHIFTS, courierShiftPayments, courierTimeTotals, isCourierLocationStale, saoPauloDay, showCourierMarmitaStock, type CourierOperations, type DeliveryRouteCalculation } from '@/lib/courier-operations';
+import { canReadCourierOperations, patchCourierLocation, COURIER_SHIFTS, courierShiftPayments, courierTimeTotals, isCourierLocationStale, saoPauloDay, showCourierMarmitaStock, type CourierOperations, type DeliveryRouteCalculation } from '@/lib/courier-operations';
 import { addressText, canCorrectDeliveryMapPin, courierMarmitaStock as stockFor, deliveryCoordinates, deliveryMarmitaQuantity, filterCouriersByAvailability, isCourierAvailable, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { courierActiveDeliveries } from '@/lib/delivery-dispatch';
 import { courierDeliveryQueue } from '@/lib/courier-route';
@@ -109,10 +109,17 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   useEffect(() => {
     if (!canReadCourierOperations({ admin, manager, courier })) return;
     const channel = supabase.channel(`courier-locations-${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'courier_locations' }, () => { void query.refetch(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'courier_locations' }, event => {
+        const key=['courier-operations',day];
+        // Preserve the server-authorized set, shift data and map camera. Unknown/removal events reconcile through the RPC.
+        const current=client.getQueryData<CourierOperations>(key);
+        const patched=event.eventType!=='DELETE'&&client.getQueryState(key)?.fetchStatus!=='fetching'?patchCourierLocation(current,event.new):undefined;
+        if(patched){if(patched!==current)client.setQueryData(key,patched);}
+        else void query.refetch({cancelRefetch:false});
+      })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, []);
+  }, [admin,manager,courier,day,client]);
 
   const focusMap = useCallback((type: DeliveryMapFocus['type'], courierId?: string) => {
     setFocus(current => ({ type, courierId, token: current.token + 1 }));

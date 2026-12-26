@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   read: vi.fn(), selects: [] as string[], subscribed: undefined as ((s: string) => void) | undefined,
@@ -47,6 +48,17 @@ describe('PDV lightweight refresh', () => {
     expect(mocks.selects).toEqual(['revision', 'data,revision']);
     expect(store.getState().draft.customer).toBe('Rascunho local');
     stop();
+  });
+  it('recovers after a transient query failure without requiring a new subscription', async()=>{
+    const {stop}=await start();
+    const cloud=await import('@/lib/pdv-cloud');const {result,unmount}=renderHook(()=>cloud.useSyncStatus());
+    mocks.read.mockResolvedValue({data:{revision:10},error:null});
+    await act(async()=>{mocks.subscribed?.('SUBSCRIBED');await vi.advanceTimersByTimeAsync(0);});expect(result.current).toBe('live');
+    mocks.read.mockResolvedValue({data:null,error:{message:'network'}});
+    await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(result.current).toBe('offline');
+    mocks.read.mockResolvedValue({data:{revision:10},error:null});
+    await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(result.current).toBe('live');
+    unmount();stop();
   });
   it('does not overlap slow reads or poll after unmount', async () => {
     const { stop } = await start();
