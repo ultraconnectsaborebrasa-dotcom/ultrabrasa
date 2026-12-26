@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourierDeliveryExperience } from '@/components/pdv/CourierDeliveryExperience';
+import { OrderAttentionBadges } from '@/components/pdv/OrderAttentionBadges';
 import { courierDeliveryQueue } from '@/lib/courier-route';
 import { emptyDelivery, type Delivery, type DeliveryRoute } from '@/lib/delivery';
 
@@ -71,5 +72,23 @@ describe('fila única de entregas do entregador', () => {
     expect(screen.queryByText('Pedido #102')).not.toBeInTheDocument();
     fireEvent.click(within(list).getByRole('button', { name: /#102 · Cliente d2/ }));
     expect(screen.getByText('Pedido #102')).toBeInTheDocument();
+  });
+});
+
+
+describe('quantidade de marmitas por cliente', () => {
+  afterEach(cleanup);
+  it('soma apenas marmitas do próprio pedido, sem refrigerantes', () => {
+    render(<OrderAttentionBadges showMarmitaCount items={[{name:'Marmita churrasco',qty:2},{name:'Marmita frango',qty:1},{name:'Refrigerante',qty:4}]} />);
+    expect(screen.getByText('3 marmitas')).toBeInTheDocument();
+    expect(screen.queryByText('7 marmitas')).not.toBeInTheDocument();
+  });
+  it('mostra singular e não adiciona aviso em pedidos sem marmita ou em telas não habilitadas', () => {
+    const {rerender}=render(<OrderAttentionBadges showMarmitaCount items={[{name:'Marmita',qty:1}]} />);
+    expect(screen.getByText('1 marmita')).toBeInTheDocument();
+    rerender(<OrderAttentionBadges showMarmitaCount items={[{name:'Hambúrguer',qty:2}]} />);
+    expect(screen.queryByText(/marmita/)).not.toBeInTheDocument();
+    rerender(<OrderAttentionBadges items={[{name:'Marmita',qty:2}]} />);
+    expect(screen.queryByText(/marmita/)).not.toBeInTheDocument();
   });
 });
