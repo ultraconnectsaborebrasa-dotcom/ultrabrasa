@@ -1,5 +1,6 @@
+import { startVisiblePolling } from '@/lib/visible-polling';
 import { OrderContactInfo } from './OrderContactInfo';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Brand } from './Brand';
@@ -40,8 +41,9 @@ export function OperatorDesk({ name, signOut }: { name: string; signOut: () => P
   const [customerPhone,setCustomerPhone]=useState(''); const [promotionConsent,setPromotionConsent]=useState(false);
   const [delivery,setDelivery]=useState(emptyDelivery);
   const [items,setItems]=useState<OperatorItem[]>([]); const [id,setId]=useState(uid);
-  async function refresh() { try { const fresh=await readOperator();setData(fresh);setError('');return fresh; } catch(e) { setError(e instanceof Error?e.message:'Sem conexão'); setData(emptyOperator);return null; } finally { setLoading(false); } }
-  useEffect(() => { void refresh(); const timer=setInterval(() => void refresh(),3000); return () => clearInterval(timer); },[]);
+  const readSequence=useRef(0);
+  async function refresh() { const seq=++readSequence.current; try { const fresh=await readOperator();if(seq===readSequence.current){setData(fresh);setError('');}return fresh; } catch(e) { if(seq===readSequence.current)setError(e instanceof Error?e.message:'Sem conexão');return null; } finally { if(seq===readSequence.current)setLoading(false); } }
+  useEffect(() => { const stop=startVisiblePolling(refresh,5000);return()=>{readSequence.current++;stop();}; },[]);
   function change(productId:string,delta:number) {
     const p=data.products.find(p => p.id===productId); if(!p)return;
     setItems(prev => { const old=prev.find(i=>i.productId===productId); const qty=(old?.qty??0)+delta; if(p.stock!==null&&qty>p.stock){toast.warning('Quantidade acima do estoque.');return prev;} return qty<=0?prev.filter(i=>i.productId!==productId):old?prev.map(i=>i.productId===productId?{...i,qty}:i):[...prev,{productId,qty,note:''}]; });
