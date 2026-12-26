@@ -21,14 +21,18 @@ import { calculateDeliveryRoute, saveDeliveryMapPin } from '@/lib/delivery-route
 import { LiveDeliveryMap, type DeliveryLocationDraft, type DeliveryMapFocus } from './LiveDeliveryMap';
 import { AvailableDeliveryPanel } from './AvailableDeliveryPanel';
 import { DeliveryOperationsReport } from './DeliveryOperationsReport';
-import { DeliveryOperatingHours } from './DeliveryOperatingHours';
+import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from '@/components/ui/dialog';
 import { TransferDeliveryControl } from './TransferDeliveryControl';
 import { ReleaseDeliveryControl } from './ReleaseDeliveryControl';
 
 const clockTime = (value: string | null) => value ? new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
 
-export function CourierOperationsPanel({ admin = false, manager = false, courier = false, deliveries, routes, couriers, marmitaProducts = [], busy = false, onAssign, onDeliverUnassigned, onTransfer, onExchange, onRelease, onReorder }: {
+export function CourierOperationsPanel({ admin = false, manager = false, courier = false, deliveries, routes, couriers, marmitaProducts = [], busy = false, onAssign, onDeliverUnassigned, onTransfer, onExchange, onRelease, onReorder, showRouteTools=false, showShiftTools=false, onCloseShiftTools, onEditAddress }: {
   onReorder?: ReorderRoute | undefined;
+  showRouteTools?: boolean;
+  showShiftTools?: boolean;
+  onCloseShiftTools?: (()=>void) | undefined;
+  onEditAddress?: ((delivery:Delivery)=>void) | undefined;
   admin?: boolean;
   manager?: boolean;
   courier?: boolean;
@@ -44,6 +48,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   onExchange?: ((first: Delivery, second: Delivery) => Promise<boolean>) | undefined;
 }) {
   useDistrictCatalog();
+  const [editingContours,setEditingContours]=useState(false);
   const [expandedCourier,setExpandedCourier]=useState<string|null>(null);
   const canManage = admin || manager;
   const paidClaims = useCustomerPaidClaims(canManage && !courier);
@@ -67,7 +72,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   }, []);
   const [locationDraft, setLocationDraft] = useState<DeliveryLocationDraft | null>(null);
   const [savingLocation, setSavingLocation] = useState(false);
-  const [locatedPositions, setLocatedPositions] = useState<Record<string, { latitude: string; longitude: string }>>({});
+  const [locatedPositions, setLocatedPositions] = useState<Record<string, { latitude: string; longitude: string; addressKey: string }>>({});
   const [stockForm, setStockForm] = useState<{ driver: Courier; mode: 'load' | 'replenish' | 'return' | 'loss' | 'correct'; quantity: string; reason: string; productId: string } | null>(null);
   const [stockBusy, setStockBusy] = useState(false);
   const calculate = useServerFn(calculateDeliveryRoute);
@@ -83,7 +88,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     refetchInterval: 15_000,
   });
   const operations = query.data ?? { base: null, current_courier_id: null, locations: [], time_entries: [] };
-  const mappedDeliveries = deliveries.map(delivery => !deliveryCoordinates(delivery) && locatedPositions[delivery.id] ? { ...delivery, address: { ...delivery.address, ...locatedPositions[delivery.id] } } : delivery);
+  const mappedDeliveries = deliveries.map(delivery => !deliveryCoordinates(delivery) && locatedPositions[delivery.id]?.addressKey === addressText(delivery.address) ? { ...delivery, address: { ...delivery.address, latitude: locatedPositions[delivery.id].latitude, longitude: locatedPositions[delivery.id].longitude } } : delivery);
   const activeDeliveries = mappedDeliveries.filter(delivery => !['Entregue', 'Cancelado'].includes(delivery.status));
   const availableDeliveries = activeDeliveries.filter(delivery => !delivery.route_id && delivery.status === 'Pronto para entrega');
   const hasReadyToAssign = availableDeliveries.some(delivery => delivery.status === 'Pronto para entrega');
@@ -128,13 +133,15 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     setFocus(current => first ? { type: 'delivery', deliveryId: first.id, token: current.token + 1 } : { type: 'all', token: current.token + 1 });
   }, []);
   const deliveryLocated = useCallback((delivery: Delivery, position: { latitude: number; longitude: number }) => {
-    setLocatedPositions(current => ({ ...current, [delivery.id]: { latitude: String(position.latitude), longitude: String(position.longitude) } }));
+    setLocatedPositions(current => ({ ...current, [delivery.id]: { latitude: String(position.latitude), longitude: String(position.longitude), addressKey: addressText(delivery.address) } }));
   }, []);
   const changeLocationDraft = useCallback((position: { latitude: number; longitude: number }) => {
     setLocationDraft(current => current ? { ...current, ...position, touched: true } : null);
   }, []);
 
   function beginLocationEdit(delivery: Delivery) {
+    if(editingContours){toast.info('Salve ou descarte os contornos antes de marcar um pedido.');return;}
+    if(!canManage||!canCorrectDeliveryMapPin(delivery))return;
     const point = deliveryCoordinates(delivery);
     const fallback = operations.base ? { latitude: operations.base.base_latitude, longitude: operations.base.base_longitude } : null;
     if (!point && !fallback) { toast.error('Configure a base antes de corrigir o ponto no mapa.'); return; }
@@ -229,7 +236,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Carregando operação…</p> : <>
       <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(280px,34fr)_minmax(0,66fr)]"><aside className="min-w-0 space-y-3 lg:max-h-[max(650px,calc(100dvh-145px))] lg:overflow-y-auto lg:pr-1">
-      {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
+      {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onEditAddress={onEditAddress} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
       {canManage && <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 font-semibold"><Users size={18} /> Entregadores</h3><p className="text-xs text-muted-foreground">Somente quem está disponível aparece para localização, carga e novas designações.</p></div>{unavailableCourierCount > 0 && <Button size="sm" variant="outline" aria-pressed={showUnavailable} onClick={() => setShowUnavailable(current => !current)}>{showUnavailable ? <EyeOff size={15} /> : <Eye size={15} />}{showUnavailable ? 'Ocultar indisponíveis' : `Mostrar indisponíveis · ${unavailableCourierCount}`}</Button>}</div>
@@ -272,7 +279,8 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                       <span className="mt-0.5 block text-xs text-muted-foreground">Toque para ver no mapa</span>
                     </button>
                     <OrderContactInfo phone={delivery.phone} claimedAt={paidClaims.get(delivery.order_id)}/>
-                    {canCorrectDeliveryMapPin(delivery) && <Button size="sm" variant="outline" className="w-full" aria-label={`Corrigir ponto do pedido #${delivery.number}`} onClick={() => beginLocationEdit(delivery)}><Pencil size={14} />Corrigir ponto no mapa</Button>}
+                    {onEditAddress&&canManage&&<Button size="sm" variant="outline" onClick={()=>onEditAddress(delivery)}>Editar endereço</Button>}
+                    {canCorrectDeliveryMapPin(delivery) && <Button size="sm" variant="outline" className="w-full" aria-label={`Corrigir ponto do pedido #${delivery.number}`} onClick={() => beginLocationEdit(delivery)}><Pencil size={14} />Marcar no mapa</Button>}
                     {onRelease && <ReleaseDeliveryControl delivery={delivery} busy={busy} onRelease={onRelease} />}
                     {onTransfer && <div className="flex flex-wrap gap-2"><TransferDeliveryControl delivery={delivery} deliveries={deliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} /></div>}
                   </li>;
@@ -313,16 +321,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
         <span className="inline-flex items-center gap-1.5"><MapPin size={14} className="text-destructive" />Selecionado</span>
         <span className="ml-auto inline-flex items-center gap-1.5"><Radio size={13} className={query.isFetching ? 'animate-pulse text-primary' : ''} />{query.isFetching ? 'Atualizando posições…' : `Atualizado às ${new Date(query.dataUpdatedAt).toLocaleTimeString('pt-BR')}`}</span>
       </div>
-      <LiveDeliveryMap admin={admin} orderNumbers={orderNumbers} base={operations.base} locations={mapLocations} deliveries={mapDeliveries} couriers={availableCouriers} showMarmitas={showMarmitas} route={route} focus={focus} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} editingLocation={locationDraft} savingLocation={savingLocation} onSelectCourier={selectCourier} onSelectDelivery={selectDelivery} onDeliveryPositionChange={changeLocationDraft} onSaveDeliveryPosition={() => void saveLocation()} onCancelDeliveryPosition={() => setLocationDraft(null)} />
-      {selectedDelivery && <div role="region" aria-label="Entrega selecionada no mapa" className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-primary">Pedido selecionado</p><h3 className="mt-1 break-words font-bold">#{selectedDelivery.number} · {selectedDelivery.customer}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{addressText(selectedDelivery.address)}</p><p className="mt-1 text-xs">{selectedDelivery.courier_id ? `Com ${couriers.find(driver => driver.id === selectedDelivery.courier_id)?.name ?? 'motoboy'}` : 'Aguardando designação'} · {selectedDelivery.status}</p></div>
-        <div className="flex flex-wrap items-center gap-2">{canManage && onRelease && <ReleaseDeliveryControl delivery={selectedDelivery} busy={busy} onRelease={onRelease} />}{canManage && canCorrectDeliveryMapPin(selectedDelivery) && <Button size="sm" variant="outline" onClick={() => beginLocationEdit(selectedDelivery)}><Pencil size={14} />Corrigir ponto</Button>}</div>
-      </div>}
-      {!liveLocations.length && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Para ver uma moto se movendo, o entregador precisa bater a entrada, ativar a localização no celular e manter a página aberta. Posições antigas são identificadas como última posição, não ao vivo.</p>}
-
-</div></div>
-      <details className="rounded-xl border bg-background p-4">
-        <summary className="cursor-pointer text-sm font-semibold">Trajeto de uma rota no mapa</summary>
+      {showRouteTools&&<section aria-label="Trajeto da rota no mapa" className="rounded-xl border bg-background p-3">
         <div className="mt-4 flex flex-wrap items-end gap-2">
           <label className="min-w-56 flex-1 text-sm">Rota
             <select aria-label="Selecionar rota para o mapa" className="field mt-1" value={routeId} onChange={event => { setRouteId(event.target.value); setRoute(null); }}>
@@ -334,12 +333,21 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
           <span className="text-xs text-muted-foreground">Consulta ao Google somente ao clicar.</span>
         </div>
         {route && <div className="mt-3 flex flex-wrap gap-5 text-sm"><span>Distância <b>{(route.distance_meters / 1000).toFixed(1)} km</b></span><span>Duração estimada <b>{Math.ceil(route.duration_seconds / 60)} min</b></span><span className="text-muted-foreground">Sem atualização automática de trânsito</span></div>}
-      </details>
+      </section>}
 
-      {canManage && operations.base && <DeliveryOperatingHours base={operations.base} admin={admin} />}
+
+
+      <LiveDeliveryMap onContourEditingChange={setEditingContours} admin={admin} orderNumbers={orderNumbers} base={operations.base} locations={mapLocations} deliveries={mapDeliveries} couriers={availableCouriers} showMarmitas={showMarmitas} route={showRouteTools?route:null} focus={focus} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} editingLocation={locationDraft} savingLocation={savingLocation} onSelectCourier={selectCourier} onSelectDelivery={selectDelivery} onDeliveryPositionChange={changeLocationDraft} onSaveDeliveryPosition={() => void saveLocation()} onCancelDeliveryPosition={() => setLocationDraft(null)} />
+      {selectedDelivery && <div role="region" aria-label="Entrega selecionada no mapa" className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-primary">Pedido selecionado</p><h3 className="mt-1 break-words font-bold">#{selectedDelivery.number} · {selectedDelivery.customer}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{addressText(selectedDelivery.address)}</p><p className="mt-1 text-xs">{selectedDelivery.courier_id ? `Com ${couriers.find(driver => driver.id === selectedDelivery.courier_id)?.name ?? 'motoboy'}` : 'Aguardando designação'} · {selectedDelivery.status}</p></div>
+        <div className="flex flex-wrap items-center gap-2">{canManage && onRelease && <ReleaseDeliveryControl delivery={selectedDelivery} busy={busy} onRelease={onRelease} />}{canManage&&onEditAddress&&<Button size="sm" variant="outline" onClick={()=>onEditAddress(selectedDelivery)}>Editar endereço</Button>}{canManage && canCorrectDeliveryMapPin(selectedDelivery) && <Button size="sm" variant="outline" onClick={() => beginLocationEdit(selectedDelivery)}><Pencil size={14} />Marcar no mapa</Button>}</div>
+      </div>}
+      {!liveLocations.length && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Para ver uma moto se movendo, o entregador precisa bater a entrada, ativar a localização no celular e manter a página aberta. Posições antigas são identificadas como última posição, não ao vivo.</p>}
+
+</div></div>
       {courier && <DeliveryOperationsReport courier />}
 
-      {canManage && !admin && <details className="rounded-xl border bg-background p-4"><summary className="cursor-pointer font-semibold">Ponto, turnos e pagamentos dos entregadores</summary><section className="mt-5 space-y-4 border-t pt-5">
+      {canManage && !admin && showShiftTools && <Dialog open onOpenChange={open=>{if(!open)onCloseShiftTools?.();}}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl"><DialogHeader><DialogTitle>Ponto, turnos e pagamentos dos entregadores</DialogTitle><DialogDescription>Consulta da equipe conforme seu acesso.</DialogDescription></DialogHeader><section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><h3 className="flex items-center gap-2 text-lg font-semibold"><Clock3 size={18} /> Ponto da equipe</h3><p className="text-sm text-muted-foreground">Entradas, saídas e valores por turno</p></div>
           <label className="text-sm">Dia<input aria-label="Dia do ponto" className="field ml-2 w-auto" type="date" value={day} onChange={event => setDay(event.target.value)} /></label>
@@ -348,7 +356,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
         <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-sm"><thead className="bg-muted text-left"><tr><th className="p-3">Entregador</th><th>Turno</th><th>Entrada</th><th>Saída</th><th className="text-right">Valor</th><th className="text-right">Pago</th><th className="text-right">Pendente</th><th className="p-3 text-right">Pagamento</th></tr></thead><tbody>
           {operations.time_entries.map(entry => <ShiftRow key={entry.id} entry={entry} admin={admin} onSaved={() => void client.invalidateQueries({ queryKey: ['courier-operations'] })} />)}
         </tbody></table>{!operations.time_entries.length && <p className="py-6 text-center text-sm text-muted-foreground">Nenhum ponto registrado neste dia.</p>}</div>
-      </section></details>}
+      </section></DialogContent></Dialog>}
     </>}
 
     {stockForm && <div role="dialog" aria-modal="true" aria-label={`Operação de estoque de ${stockForm.driver.name}`} className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-background/95 p-4">

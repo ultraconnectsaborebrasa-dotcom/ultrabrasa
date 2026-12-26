@@ -13,7 +13,7 @@ import { groupDeliveriesByDistrict, rankDispatchCouriers, type CourierLocationQu
 import { estimateCourierDelivery, locateDeliveryOnMap } from '@/lib/delivery-route.functions';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
 
-export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMarmitas = true, paidClaims, baseAddress, selectedDeliveryId, selectedDeliveryIds, busy = false, onFocusDelivery, onSelectDeliveries, onLocated, onEditLocation, onAssign, onDeliverUnassigned }: {
+export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMarmitas = true, paidClaims, baseAddress, selectedDeliveryId, selectedDeliveryIds, busy = false, onFocusDelivery, onSelectDeliveries, onLocated, onEditLocation, onEditAddress, onAssign, onDeliverUnassigned }: {
   deliveries: Delivery[];
   couriers: Courier[];
   locations: CourierLiveLocation[];
@@ -27,6 +27,7 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
   onSelectDeliveries?: (deliveries: Delivery[]) => void;
   onLocated: (delivery: Delivery, position: { latitude: number; longitude: number }) => void;
   onEditLocation?: (delivery: Delivery) => void;
+  onEditAddress?: ((delivery:Delivery)=>void) | undefined;
   onAssign: (courierId: string, baseAddress: string, deliveryIds?: string[]) => void;
   onDeliverUnassigned?: ((deliveryId: string) => void) | undefined;
 }) {
@@ -148,7 +149,7 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
             <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${selectedCard ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>{loading ? <LoaderCircle size={18} className="animate-spin" /> : <MapPin size={18} />}</span>
             <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b>#{delivery.number} · {delivery.customer}</b><span className="rounded-full bg-muted px-2 py-0.5 text-xs">{showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}{delivery.status === 'Em rota' ? 'Na rua' : 'Pronta'}</span></span><OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/><span className="mt-1 block break-words text-sm text-foreground">{addressText(delivery.address)}</span><span className="block text-xs text-muted-foreground">{deliveryZone(delivery.address)?.name??"Sem distrito"}</span><span className={`mt-2 inline-flex items-center gap-1 text-xs font-medium ${hasPoint ? 'text-success' : 'text-primary'}`}>{loading ? 'Localizando endereço…' : hasPoint ? <><Check size={13} />No mapa · toque para destacar</> : <><Crosshair size={13} />Toque para localizar</>}</span></span>
           </button>
-          <div className="px-3 pb-3">{!selectedCard&&!delivery.route_id&&delivery.status==='Pronto para entrega'&&<Button className="mb-2 w-full" size="sm" disabled={busy||Boolean(locatingId)} onClick={()=>{onFocusDelivery(delivery);}}>Designar</Button>}<OrderContactInfo phone={delivery.phone} claimedAt={paidClaims?.get(delivery.order_id)}/></div>
+          <div className="px-3 pb-3">{!selectedCard&&!delivery.route_id&&delivery.status==='Pronto para entrega'&&<Button className="mb-2 w-full" size="sm" disabled={busy||Boolean(locatingId)} onClick={()=>{onFocusDelivery(delivery);}}>Designar</Button>}<OrderContactInfo phone={delivery.phone} claimedAt={paidClaims?.get(delivery.order_id)}/>{!delivery.route_id&&delivery.status==='Pronto para entrega'&&<div className="mt-2 flex flex-wrap gap-2">{onEditAddress&&<Button size="sm" variant="outline" onClick={()=>onEditAddress(delivery)}>Editar endereço</Button>}{onEditLocation&&<Button size="sm" variant="outline" onClick={()=>onEditLocation(delivery)}>Marcar no mapa</Button>}</div>}</div>
           {onDeliverUnassigned && !delivery.route_id && !delivery.courier_id && canFinishDelivery(delivery.status) && <div className="flex justify-end border-t px-2 py-1"><Button size="sm" variant="outline" className="h-7 gap-1 rounded-full px-2.5 text-[11px] font-semibold" disabled={busy} aria-label={`Marcar entrega #${delivery.number} como entregue`} onClick={() => onDeliverUnassigned(delivery.id)}><Check size={12} />Entregue sem motoboy</Button></div>}
         </article>;
       })}
