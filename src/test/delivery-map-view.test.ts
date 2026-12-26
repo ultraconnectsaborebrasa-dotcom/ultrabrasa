@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {DEFAULT_DISTRICTS} from '@/lib/eunapolis-delivery';
-import {boundsForMapPoints,cityMapConstraints,URBAN_CITY_BOUNDS,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,urbanFitPadding,districtOverlayAppearance,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
+import {boundsForMapPoints,cityMapConstraints,cityMapCenter,mapBoundsContains,urbanNavigationOptions,shouldRecenterOnResize,URBAN_CITY_BOUNDS,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,urbanFitPadding,districtOverlayAppearance,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
 describe('visão operacional da cidade',()=>{
  it('enquadra todos os distritos mesmo sem pedidos ou entregadores',()=>{
   const bounds=coverageBounds(DEFAULT_DISTRICTS)!;
@@ -25,7 +25,7 @@ describe('visão operacional da cidade',()=>{
  it('não muda a câmera após novas entregas ou atualizações GPS',()=>{
   expect(shouldFitCityOnLoad('','saved',true)).toBe(true);
   expect(shouldFitCityOnLoad('saved','saved',true)).toBe(false);
-  expect(shouldFitCityOnLoad('fallback','saved',true)).toBe(true);
+  expect(shouldFitCityOnLoad('fallback','saved',true)).toBe(false);
   expect(shouldFitCityOnLoad('fallback','saved',false)).toBe(false);
  });
  it('mantém nomes dos bairros e ruas e oculta pontos comerciais',()=>{
@@ -51,10 +51,10 @@ describe('mapa urbano limpo',()=>{
    const bounds=URBAN_CITY_BOUNDS;
    for(const [width,height] of [[880,620],[390,500],[1920,1080]] as const){
      const {minZoom,restrictionBounds}=cityMapConstraints(bounds,width,height);
-     expect(Number.isInteger(minZoom)).toBe(true);
+     expect(minZoom).toBeGreaterThanOrEqual(0);
      const scale=256*2**minZoom;
-     expect((y(bounds.south)-y(bounds.north))*scale).toBeLessThanOrEqual(height-24+1e-8);
-     expect((bounds.east-bounds.west)/360*scale).toBeLessThanOrEqual(width-24+1e-8);
+     expect((y(bounds.south)-y(bounds.north))*scale).toBeLessThanOrEqual(height-2*urbanFitPadding(width,height)+1e-8);
+     expect((bounds.east-bounds.west)/360*scale).toBeLessThanOrEqual(width-2*urbanFitPadding(width,height)+1e-8);
      expect(restrictionBounds.north).toBeGreaterThan(bounds.north);
      expect(restrictionBounds.south).toBeLessThan(bounds.south);
      expect((y(restrictionBounds.south)-y(restrictionBounds.north))*scale).toBeCloseTo(height,7);
@@ -85,5 +85,37 @@ describe('mapa urbano limpo',()=>{
      expect(after.restrictionBounds.north).toBeGreaterThan(before.restrictionBounds.north);
      expect(after.restrictionBounds.south).toBeGreaterThan(before.restrictionBounds.south);
    }
+ });
+});
+
+describe('controle de navegação urbana',()=>{
+ it('usa zoom fracionário mais próximo da área e fallback inteiro quando necessário',()=>{
+   for(const [w,h] of [[880,620],[390,500],[1920,1080]] as const){
+     const fine=cityMapConstraints(URBAN_CITY_BOUNDS,w,h);
+     const coarse=cityMapConstraints(URBAN_CITY_BOUNDS,w,h,false);
+     expect(fine.minZoom).toBeGreaterThanOrEqual(coarse.minZoom);
+     expect(fine.minZoom-coarse.minZoom).toBeLessThan(1);
+     expect(Number.isInteger(coarse.minZoom)).toBe(true);
+     expect(mapBoundsContains(fine.restrictionBounds,URBAN_CITY_BOUNDS)).toBe(true);
+   }
+ });
+ it('libera limite geográfico e roda do mouse, e restaurar volta aos limites da cidade',()=>{
+   const locked=urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,false);
+   expect(locked.minZoom).toBeGreaterThan(10);
+   expect(locked.restriction?.strictBounds).toBe(true);
+   expect(locked.scrollwheel).toBe(false);
+   expect(urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,true)).toEqual({minZoom:0,restriction:null,scrollwheel:true});
+   expect(urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,false)).toEqual(locked);
+   expect(cityMapCenter(URBAN_CITY_BOUNDS).lat).toBeLessThan(URBAN_CITY_BOUNDS.north);
+ });
+ it('preserva o zoom enquanto o operador está aproximado ou com navegação livre',()=>{
+   expect(shouldRecenterOnResize(13.5,13.5,false)).toBe(true);
+   expect(shouldRecenterOnResize(16,13.5,false)).toBe(false);
+   expect(shouldRecenterOnResize(13.5,13.5,true)).toBe(false);
+   expect(shouldRecenterOnResize(undefined,13.5,false)).toBe(false);
+ });
+ it('distingue destino externo da área de operação sem depender dos distritos desenhados',()=>{
+   expect(mapBoundsContains(URBAN_CITY_BOUNDS,{north:-16.35,south:-16.35,east:-39.58,west:-39.58})).toBe(true);
+   expect(mapBoundsContains(URBAN_CITY_BOUNDS,{north:-16.25,south:-16.25,east:-39.58,west:-39.58})).toBe(false);
  });
 });
