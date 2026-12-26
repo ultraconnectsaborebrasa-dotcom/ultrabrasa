@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { addressText, canFinishDelivery, courierMarmitaStock, googleMapsLink, partitionDeliveryRoutes, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { showCourierMarmitaStock } from '@/lib/courier-operations';
 import { brl } from '@/lib/pdv-store';
-import { whatsappLink } from '@/lib/pdv-customers';
+import { normalizePhone, whatsappLink } from '@/lib/pdv-customers';
 import { courierRouteProgress, courierRouteStatus } from '@/lib/courier-route';
 import { CourierOperationsPanel } from './CourierOperationsPanel';
 import { CourierDeliveryHistory } from './CourierDeliveryHistory';
@@ -39,6 +39,16 @@ import { RouteOrderHandle, type ReorderRoute } from './RouteOrderHandle';
 
 function openMaps(url: string) {
   window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+const requestLocationMessage = 'Olá! Tudo bem? Sou o entregador da Ultrabrasa. Estou com um pouquinho de dificuldade para encontrar seu endereço. Poderia me enviar sua localização atual pelo WhatsApp (GPS), por gentileza? Muito obrigado!';
+
+function RequestLocationButton({ phone, number }: { phone: string; number: number }) {
+  if (!/^[1-9]\d{9,14}$/.test(normalizePhone(phone))) return null;
+  return <Button type="button" size="sm" variant="outline" className="h-9 gap-1.5 border-success/40 bg-success/5 px-2.5 text-xs font-semibold text-success hover:bg-success/10 hover:text-success"
+    aria-label={`Pedir localização do cliente do pedido #${number}`} onClick={() => openMaps(whatsappLink(phone, requestLocationMessage))}>
+    <MessageCircle size={14} aria-hidden="true" /><span>Pedir localização</span>
+  </Button>;
 }
 
 function statusClass(status: string) {
@@ -172,7 +182,8 @@ export function CourierDeliveryExperience({
             const done = stop.status === 'Entregue';
             return <li key={stop.id} data-route-stop={stop.id} data-route-id={route.id} className="min-w-0 rounded-xl">
               <div className="flex items-stretch gap-1.5">
-              <button type="button" aria-pressed={selected} disabled={!canFinishDelivery(stop.status) || Boolean(activeArrival && activeArrival.id !== stop.id)} title={activeArrival && activeArrival.id !== stop.id ? 'Conclua ou registre uma ocorrência na entrega já iniciada' : 'Escolher esta parada'} onClick={() => { setStopId(stop.id); detailRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); }} className={`flex min-w-0 flex-1 items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:opacity-50 ${selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'bg-background hover:border-primary/50'}`}>
+              <div className={`min-w-0 flex-1 overflow-hidden rounded-xl border transition-colors ${selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'bg-background hover:border-primary/50'}`}>
+              <button type="button" aria-pressed={selected} disabled={!canFinishDelivery(stop.status) || Boolean(activeArrival && activeArrival.id !== stop.id)} title={activeArrival && activeArrival.id !== stop.id ? 'Conclua ou registre uma ocorrência na entrega já iniciada' : 'Escolher esta parada'} onClick={() => { setStopId(stop.id); detailRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); }} className="flex w-full min-w-0 items-start gap-3 p-3 text-left disabled:opacity-50">
                 <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-bold ${done ? 'bg-success/10 text-success' : selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{done ? <Check size={18} /> : index + 1}</span>
                 <span className="min-w-0 flex-1">
                   <b className="block break-words text-base">#{stop.number} · {stop.customer || 'Cliente'}</b>
@@ -184,6 +195,8 @@ export function CourierDeliveryExperience({
                 </span>
                 {selected && <Check size={16} className="shrink-0 text-primary" />}
               </button>
+              {stop.phone && <div className="flex justify-end px-3 pb-3"><RequestLocationButton phone={stop.phone} number={stop.number} /></div>}
+              </div>
               {onReorder && <RouteOrderHandle id={stop.id} number={stop.number} routeId={route.id} ids={orderIds} disabled={organizingLocked} onReorder={onReorder} />}
               </div>
             </li>;
@@ -226,7 +239,7 @@ export function CourierDeliveryExperience({
               {selectedStop.total !== null && <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><CircleDollarSign size={14} /> Pagamento</p><p className="mt-2 text-sm font-semibold">{selectedStop.payment_method} · {selectedStop.payment_status === 'Pendente' ? 'receber na entrega' : selectedStop.payment_status ?? 'informado'}</p><p className={`mt-2 text-xs font-bold ${selectedStop.due != null && selectedStop.due > 0 ? 'text-warning' : selectedStop.payment_status === 'Pago' ? 'text-success' : 'text-muted-foreground'}`}>Valor a receber</p><p className="mt-1 text-2xl font-black">{selectedStop.due == null ? '—' : brl(selectedStop.due)} <span className="text-xs font-normal text-muted-foreground">de {brl(selectedStop.total)}</span></p>{(selectedStop.change ?? 0) > 0 && <p className="mt-1 text-sm font-bold text-warning">Troco: {brl(selectedStop.change ?? 0)}</p>}</div>}
             </div>
 
-            {selectedStop.phone && <div className="mt-3 grid grid-cols-2 gap-2"><Button variant="outline" onClick={() => { window.location.href = `tel:+${selectedStop.phone.replace(/\D/g, '')}`; }}><Phone size={16} /> Ligar</Button><Button variant="outline" onClick={() => openMaps(whatsappLink(selectedStop.phone, ''))}><MessageCircle size={16} /> WhatsApp</Button></div>}
+            {selectedStop.phone && <div className="mt-3 grid grid-cols-2 gap-2"><Button variant="outline" onClick={() => { window.location.href = `tel:+${selectedStop.phone.replace(/\D/g, '')}`; }}><Phone size={16} /> Ligar</Button><Button variant="outline" onClick={() => openMaps(whatsappLink(selectedStop.phone, ''))}><MessageCircle size={16} /> WhatsApp</Button><div className="col-span-2 flex justify-end"><RequestLocationButton phone={selectedStop.phone} number={selectedStop.number} /></div></div>}
 
             <div className="mt-5 space-y-2">
               {progress.ready && route.courier_id && <Button size="lg" className="h-14 w-full rounded-lg text-base font-bold" disabled={busy} onClick={() => onStart(route.id)}><Navigation size={20} /> Iniciar rota</Button>}

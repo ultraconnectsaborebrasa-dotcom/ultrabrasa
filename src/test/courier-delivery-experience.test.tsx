@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourierDeliveryExperience } from '@/components/pdv/CourierDeliveryExperience';
 import { emptyDelivery, type Delivery, type DeliveryRoute } from '@/lib/delivery';
@@ -43,6 +43,29 @@ describe('aplicativo de entregas do motoboy', () => {
     const card = screen.getByRole('button', { name: /#101 · Cliente a/ });
     expect(card).toHaveTextContent('Rua a, 1, Casa B, Centro, Eunápolis, BA, 45820-000');
     expect(card).toHaveTextContent('Referência: Portão preto');
+  });
+
+  it('abre o WhatsApp do pedido correto com uma solicitação de GPS sem alterar a rota', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const onStart = vi.fn(), onDeliver = vi.fn(), onReorder = vi.fn(async () => true);
+    try {
+      const first = {...delivery('a', 1, 'Em rota'), phone: '(73) 99999-0001'};
+      const second = {...delivery('b', 2, 'Em rota'), phone: '(73) 99999-0002'};
+      const missing = delivery('c', 3, 'Em rota');
+      render(<CourierDeliveryExperience deliveries={[first, second, missing]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={onStart} onDeliver={onDeliver} onReorder={onReorder} onProblem={vi.fn(async () => true)}/>);
+      const list = screen.getByRole('region', {name:'Escolher próxima entrega'});
+      fireEvent.click(within(list).getByRole('button',{name:'Pedir localização do cliente do pedido #102'}));
+      expect(open).toHaveBeenCalledOnce();
+      const url = new URL(open.mock.calls[0]?.[0] as string);
+      expect(url.origin + url.pathname).toBe('https://wa.me/5573999990002');
+      expect(url.searchParams.get('text')).toContain('Sou o entregador da Ultrabrasa');
+      expect(url.searchParams.get('text')).toContain('sua localização atual');
+      expect(within(list).queryByRole('button',{name:'Pedir localização do cliente do pedido #103'})).not.toBeInTheDocument();
+      expect(screen.getByRole('button', {name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
+      expect(onStart).not.toHaveBeenCalled();
+      expect(onDeliver).not.toHaveBeenCalled();
+      expect(onReorder).not.toHaveBeenCalled();
+    } finally { open.mockRestore(); }
   });
 
   it('mostra o horário de criação e atualiza a espera localmente', () => {
