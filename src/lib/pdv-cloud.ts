@@ -16,7 +16,7 @@ function setStatus(next:SyncStatus){if(status===next)return;status=next;statusLi
 export function useSyncStatus(){return useSyncExternalStore(l=>{statusListeners.add(l);return()=>{statusListeners.delete(l);};},()=>status,()=>'connecting' as SyncStatus);}
 export function watchCloud(){
  loadOrderAlerts();
- let active=true;let pending:SharedSnapshot|null=null;let refreshing=false;
+ let active=true;let pending:SharedSnapshot|null=null;let refreshing=false;let realtime=false;
  function receive(snapshot:SharedSnapshot){
   if(!active)return;
   if(isSaving()){if(!pending||pending.revision<snapshot.revision)pending=snapshot;return;}
@@ -34,17 +34,17 @@ export function watchCloud(){
    if(!active)return;
    if(probe.error){setStatus('offline');return;}
    const known=Math.max(revision,pending?.revision??0);
-   if(!probe.data||probe.data.revision<=known)return;
+   if(!probe.data||probe.data.revision<=known){setStatus(realtime?'live':'connecting');return;}
    const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
    if(!active)return;
    if(error){setStatus('offline');return;}
-   if(data)receive(data);
+   if(data){receive(data);setStatus(realtime?'live':'connecting');}
   }catch{if(active)setStatus('offline');}finally{refreshing=false;}
  }
  const unsubscribe=subscribeState(()=>{if(pending&&!isSaving()){const next=pending;pending=null;receive(next);}});
- const channel=supabase.channel('pdv-live-devices').on('postgres_changes',{event:'*',schema:'public',table:'pdv_state',filter:'id=eq.1'},p=>{if('revision' in p.new)receive(p.new as SharedSnapshot);}).subscribe(s=>{if(!active)return;if(s==='SUBSCRIBED'){setStatus('live');void refresh();}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED')setStatus('offline');});
+ const channel=supabase.channel('pdv-live-devices').on('postgres_changes',{event:'*',schema:'public',table:'pdv_state',filter:'id=eq.1'},p=>{if('revision' in p.new)receive(p.new as SharedSnapshot);}).subscribe(s=>{if(!active)return;if(s==='SUBSCRIBED'){realtime=true;setStatus('live');void refresh();}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){realtime=false;setStatus('offline');}});
  const poll=setInterval(()=>void refresh(),3000);
- const online=()=>{setStatus('connecting');void refresh();};const offline=()=>setStatus('offline');const focus=()=>{if(document.visibilityState==='visible')void refresh();};
+ const online=()=>{setStatus('connecting');void refresh();};const offline=()=>{realtime=false;setStatus('offline');};const focus=()=>{if(document.visibilityState==='visible')void refresh();};
  window.addEventListener('online',online);window.addEventListener('offline',offline);document.addEventListener('visibilitychange',focus);
  return()=>{active=false;clearInterval(poll);unsubscribe();void supabase.removeChannel(channel);window.removeEventListener('online',online);window.removeEventListener('offline',offline);document.removeEventListener('visibilitychange',focus);setStatus('connecting');};
 }
