@@ -37,11 +37,12 @@ describe('agrupamento por distritos oficiais', () => {
 });
 
 describe('entregas atuais de cada motoboy', () => {
-  it('lista somente entregas atribuídas e ainda abertas, da mais antiga para a mais nova', () => {
+  it('lista somente entregas atribuídas e ainda abertas, na sequência da rota', () => {
     const old = makeDelivery('1', 'Centro', { courier_id: 'mateus', route_id: 'r1' });
     const recent = makeDelivery('2', 'Pequi', { courier_id: 'mateus', route_id: 'r1', created_at: '2026-11-22T02:00:00Z', status: 'Em rota' });
     const delivered = makeDelivery('3', 'Centro', { courier_id: 'mateus', route_id: 'r1', status: 'Entregue' });
     const other = makeDelivery('4', 'Centro', { courier_id: 'outro', route_id: 'r2' });
     expect(courierActiveDeliveries([recent, delivered, other, old], 'mateus').map(item => item.id)).toEqual(['1', '2']);
+    expect(courierActiveDeliveries([{...recent,position:1}, delivered, other, {...old,position:2}], 'mateus').map(item => item.id)).toEqual(['2', '1']);
   });
 });

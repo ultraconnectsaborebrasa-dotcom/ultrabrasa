@@ -1,7 +1,7 @@
 import { canFinishDelivery, type Delivery } from './delivery';
 
 export function courierRouteProgress(stops: Delivery[]) {
-  const ordered = [...stops].sort((a, b) => a.position - b.position);
+  const ordered = [...stops].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const nextStop = ordered.find(stop => canFinishDelivery(stop.status)) ?? null;
   const delivered = ordered.filter(stop => stop.status === 'Entregue').length;
   const ready = ordered.length > 0 && ordered.every(stop => stop.status === 'Pronto para entrega');

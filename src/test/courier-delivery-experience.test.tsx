@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourierDeliveryExperience } from '@/components/pdv/CourierDeliveryExperience';
 import { emptyDelivery, type Delivery, type DeliveryRoute } from '@/lib/delivery';
@@ -25,7 +25,7 @@ function renderExperience(status: Delivery['status'] = 'Pronto para entrega') {
 }
 
 describe('aplicativo de entregas do motoboy', () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
 
   it('mostra o pedido designado e as paradas antes de iniciar', () => {
     const { onStart } = renderExperience();
@@ -34,6 +34,68 @@ describe('aplicativo de entregas do motoboy', () => {
     expect(screen.getAllByText('Referência: Portão preto').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar rota' }));
     expect(onStart).toHaveBeenCalledWith('route-1');
+  });
+
+  it('mostra o endereço completo e a referência dentro do cartão da parada', () => {
+    const stop = delivery('a', 1, 'Pronto para entrega');
+    stop.address = { ...stop.address, complement: 'Casa B', city: 'Eunápolis', state: 'BA', postalCode: '45820-000' };
+    render(<CourierDeliveryExperience deliveries={[stop]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onDeliver={vi.fn()} onProblem={vi.fn(async () => true)} />);
+    const card = screen.getByRole('button', { name: /#101 · Cliente a/ });
+    expect(card).toHaveTextContent('Rua a, 1, Casa B, Centro, Eunápolis, BA, 45820-000');
+    expect(card).toHaveTextContent('Referência: Portão preto');
+  });
+
+  it('abre o WhatsApp do pedido correto com uma solicitação de GPS sem alterar a rota', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const onStart = vi.fn(), onDeliver = vi.fn(), onReorder = vi.fn(async () => true);
+    try {
+      const first = {...delivery('a', 1, 'Em rota'), phone: '(73) 99999-0001'};
+      const second = {...delivery('b', 2, 'Em rota'), phone: '(73) 99999-0002'};
+      const missing = delivery('c', 3, 'Em rota');
+      render(<CourierDeliveryExperience deliveries={[first, second, missing]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={onStart} onDeliver={onDeliver} onReorder={onReorder} onProblem={vi.fn(async () => true)}/>);
+      const list = screen.getByRole('region', {name:'Escolher próxima entrega'});
+      fireEvent.click(within(list).getByRole('button',{name:'Pedir localização do cliente do pedido #102'}));
+      expect(open).toHaveBeenCalledOnce();
+      const url = new URL(open.mock.calls[0]?.[0] as string);
+      expect(url.origin + url.pathname).toBe('https://wa.me/5573999990002');
+      expect(url.searchParams.get('text')).toContain('Sou o entregador da Ultrabrasa');
+      expect(url.searchParams.get('text')).toContain('sua localização atual');
+      expect(within(list).queryByRole('button',{name:'Pedir localização do cliente do pedido #103'})).not.toBeInTheDocument();
+      expect(screen.getByRole('button', {name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
+      expect(onStart).not.toHaveBeenCalled();
+      expect(onDeliver).not.toHaveBeenCalled();
+      expect(onReorder).not.toHaveBeenCalled();
+    } finally { open.mockRestore(); }
+  });
+
+  it('mostra o horário de criação e atualiza a espera localmente', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-19T12:20:00Z'));
+    renderExperience();
+    const first = screen.getByRole('button', { name: /#101 · Cliente a/ });
+    expect(first).toHaveTextContent('Pedido às 09:00');
+    expect(first).toHaveTextContent('Há 20 min');
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(first).toHaveTextContent('Há 21 min');
+  });
+
+  it('solicita uma única ordem compartilhada e usa a sequência confirmada pelo servidor', () => {
+    const onDeliver = vi.fn(), onStart = vi.fn(), onReorder = vi.fn(async () => true);
+    const recent = { ...delivery('a', 1, 'Em rota'), created_at: '2026-11-19T12:10:00Z' };
+    const older = { ...delivery('b', 2, 'Em rota'), created_at: '2026-11-19T12:00:00Z' };
+    const props = { routes:[route], couriers:[], busy:false, loading:false, refreshing:false, error:'', onRefresh:vi.fn(), onStart, onDeliver, onReorder, onProblem:vi.fn(async () => true) };
+    const { rerender } = render(<CourierDeliveryExperience {...props} deliveries={[recent,older]}/>);
+    expect(screen.queryByRole('combobox', { name: 'Organizar lista' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('button',{name:'Reordenar pedido #102'}), {key:'ArrowUp'});
+    expect(onReorder).toHaveBeenCalledWith(route.id, ['a','b'], ['b','a']);
+    expect(screen.getByRole('button',{name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
+    rerender(<CourierDeliveryExperience {...props} deliveries={[{...recent,position:2},{...older,position:1}]}/>);
+    expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onDeliver).not.toHaveBeenCalled();
+    rerender(<CourierDeliveryExperience {...props} deliveries={[recent,{...older,arrived_at:'2026-11-19T12:15:00Z'}]}/>);
+    expect(screen.getByRole('button',{name:'Reordenar pedido #102'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');
   });
 
   it('mantém a baixa manual na parada escolhida', async () => {
@@ -45,6 +107,19 @@ describe('aplicativo de entregas do motoboy', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
     expect(screen.queryByRole('combobox', { name: 'Resposta sobre o recebimento' })).not.toBeInTheDocument();
     await waitFor(() => expect(onDeliver).toHaveBeenCalledWith('b', 'payment_recorded'));
+  });
+
+  it('seleciona a próxima parada aberta quando a anterior aparece como concluída no servidor', () => {
+    const onDeliver = vi.fn();
+    const props = { routes:[route], couriers:[], busy:false, loading:false, refreshing:false, error:'', onRefresh:vi.fn(), onStart:vi.fn(), onDeliver, onProblem:vi.fn(async () => true) };
+    const a = delivery('a', 1, 'Em rota');
+    const b = delivery('b', 2, 'Em rota');
+    const { rerender } = render(<CourierDeliveryExperience {...props} deliveries={[a,b]}/>);
+    fireEvent.click(screen.getByRole('button',{name:/#101 · Cliente a/}));
+    rerender(<CourierDeliveryExperience {...props} deliveries={[{...a,status:'Entregue'},b]}/>);
+    expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByRole('heading',{name:'Cliente b'})).toBeVisible();
+    expect(onDeliver).not.toHaveBeenCalled();
   });
 
   it('confirma chegada sem concluir a entrega', () => {

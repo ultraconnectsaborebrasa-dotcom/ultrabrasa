@@ -14,9 +14,12 @@ import { TransferDeliveryControl } from './TransferDeliveryControl';
 import { ReleaseDeliveryControl } from './ReleaseDeliveryControl';
 import { CourierMonthlyPayments } from './CourierMonthlyPayments';
 
+import { RouteOrderHandle, type ReorderRoute } from './RouteOrderHandle';
+import { courierRouteProgress } from '@/lib/courier-route';
+
 type EditorRoute = { id: string; name: string; courier: string; origin: string; stops: string[] };
 
-export function DeliveryRoutesView({ admin, manager = false, courier, deliveries, routes, couriers, marmitaProducts = [], busy, onAssign, onEdit, onFinish, onStart, onDeliver, onDeliverUnassigned, onProblem, onPrepare, onTransfer, onExchange, onRelease }: {
+export function DeliveryRoutesView({ admin, manager = false, courier, deliveries, routes, couriers, marmitaProducts = [], busy, onAssign, onEdit, onFinish, onStart, onDeliver, onDeliverUnassigned, onProblem, onPrepare, onTransfer, onExchange, onRelease, onReorder }: {
   admin: boolean;
   manager?: boolean;
   courier: boolean;
@@ -26,6 +29,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   marmitaProducts?: MarmitaProduct[];
   busy: boolean;
   onAssign: (courierId: string, baseAddress: string, deliveryIds?: string[]) => void;
+  onReorder?: ReorderRoute;
   onEdit: (route: EditorRoute) => void;
   onFinish: (id: string, name: string, status: 'Entregue' | 'Cancelado') => void;
   onStart: (id: string) => void;
@@ -43,12 +47,20 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   const [expanded, setExpanded] = useState<string | null | undefined>(undefined);
   const [limit, setLimit] = useState(20);
   const [mapOpen, setMapOpen] = useState(!courier);
-  const currentDeliveries = useMemo(() => currentKitchenDeliveries(deliveries), [deliveries]);
-  const currentRoutes = useMemo(() => currentKitchenRoutes(routes, deliveries), [routes, deliveries]);
+  const currentRoutes = useMemo(() => {
+    const current = currentKitchenRoutes(routes, deliveries);
+    const openAssigned = new Set(deliveries.filter(d => d.route_id && d.courier_id && canFinishDelivery(d.status)).map(d => d.route_id));
+    return [...current, ...routes.filter(route => openAssigned.has(route.id) && !current.some(r => r.id === route.id))].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  }, [routes, deliveries]);
+  const currentDeliveries = useMemo(() => {
+    const visibleIds = new Set(currentRoutes.map(route => route.id));
+    const today = new Set(currentKitchenDeliveries(deliveries).map(d => d.id));
+    return deliveries.filter(d => today.has(d.id) || (d.route_id && visibleIds.has(d.route_id) && canFinishDelivery(d.status)));
+  }, [deliveries, currentRoutes]);
   const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR');
   const visibleRoutes = currentRoutes.filter(route => {
     if (!normalizedQuery) return true;
-    const stops = currentDeliveries.filter(delivery => delivery.route_id === route.id);
+    const stops = deliveries.filter(delivery => delivery.route_id === route.id && canFinishDelivery(delivery.status));
     const courierName = couriers.find(driver => driver.id === route.courier_id)?.name ?? '';
     return `${route.name} ${courierName} ${stops.map(stop => `${stop.number} ${stop.customer} ${addressText(stop.address)}`).join(' ')}`.toLocaleLowerCase('pt-BR').includes(normalizedQuery);
   });
@@ -78,7 +90,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
     {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} onRelease={onRelease} />}
 
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div><h3 className="font-semibold">Rotas das saídas atuais <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{currentRoutes.length}</span></h3><p className="mt-1 text-xs text-muted-foreground">Somente pedidos prontos ou na rua hoje. As concluídas continuam guardadas no Histórico.</p></div>
+      <div><h3 className="font-semibold">Rotas das saídas atuais <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{currentRoutes.length}</span></h3><p className="mt-1 text-xs text-muted-foreground">Saídas de hoje e rotas atribuídas ainda abertas. As concluídas ficam no Histórico.</p></div>
       <label className="relative block sm:w-80"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><input aria-label="Buscar rotas" className="field pl-9" placeholder="Pedido, cliente ou entregador" value={query} onChange={event => { setQuery(event.target.value); setLimit(20); }} /></label>
     </div>
 
@@ -90,7 +102,9 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
     </div>}
 
     <div className="space-y-4">{displayedRoutes.map(route => {
-      const stops = currentDeliveries.filter(delivery => delivery.route_id === route.id).sort((a, b) => a.position - b.position);
+      const stops = courierRouteProgress(deliveries.filter(delivery => delivery.route_id === route.id && canFinishDelivery(delivery.status))).ordered;
+      const orderIds = stops.map(stop => stop.id);
+      const orderLocked = busy || stops.some(stop => Boolean(stop.arrived_at));
       const open = stops.some(stop => canFinishDelivery(stop.status));
       const ready = stops.length > 0 && stops.every(stop => stop.status === 'Pronto para entrega');
       const moving = stops.some(stop => stop.status === 'Em rota');
@@ -117,16 +131,17 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
           {open && !route.courier_id && !courier && <Button variant="outline" onClick={() => onEdit({ id: route.id, name: route.name, courier: '', origin: route.origin, stops: stops.map(stop => stop.id) })}><UserRound size={16} />Atribuir entregador</Button>}
           <Button variant="outline" size="sm" onClick={() => openMaps(routeMapsLink(stops, route.origin))}><MapPin size={15} />Navegar</Button>
           <Button variant="outline" size="sm" onClick={() => printRoute(route, stops)}><Printer size={15} />Imprimir</Button>
-          {!courier && open && stops.every(stop => ['Aguardando preparo', 'Pronto para entrega'].includes(stop.status)) && <Button variant="ghost" size="sm" onClick={() => onEdit({ id: route.id, name: route.name, courier: route.courier_id ?? '', origin: route.origin, stops: stops.map(stop => stop.id) })}><RouteIcon size={15} />Organizar ordem</Button>}
+          {!onReorder && !courier && open && stops.every(stop => ['Aguardando preparo', 'Pronto para entrega'].includes(stop.status)) && <Button variant="ghost" size="sm" onClick={() => onEdit({ id: route.id, name: route.name, courier: route.courier_id ?? '', origin: route.origin, stops: stops.map(stop => stop.id) })}><RouteIcon size={15} />Organizar ordem</Button>}
           {!courier && open && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onFinish(route.id, route.name, 'Cancelado')}><X size={15} />Cancelar rota e entregas</Button>}
           {stops.some(stop => stop.total !== null) && <span className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground"><CircleDollarSign size={15} />A receber: <b className="text-foreground">{brl(totals.cash + totals.card + totals.pix + totals.other)}</b></span>}
         </div>
 
-        {isExpanded && <p className="border-t bg-muted/30 px-4 pt-4 text-xs text-muted-foreground">Siga a numeração. Antes de sair, use Organizar ordem para escolher quem vai primeiro.</p>}
-        {isExpanded && <ol className="space-y-3 bg-muted/30 p-3 sm:p-4">{stops.map((stop, index) => <li key={stop.id} className="relative rounded-lg border bg-background p-4">
+        {isExpanded && <p className="border-t bg-muted/30 px-4 pt-4 text-xs text-muted-foreground">{orderLocked ? 'Finalize a parada com chegada confirmada antes de reorganizar.' : 'Segure e arraste pelo puxador. A sequência é a mesma no aplicativo do entregador.'}</p>}
+        {isExpanded && <ol className="space-y-3 bg-muted/30 p-3 sm:p-4">{stops.map((stop, index) => <li key={stop.id} data-route-stop={stop.id} data-route-id={route.id} className="relative rounded-lg border bg-background p-4">
           <div className="flex items-start gap-3">
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{index + 1}</span>
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">#{stop.number} · {stop.customer || 'Cliente'}</h4><span className="text-xs text-muted-foreground">{stop.status === 'Em rota' ? 'Saiu para entrega' : stop.status}</span></div><button className="mt-2 flex items-start gap-2 text-left text-sm hover:text-primary" onClick={() => openMaps(googleMapsLink(stop.address))}><MapPin size={16} className="mt-0.5 shrink-0 text-primary" /><span>{addressText(stop.address)}{stop.address.reference && <small className="mt-1 block text-muted-foreground">Referência: {stop.address.reference}</small>}</span></button></div>
+            {onReorder && <RouteOrderHandle id={stop.id} number={stop.number} routeId={route.id} ids={orderIds} disabled={orderLocked} onReorder={onReorder} />}
           </div>
           <OrderAttentionBadges createdAt={stop.created_at ?? null} note={stop.note} items={stop.items} className="mt-3"/><OrderContactInfo phone={stop.phone} claimedAt={paidClaims.get(stop.order_id)}/>
           <div className="mt-3 grid gap-3 border-t pt-3 text-sm sm:grid-cols-2">

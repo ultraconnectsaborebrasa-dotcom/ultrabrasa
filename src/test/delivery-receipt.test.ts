@@ -39,6 +39,16 @@ describe('Delivery order receipt address', () => {
     const resolved = await receiptOrderWithDelivery(order({ type: 'delivery' as Order['type'], delivery: { ...delivery, address: emptyDelivery().address } }));
     expect(formatReceipt(resolved, 0)).toContain('Rua das Palmeiras');
   });
+  it('recovers missing number and neighborhood before the kitchen print', async () => {
+    rpc.mockResolvedValue({ data: { deliveries: [{ order_id: 'delivery-order', address: delivery.address, phone: '', payment_method: 'Pix' }] }, error: null });
+    const resolved = await receiptOrderWithDelivery(order({delivery: {...delivery,address:{...delivery.address, number:'', neighborhood:''}}}));
+    expect(resolved.delivery?.address).toEqual(delivery.address);
+    expect(formatReceipt(resolved,0)).toContain('BAIRRO: Centro');
+  });
+  it('does not print when the authorized address remains incomplete', async () => {
+    rpc.mockResolvedValue({ data: { deliveries: [{ order_id: 'delivery-order', address: {...delivery.address,number:''} }] }, error: null });
+    await expect(receiptOrderWithDelivery(order())).rejects.toThrow('sem endereço completo');
+  });
   it('uses the saved address without querying again', async () => {
     const original = order({ delivery });
     expect(await receiptOrderWithDelivery(original)).toBe(original);
