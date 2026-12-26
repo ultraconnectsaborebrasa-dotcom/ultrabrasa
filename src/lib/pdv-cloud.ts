@@ -5,6 +5,7 @@ import { getState, replaceState, isSaving, subscribeState, type State } from './
 import { mergeSnapshot, type SharedSnapshot } from './pdv-sync';
 import { toast } from 'sonner';
 import { printOrder, printerPreferences } from '@/services/thermalPrinter';
+import { startAdaptivePolling } from './adaptive-polling';
 import { loadOrderAlerts } from './order-alerts';
 export { useOrderAlerts, toggleOrderAlerts } from './order-alerts';
 let revision=0;
@@ -16,41 +17,51 @@ function setStatus(next:SyncStatus){if(status===next)return;status=next;statusLi
 export function useSyncStatus(){return useSyncExternalStore(l=>{statusListeners.add(l);return()=>{statusListeners.delete(l);};},()=>status,()=>'connecting' as SyncStatus);}
 export function watchCloud(){
  loadOrderAlerts();
- let active=true;let pending:SharedSnapshot|null=null;let refreshing=false;let realtime=false;
+ let active=true;let pending:SharedSnapshot|null=null;let realtime=false;
  function receive(snapshot:SharedSnapshot){
   if(!active)return;
-  if(isSaving()){if(!pending||pending.revision<snapshot.revision)pending=snapshot;return;}
   const current=getState();const merged=mergeSnapshot(current,snapshot,revision);if(!merged)return;
-  const incoming=merged.orders.filter(o=>o.status==='cozinha'&&!current.orders.some(p=>p.id===o.id&&p.status==='cozinha'));
+  if(isSaving()){if(!pending||pending.revision<snapshot.revision)pending=snapshot;return;}
+  const kitchenIds=new Set(current.orders.filter(o=>o.status==='cozinha').map(o=>o.id));
+  const incoming=merged.orders.filter(o=>o.status==='cozinha'&&!kitchenIds.has(o.id));
   revision=snapshot.revision;replaceState(merged);
   if(printerPreferences.autoPrintEnabled)incoming.forEach(o=>{void printOrder(o,merged.settings.serviceFeePct,{target:'kitchen'}).catch((error:unknown)=>{const detail=error instanceof Error?error.message:'verifique a conexão e a impressora selecionada';toast.error(`Comanda #${o.number} recebida, mas não foi possível imprimir: ${detail}`);});});
  }
- async function refresh(){
-  if(!active||refreshing)return;
-  refreshing=true;
+ async function refresh():Promise<boolean>{
+  if(!active)return false;
   try{
-   // Realtime remains immediate; fallback polling checks a tiny revision first.
    const probe=await supabase.from('pdv_state').select('revision').eq('id',1).maybeSingle();
-   if(!active)return;
-   if(probe.error){setStatus('offline');return;}
+   if(!active)return false;
+   if(probe.error||!probe.data){setStatus('offline');return false;}
    const known=Math.max(revision,pending?.revision??0);
-   if(!probe.data||probe.data.revision<=known){setStatus(realtime?'live':'connecting');return;}
+   if(probe.data.revision<=known){setStatus(realtime?'live':'connecting');return true;}
    const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
-   if(!active)return;
-   if(error){setStatus('offline');return;}
-   if(data){receive(data);setStatus(realtime?'live':'connecting');}
-  }catch{if(active)setStatus('offline');}finally{refreshing=false;}
+   if(!active)return false;
+   if(error||!data){setStatus('offline');return false;}
+   receive(data);setStatus(realtime?'live':'connecting');return true;
+  }catch{if(active)setStatus('offline');return false;}
  }
+ // With a healthy subscription, only reconcile periodically. In degraded mode,
+ // keep the original three-second fallback; failed reads back off progressively.
+ const poll=startAdaptivePolling(refresh,()=>realtime?30000:3000,{online:()=>navigator.onLine});
  const unsubscribe=subscribeState(()=>{if(pending&&!isSaving()){const next=pending;pending=null;receive(next);}});
- const channel=supabase.channel('pdv-live-devices').on('postgres_changes',{event:'*',schema:'public',table:'pdv_state',filter:'id=eq.1'},p=>{if('revision' in p.new)receive(p.new as SharedSnapshot);}).subscribe(s=>{if(!active)return;if(s==='SUBSCRIBED'){realtime=true;setStatus('live');void refresh();}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){realtime=false;setStatus('offline');}});
- const poll=setInterval(()=>void refresh(),3000);
- const online=()=>{setStatus('connecting');void refresh();};const offline=()=>{realtime=false;setStatus('offline');};const focus=()=>{if(document.visibilityState==='visible')void refresh();};
+ const channel=supabase.channel('pdv-live-devices').on('postgres_changes',{event:'*',schema:'public',table:'pdv_state',filter:'id=eq.1'},p=>{
+  if('revision' in p.new&&typeof p.new.revision==='number'&&'data' in p.new){
+   const snapshot=p.new as SharedSnapshot;
+   if(snapshot.revision<=revision)return;
+   if(mergeSnapshot(getState(),snapshot,revision)){receive(snapshot);return;}
+  }
+  // Oversized or incomplete realtime payloads must never be treated as a full snapshot.
+  poll.wake();
+ }).subscribe(s=>{if(!active)return;if(s==='SUBSCRIBED'){realtime=true;setStatus('connecting');poll.wake();}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){realtime=false;setStatus('offline');poll.wake();}});
+ const online=()=>{setStatus('connecting');poll.wake();};const offline=()=>{realtime=false;setStatus('offline');};const focus=()=>{if(document.visibilityState==='visible')poll.wake();};
  window.addEventListener('online',online);window.addEventListener('offline',offline);document.addEventListener('visibilitychange',focus);
- return()=>{active=false;clearInterval(poll);unsubscribe();void supabase.removeChannel(channel);window.removeEventListener('online',online);window.removeEventListener('offline',offline);document.removeEventListener('visibilitychange',focus);setStatus('connecting');};
+ return()=>{active=false;poll.stop();unsubscribe();void supabase.removeChannel(channel);window.removeEventListener('online',online);window.removeEventListener('offline',offline);document.removeEventListener('visibilitychange',focus);setStatus('connecting');};
 }
 export async function openCloud() {
  const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
  if(error)throw error;
+ if(data&&data.revision<revision)return;
  revision=data?.revision??0;
  if(data) replaceState({...data.data as unknown as State,draft:getState().draft});
  else await saveCloud(getState());
