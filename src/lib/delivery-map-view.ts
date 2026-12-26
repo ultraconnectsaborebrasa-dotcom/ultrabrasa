@@ -18,9 +18,9 @@ function mercatorY(lat:number):number {
   const sin=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);
   return 0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI);
 }
-/** Camera bounds are independent of district polygons: leave room above Sapucaeira
- * and stop nearer Vivendas / Dinah Borges instead of centering the fallback rectangles. */
-export const URBAN_CITY_BOUNDS:MapBounds = {north:-16.318,south:-16.400,west:-39.62,east:-39.55};
+/** Approximate envelope of the marked urban region. Include the whole reference
+ * coverage, with margin at Sapucaeira and at the southern edge of Dinah Borges. */
+export const URBAN_CITY_BOUNDS:MapBounds = {north:-16.318,south:-16.413,west:-39.625,east:-39.545};
 export function cityMapAspectRatio(bounds:MapBounds):number {
   return Math.max(1e-6,(bounds.east-bounds.west)/360)/Math.max(1e-6,Math.abs(mercatorY(bounds.south)-mercatorY(bounds.north)));
 }
@@ -53,7 +53,7 @@ export function cityMapConstraints(bounds:MapBounds,width:number,height:number,f
   const scale=256*2**minZoom;
   const centerY=(mercatorY(bounds.north)+mercatorY(bounds.south))/2;
   const centerLng=(bounds.east+bounds.west)/2;
-  // Strict Google bounds must accommodate the fitted viewport or it zooms in and clips it.
+  // The viewport is computed at the minimum zoom, not from individual polygons.
   return {
     minZoom,
     restrictionBounds:{
@@ -74,7 +74,19 @@ export function mapBoundsContains(outer:MapBounds,inner:MapBounds):boolean {
 export function urbanNavigationOptions(bounds:MapBounds,width:number,height:number,free:boolean,fractional=true) {
   if(free)return {minZoom:0,restriction:null,scrollwheel:true};
   const {minZoom,restrictionBounds}=cityMapConstraints(bounds,width,height,fractional);
-  return {minZoom,restriction:{latLngBounds:restrictionBounds,strictBounds:true},scrollwheel:false};
+  // strictBounds can force a higher zoom to fit the restriction, cutting the city.
+  // The minimum zoom and home-center guard enforce the intended overview instead.
+  return {minZoom,restriction:{latLngBounds:restrictionBounds,strictBounds:false},scrollwheel:false};
+}
+/** Prefer the actual renderer's fit; if its reported viewport clips any side,
+ * use the conservative integer level rather than locking a cropped camera. */
+export function measuredUrbanMinimum(bounds:MapBounds,width:number,height:number,zoom:number|undefined,visible:MapBounds|null):number {
+  return typeof zoom==='number'&&Number.isFinite(zoom)&&visible&&mapBoundsContains(visible,bounds)
+    ? zoom : cityMapConstraints(bounds,width,height,false).minZoom;
+}
+/** On desktop, fit into the visible space beneath the actual toolbar/header. */
+export function urbanMapHeight(viewportHeight:number,top:number):number {
+  return Math.max(320,Math.floor(viewportHeight-Math.max(0,top)-16));
 }
 /** Only a deliberate resize at whole-city scale recenters the camera. */
 export function shouldRecenterOnResize(zoom:number|undefined,previousMin:number,free:boolean):boolean {
