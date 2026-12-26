@@ -2962,6 +2962,14 @@ export type Database = {
         Args: { delivery_id: string; new_courier_id: string }
         Returns: string
       }
+      ultrabrasa_read_operational_health_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      ultrabrasa_read_recovery_work_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       update_courier_location: {
         Args: { p_accuracy?: number; p_latitude: number; p_longitude: number }
         Returns: undefined
