@@ -3,6 +3,7 @@ import { GatewayError } from '@lovable.dev/ai-gateway';
 const LUNCH_INTEREST=/marmit|quentinh|almo[cç]o|comida|quero|pedido|pedir|card[aá]pio|hoje|entreg|delivery|frete|tele/i;
 import { botWindow,windowStart,ruleParse,recentInboundChunks,GREETING_MESSAGE,nightOpeningMessage,AFTERNOON_MESSAGES,AFTERNOON_REMINDER_MESSAGE,AFTERNOON_REMINDER_DELAY_MS,isAfternoonMenuJob,isAfternoonReminderJob,CLOSING_MESSAGE,LUNCH_CLOSED_MESSAGE,HANDOFF_MESSAGE,CONFIRM_HINT,earlyLunchMessage,earlyLunchMessages,regularLunchMessages,lunchMenuOpen,faqReply,prefersManualOrder,isCatalogOrderMessage,FIRST_CONTACT_MESSAGE,FIRST_CONTACT_REMINDER_MESSAGE,FIRST_CONTACT_REMINDER_DELAY_MS,isFirstContactJob,isFirstContactReminderJob,ORDER_CONFIRMATION_REMINDER_DELAY_MS,isOrderConfirmationReminderJob,isStoreLocationQuestion,isStoreLocationJob,STORE_LOCATION_MESSAGE,STORE_LOCATION,STORE_LOCATION_MAPS_MESSAGE,isDeliveryTimeQuestion,DELIVERY_TIME_MESSAGE,deliveryMenuFollowUp } from './whatsapp-rulebot';
 import { z } from 'zod';
+import { readPdvProducts } from './pdv-product-projection.server';
 import { businessSchema,conversationDraftSchema,missingOrderFields,followUpMessage,lunchQtyAck,summaryReady,paymentLabel,addressAck,titleAddr,deliveryAddressComplete,customerNameWithProfile } from './whatsapp-business';
 import { gateway,sendText,sendLocation,sendTyping,digits } from './whatsapp.server';
 import { ATTACHMENT_ACK, ATTACHMENT_GROUP_MS, hasRecentReply } from './whatsapp-attachments';
@@ -103,8 +104,7 @@ async function interpret(db:Admin,j:Job){
     if(!already(stockMessage))await queueJob(db,`stock-exhausted:${since}:${j.phone}`,j.phone,'text',{text:stockMessage,automatic:true,inboundId:payload.inboundId});
     return;
   }
-  const snapshot=check(await db.from('pdv_state').select('data').eq('id',1).single());
-  const products=z.object({products:z.array(z.object({id:z.string(),name:z.string(),price:z.number(),stock:z.number().nullable(),active:z.boolean()}))}).parse(snapshot.data).products;
+  const products=await readPdvProducts(db);
   const lunchP=products.find(p=>p.id===b.lunchProductId&&p.active&&p.price>0);
   const previous=conversationDraftSchema.parse(c.draft);
   const openReq=checkEmpty(await db.from('whatsapp_order_requests').select('id').eq('phone',j.phone).eq('status','awaiting_acceptance').limit(1));

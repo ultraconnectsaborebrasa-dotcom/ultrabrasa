@@ -20,7 +20,7 @@ import { ReceiptReview } from './ReceiptReview';
 import { DeliveryDeparture } from './DeliveryDeparture';
 import { CancelOrderButton } from './CancelOrderButton';
 import { ManualPaymentDialog } from './ManualPaymentDialog';
-import { openCloud } from '@/lib/pdv-cloud';
+import { refreshCloud } from '@/lib/pdv-cloud';
 import { runKitchenBulkAction } from '@/lib/kitchen-bulk';
 import { BulkDeliveryDeparture } from './BulkDeliveryDeparture';
 import { EditOpenOrderDialog } from './EditOpenOrderDialog';
@@ -87,8 +87,8 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
 
       <details><summary className="cursor-pointer text-sm font-semibold">Pagamentos recebidos e histórico</summary><SalesHistory /></details>
 
-      {paying&&<ManualPaymentDialog markReady claimedAt={paidClaims.get(paying.id)} order={{...paying,total:totals(paying,settings.serviceFeePct).total,serviceAmount:paying.serviceAmount??totals(paying,settings.serviceFeePct).service}} onEdit={admin&&canEditOpenOrder(paying)?()=>{setPaying(null);setEditingOrder(paying);}:undefined} onClose={()=>setPaying(null)} methods={settings.paymentMethods} onPaid={openCloud}/>}
-      {editingOrder&&<EditOpenOrderDialog order={editingOrder} products={products} serviceFeePct={settings.serviceFeePct} onClose={()=>setEditingOrder(null)} onSaved={()=>void openCloud()}/>}
+      {paying&&<ManualPaymentDialog markReady claimedAt={paidClaims.get(paying.id)} order={{...paying,total:totals(paying,settings.serviceFeePct).total,serviceAmount:paying.serviceAmount??totals(paying,settings.serviceFeePct).service}} onEdit={admin&&canEditOpenOrder(paying)?()=>{setPaying(null);setEditingOrder(paying);}:undefined} onClose={()=>setPaying(null)} methods={settings.paymentMethods} onPaid={refreshCloud}/>}
+      {editingOrder&&<EditOpenOrderDialog order={editingOrder} products={products} serviceFeePct={settings.serviceFeePct} onClose={()=>setEditingOrder(null)} onSaved={()=>void refreshCloud()}/>}
     </div>
   );
 }
@@ -105,7 +105,7 @@ export function KitchenView() {
     setBulkBusy(true);
     try {
       const changed = await runKitchenBulkAction('ready');
-      await openCloud();
+      await refreshCloud();
       if (changed) toast.success(`${changed} pedido(s) marcados como prontos de uma vez`);
       else toast.info('Nenhum pedido da cozinha precisava ser atualizado.');
     } catch (e) {
@@ -118,7 +118,7 @@ export function KitchenView() {
       <KitchenShiftControl />
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" disabled={bulkBusy || !orders.some(o=>o.status==='cozinha')} onClick={() => void markAllReady()}>{bulkBusy ? 'Salvando…' : `Marcar todos como prontos (${orders.filter(o=>o.status==='cozinha').length})`}</Button>
-        <BulkDeliveryDeparture count={orders.filter(o=>o.status==='pronto' && o.type==='Delivery').length} disabled={bulkBusy} onSaved={openCloud} />
+        <BulkDeliveryDeparture count={orders.filter(o=>o.status==='pronto' && o.type==='Delivery').length} disabled={bulkBusy} onSaved={refreshCloud} />
       </div>
       {!orders.length && <Empty text="Cozinha livre 🔥" />}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

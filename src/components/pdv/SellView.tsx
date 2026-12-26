@@ -17,7 +17,7 @@ import { initialOrderStatus } from '@/lib/marmita-order';
 import { autoPrintPaidReceipt } from '@/lib/pix-payment-print';
 import { shouldAutoPrintSubmittedOrder } from '@/lib/kitchen-print';
 import { submitCashierEmployeeSale } from '@/lib/cashier-sale';
-import { openCloud } from '@/lib/pdv-cloud';
+import { refreshCloud } from '@/lib/pdv-cloud';
 
 const TYPES: OrderType[] = ["Balcão", "Mesa", "Retirada", "Delivery"];
 
@@ -89,7 +89,7 @@ export function SellView({ admin = false, onDelivery }: { admin?: boolean; onDel
         items: draft.items.map(item => ({ productId: item.productId, qty: item.qty, note: item.note })),
       };
       const created = await submitCashierEmployeeSale(request, person, entryId);
-      await openCloud();
+      await refreshCloud();
       const saved = getState().orders.find(order => order.id === created.id || order.number === created.number);
       replaceState({ ...getState(), draft: emptyDraft() });
       setPay(false);
