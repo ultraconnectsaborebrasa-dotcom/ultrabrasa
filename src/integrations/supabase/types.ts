@@ -738,6 +738,25 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_district_config: {
+        Row: {
+          districts: NonNullable<Json>
+          id: number
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          districts: NonNullable<Json>
+          id: number
+          revision?: number
+        }
+        Update: {
+          districts?: NonNullable<Json>
+          id?: number
+          revision?: number
+        }
+        Relationships: []
+      }
       delivery_operation_settings: {
         Row: {
           base_address: string
@@ -2457,6 +2476,10 @@ export type Database = {
         Args: { p_code_hash: string }
         Returns: undefined
       }
+      delivery_district_neighborhood_key: {
+        Args: { value: string }
+        Returns: string
+      }
       delivery_marmita_quantity: {
         Args: { p_order_id: string }
         Returns: number
@@ -2673,6 +2696,10 @@ export type Database = {
       }
       read_courier_settlement: { Args: { p_day?: string }; Returns: Json }
       read_delivery_board: { Args: Record<PropertyKey, never>; Returns: Json }
+      read_delivery_district_config: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       read_delivery_operational_report: {
         Args: { p_from: string; p_to: string }
         Returns: Json
@@ -2782,6 +2809,10 @@ export type Database = {
           courier_phone?: string
         }
         Returns: string
+      }
+      save_delivery_district_config: {
+        Args: { p_districts: Json; p_revision: number }
+        Returns: Json
       }
       save_delivery_operating_hours: {
         Args: { p_days: number[]; p_end: string; p_start: string }
