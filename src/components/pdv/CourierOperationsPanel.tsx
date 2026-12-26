@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { OrderContactInfo } from './OrderContactInfo';
-import { Boxes, Clock3, Crosshair, Eye, EyeOff, LocateFixed, MapPin, Motorbike, Navigation, PackageCheck, PackagePlus, Pencil, Radio, Route as RouteIcon, Users } from 'lucide-react';
+import { Boxes, Clock3, Eye, EyeOff, LocateFixed, MapPin, Motorbike, Navigation, PackageCheck, PackagePlus, Pencil, Radio, Route as RouteIcon, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -221,11 +221,11 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
 
   if (!canReadCourierOperations({ admin, manager, courier })) return <section className="rounded-xl border bg-card p-4"><div className="flex items-start gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><MapPin size={20} /></div><div><h2 className="font-semibold">Rotas do Caixa</h2><p className="mt-1 text-sm text-muted-foreground">As paradas e o status Em rota estão abaixo. O mapa de GPS e o ponto da equipe ficam disponíveis no acesso do Administrador.</p></div></div></section>;
 
-  return <section className="space-y-4 rounded-xl border bg-card p-3 sm:p-4">
-    <div className="flex flex-wrap items-center gap-3">
+  return <section className="space-y-3 rounded-2xl border bg-background/40 p-2 sm:p-3">
+    <div className="flex flex-wrap items-center gap-2 border-b pb-2">
       <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">Operação em tempo real</h2></div>
       <div className="flex w-full items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-xs font-medium sm:w-auto"><span className={`size-2 rounded-full ${liveLocations.length ? 'bg-success' : 'bg-warning'}`} />{liveLocations.length ? `${liveLocations.length} motoboy(s) ao vivo` : 'Nenhum GPS ao vivo agora'}</div>
-      {operations.base && <span className="w-full text-xs text-muted-foreground">Base: {operations.base.base_address}</span>}
+      {operations.base && <span className="hidden max-w-70 truncate text-xs text-muted-foreground xl:inline" title={operations.base.base_address}>Base: {operations.base.base_address}</span>}
     </div>
 
     <div className="hidden grid-cols-2 gap-2 sm:grid-cols-3">
@@ -236,11 +236,11 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     {courier && ownCourier && <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3"><span className="text-sm"><b>Minha disponibilidade</b><span className="block text-xs text-muted-foreground">Somente disponível recebe novas sugestões.</span></span><select aria-label="Minha disponibilidade" className="field w-auto" value={ownCourier.operational_status ?? 'available'} disabled={ownCourier.open_shift === false} onChange={event => void saveAvailability(ownCourier.id, event.target.value as 'available' | 'unavailable' | 'returning')}><option value="available">Disponível</option><option value="unavailable">Indisponível</option><option value="returning">Voltando à base</option></select></div>{showMarmitas && <CourierStockSummary driver={ownCourier} deliveries={deliveries} />}</div>}
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Carregando operação…</p> : <>
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(270px,29fr)_minmax(0,71fr)]"><aside className="min-w-0 space-y-3 lg:max-h-[max(680px,calc(100dvh-130px))] lg:overflow-y-auto lg:pr-1">
+      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(300px,30fr)_minmax(0,70fr)]"><aside className="min-w-0 space-y-3 lg:max-h-[max(720px,calc(100dvh-105px))] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
       {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onEditAddress={onEditAddress} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
-      {canManage && <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 font-semibold"><Users size={18} /> Entregadores</h3><p className="text-xs text-muted-foreground">Somente quem está disponível aparece para localização, carga e novas designações.</p></div>{unavailableCourierCount > 0 && <Button size="sm" variant="outline" aria-pressed={showUnavailable} onClick={() => setShowUnavailable(current => !current)}>{showUnavailable ? <EyeOff size={15} /> : <Eye size={15} />}{showUnavailable ? 'Ocultar indisponíveis' : `Mostrar indisponíveis · ${unavailableCourierCount}`}</Button>}</div>
+      {canManage && <div className="space-y-3 rounded-xl border bg-card p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-base font-bold"><Motorbike size={19} className="text-primary"/> Entregadores <span className="text-sm text-muted-foreground">({visibleCouriers.length})</span></h3>{unavailableCourierCount > 0 && <Button size="sm" variant="outline" aria-pressed={showUnavailable} onClick={() => setShowUnavailable(current => !current)}>{showUnavailable ? <EyeOff size={15} /> : <Eye size={15} />}{showUnavailable ? 'Ocultar indisponíveis' : `Mostrar indisponíveis · ${unavailableCourierCount}`}</Button>}</div>
         <div className="grid gap-2">
           {visibleCouriers.map(driver => {
             const location = operations.locations.find(item => item.courier_id === driver.id);
@@ -253,11 +253,11 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
             const selected = expandedCourier === driver.id;
             const ids=queued.map(d=>d.id);
             const color=courierMapColor(driver.id);
-            return <article key={driver.id} className={`space-y-3 rounded-xl border bg-background p-4 ${selected ? 'border-primary ring-1 ring-primary' : ''}`} style={{borderLeftColor:color,borderLeftWidth:4}}>
+            return <article key={driver.id} className={`space-y-3 rounded-xl border bg-background/70 p-3 transition-colors hover:border-primary/50 ${selected ? 'border-primary ring-1 ring-primary' : ''}`} style={{borderLeftColor:color,borderLeftWidth:4}}>
               <button type="button" aria-expanded={selected} className="flex w-full items-start gap-2 text-left" onClick={()=>setExpandedCourier(selected?null:driver.id)}>
-                <div className="flex items-center gap-1 rounded-lg p-2 font-bold text-[#101316]" style={{backgroundColor:color}}><Motorbike size={20} />{driver.name.trim().charAt(0).toUpperCase()}</div>
+                <div className="flex shrink-0 items-center gap-1 rounded-xl p-2 font-bold text-[#101316]" style={{backgroundColor:color}}><Motorbike size={20} />{driver.name.trim().charAt(0).toUpperCase()}</div>
                 <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b>{driver.name}</b><span className={`rounded-full px-2 py-0.5 text-[10px] ${driver.operational_status === 'returning' ? 'bg-warning/10 text-warning' : (driver.operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{driver.operational_status === 'returning' ? 'Voltando à base' : (driver.operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><p className={`mt-1 flex items-center gap-1 text-xs ${location && !stale ? 'text-success' : 'text-muted-foreground'}`}><span className={`size-2 rounded-full ${location && !stale ? 'bg-success' : 'bg-muted-foreground'}`} />{location ? `${stale ? 'Sem atualização recente' : 'Ao vivo'} · ${clockTime(location.located_at)} · ${Math.round(location.accuracy_meters)} m` : 'Localização não compartilhada'}</p></div>
-                <span className="shrink-0 text-right text-xs font-semibold">{assigned.filter(d=>d.status!=="Em rota").length} pend. · {assigned.filter(d=>d.status==="Em rota").length} em rota {selected?"▴":"▾"}</span>
+                <span className="shrink-0 border-l pl-2 text-right text-xs font-semibold"><span className="block text-sm tabular-nums">{assigned.length} {selected?"▴":"▾"}</span><span className="text-muted-foreground">{assigned.filter(d=>d.status==="Em rota").length} em rota</span></span>
               </button>
               {selected&&<>
               {showMarmitas && (stock.remaining === null ? <div className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Nenhuma carga registrada. Informe quantas marmitas ele levou.</div> : <div className="grid grid-cols-3 gap-2 text-center">
@@ -309,12 +309,11 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
       </div>}
 
 </aside><div className="min-w-0 space-y-2">
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={focus.type === 'all' ? 'default' : 'outline'} disabled={editingContours||Boolean(locationDraft)} onClick={() => focusMap('all')}><Crosshair size={15} />Cidade inteira</Button>
+      {(focus.type==='courier'||focus.type==='delivery')&&<div className="flex flex-wrap gap-2">
         {focus.type === 'courier' && <span className="inline-flex items-center rounded-full bg-primary/10 px-3 text-xs font-medium text-primary">Localizando {couriers.find(driver => driver.id === focus.courierId)?.name ?? 'motoboy'} </span>}
         {focus.type === 'delivery' && <span className="inline-flex items-center rounded-full bg-primary/10 px-3 text-xs font-medium text-primary">Entrega #{activeDeliveries.find(delivery => delivery.id === focus.deliveryId)?.number ?? ''} em destaque</span>}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+      </div>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-card/70 px-3 py-1.5 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5"><MapPin size={14} className="text-success" />Base</span>
         <span className="inline-flex items-center gap-1.5"><Motorbike size={16} className="text-primary" />Motoboy</span>
         <span className="inline-flex items-center gap-1.5"><PackageCheck size={14} className="text-ember" />Pedido para designar</span>
@@ -343,7 +342,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
         <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-primary">Pedido selecionado</p><h3 className="mt-1 break-words font-bold">#{selectedDelivery.number} · {selectedDelivery.customer}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{addressText(selectedDelivery.address)}</p><p className="mt-1 text-xs">{selectedDelivery.courier_id ? `Com ${couriers.find(driver => driver.id === selectedDelivery.courier_id)?.name ?? 'motoboy'}` : 'Aguardando designação'} · {selectedDelivery.status}</p></div>
         <div className="flex flex-wrap items-center gap-2">{canManage && onRelease && <ReleaseDeliveryControl delivery={selectedDelivery} busy={busy} onRelease={onRelease} />}{canManage&&onEditAddress&&<Button size="sm" variant="outline" onClick={()=>onEditAddress(selectedDelivery)}>Editar endereço</Button>}{canManage && canCorrectDeliveryMapPin(selectedDelivery) && <Button size="sm" variant="outline" onClick={() => beginLocationEdit(selectedDelivery)}><Pencil size={14} />Marcar no mapa</Button>}</div>
       </div>}
-      {!liveLocations.length && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Para ver uma moto se movendo, o entregador precisa bater a entrada, ativar a localização no celular e manter a página aberta. Posições antigas são identificadas como última posição, não ao vivo.</p>}
+      {!liveLocations.length && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Sem GPS ao vivo. A última posição conhecida permanece identificada; o entregador precisa estar em turno com GPS ativo.</p>}
 
 </div></div>
       {courier && <DeliveryOperationsReport courier />}

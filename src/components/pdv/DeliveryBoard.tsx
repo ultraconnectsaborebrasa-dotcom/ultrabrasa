@@ -123,13 +123,13 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
  if(courier)return <><CourierDeliveryExperience onReorder={reorderRoute} deliveries={data.deliveries} routes={data.routes} couriers={data.couriers} marmitaProducts={data.marmita_products} busy={busy} loading={query.isPending} refreshing={query.isFetching} error={query.error?.message??''} onRefresh={()=>void query.refetch()} onStart={id=>void action(()=>supabase.rpc('start_delivery_route',{route_id:id}),'Entrega iniciada. Boa entrega!')} onArrived={id=>void action(()=>supabase.rpc('mark_courier_arrival',{delivery_id:id}),'Chegada confirmada.')} onReceivePayment={orderId=>setPaymentOrder(orderId)} onDeliver={(id,answer)=>action(()=>supabase.rpc('complete_courier_delivery',{p_delivery_id:id,p_receipt_answer:answer}),'Entrega concluída com resposta de recebimento registrada.')} onProblem={(id,text)=>action(()=>supabase.rpc('update_delivery_status',{delivery_id:id,new_status:'',issue:text}),'Problema enviado para a loja.')} />{paymentOrder&&<DeliveryPaymentDialog courier orderId={paymentOrder} onClose={()=>setPaymentOrder(null)}/>}</>;
  const summary=routeTotals(visible);
  return <section className={full?"fixed inset-0 z-40 overflow-auto bg-background p-3":"space-y-3"}>
- <div className="flex flex-wrap items-center gap-2 pb-2"><h2 className="mr-auto text-xl font-bold">Central de entregas</h2>
+ <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3"><h2 className="mr-auto whitespace-nowrap text-xl font-bold tracking-tight">Central de entregas</h2>
  <div className="grid grid-cols-2 gap-2 sm:flex">{[
  ['Disponíveis',pending.filter(d=>!d.route_id&&d.status==='Pronto para entrega').length,'text-success'],
- ['Em rota',pending.filter(d=>d.status==='Em rota').length,'text-primary'],
+ ['Em rota',pending.filter(d=>d.status==='Em rota').length,'text-blue-400'],
  ['Aguardando',pending.filter(d=>d.status==='Aguardando preparo').length,'text-warning'],
  ['Atrasados',pending.filter(d=>isLateDelivery(d,late)).length,'text-destructive']
- ].map(([label,count,color])=><div key={label} className="min-w-24 rounded-lg border bg-card px-3 py-1.5"><span className={'block text-xs '+color}>{label}</span><b className="text-lg">{count}</b></div>)}</div>
+ ].map(([label,count,color])=><div key={label} className="min-w-24 rounded-lg border bg-background/60 px-3 py-1.5"><span className="flex items-center gap-1.5 text-xs font-medium"><span className={'size-2 rounded-full bg-current '+color}/>{label}</span><b className="block text-xl leading-tight tabular-nums">{count}</b></div>)}</div>
  <Button variant="outline" size="sm" onClick={()=>setSearchOpen(v=>!v)}><Search size={16}/>Buscar entrega</Button>
  <Button variant="outline" size="icon" aria-label="Atualizar" disabled={query.isFetching} onClick={()=>void query.refetch()}><RefreshCw size={16}/></Button>
  <Button variant="outline" size="icon" aria-label={full?'Sair da tela cheia':'Tela cheia'} onClick={()=>setFull(v=>!v)}><Maximize size={16}/></Button>

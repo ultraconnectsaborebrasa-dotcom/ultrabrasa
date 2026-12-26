@@ -96,12 +96,12 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
       .catch(error => toast.error(error instanceof Error ? error.message : 'Falha ao imprimir a rota.'));
   }
 
-  return <div className="space-y-5">
+  return <div className="space-y-3">
     {admin && <div className="hidden flex gap-2 rounded-xl border bg-card p-2" aria-label="Áreas de Rotas"><Button variant={section === 'routes' ? 'default' : 'ghost'} onClick={() => setSection('routes')}><RouteIcon size={16} />Entregas e mapa</Button><Button variant={section === 'payments' ? 'default' : 'ghost'} onClick={() => setSection('payments')}><CircleDollarSign size={16} />Pagamentos e pontos</Button></div>}
     {admin && section === 'payments' ? <CourierMonthlyPayments couriers={couriers} /> : <>
 
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
-      <div><h3 className="flex items-center gap-2 font-bold"><Map size={20} className="text-primary" />Mapa e designação</h3><p className="mt-1 text-xs text-muted-foreground">Selecione as entregas, escolha o motoboy e acompanhe a saída.</p></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
+      <div><h3 className="flex items-center gap-2 font-bold"><Map size={20} className="text-primary" />Mapa e designação</h3> </div>
       <Button variant="outline" size="sm" onClick={() => setMapOpen(open => !open)}>{mapOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{mapOpen ? 'Recolher mapa' : 'Abrir mapa e equipe'}</Button>
     </div>
     {(mapOpen||showRouteTools||showShiftTools) && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} onRelease={onRelease} onReorder={onReorder} showRouteTools={showRouteTools} showShiftTools={showShiftTools} onCloseShiftTools={onCloseShiftTools} onEditAddress={onEditAddress} />}
