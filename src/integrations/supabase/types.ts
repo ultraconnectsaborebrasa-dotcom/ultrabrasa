@@ -2458,6 +2458,11 @@ export type Database = {
         Args: { p_order_id: string }
         Returns: number
       }
+      delivery_qr_has_observation: {
+        Args: { p_note: string }
+        Returns: boolean
+      }
+      delivery_qr_special_marmita: { Args: { p_order: Json }; Returns: boolean }
       delivery_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       depart_delivery: {
         Args: { _courier?: string; _order: string }
@@ -2718,6 +2723,14 @@ export type Database = {
       }
       release_delivery_assignment: {
         Args: { p_delivery_id: string; p_expected_courier_id: string }
+        Returns: undefined
+      }
+      reorder_delivery_route: {
+        Args: {
+          p_expected_order: string[]
+          p_new_order: string[]
+          p_route_id: string
+        }
         Returns: undefined
       }
       report_delivery_customer_paid: {

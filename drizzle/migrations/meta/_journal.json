@@ -1478,6 +1478,13 @@
       "when": 1798213107470,
       "tag": "0210_marmita_with_soft_drink_delivery_qr",
       "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1798247379956,
+      "tag": "0211_apply_pending_delivery_migrations_marker",
+      "breakpoints": true
     }
   ]
 }
