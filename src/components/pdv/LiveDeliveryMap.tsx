@@ -1,6 +1,6 @@
 import { appendContourPoint, canSaveContours, changeDistrictContour, undoContourPoint } from '@/lib/district-contour-edit';
 import { DEFAULT_DISTRICTS, neighborhoodKey, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
-import { boundsForMapPoints, coverageBounds, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
+import { boundsForMapPoints, cityMapConstraints, coverageBounds, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
 import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
 import { courierMapColor } from '@/lib/courier-map-color';
 import { toast } from 'sonner';
@@ -125,6 +125,22 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
     }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o mapa.'); });
     return () => { active = false; infoWindow.current?.close();infoWindow.current=null;infoKey.current=null;markers.current.forEach(entry=>{window.google?.maps.event.clearInstanceListeners(entry.marker);entry.marker.setMap(null);});markers.current.clear();line.current?.setMap(null);line.current=null;routeLineKey.current='';map.current=null; };
   }, [base?.id, base?.base_latitude, base?.base_longitude]);
+
+  useEffect(()=>{
+    if(!api||!map.current||!base||!container.current)return;
+    const bounds=coverageBounds(config.districts,{lat:base.base_latitude,lng:base.base_longitude});
+    if(!bounds)return;
+    const apply=()=>{
+      if(!map.current||!container.current)return;
+      const {restrictionBounds,minZoom}=cityMapConstraints(bounds,container.current.clientWidth,container.current.clientHeight);
+      map.current.setOptions({minZoom,restriction:{latLngBounds:restrictionBounds,strictBounds:true}});
+    };
+    apply();
+    if(typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(apply);
+    observer.observe(container.current);
+    return()=>observer.disconnect();
+  },[api,mapVersion,config.districts,base?.base_latitude,base?.base_longitude]);
 
   useEffect(()=>{onContourEditingChange?.(Boolean(contourDraft));return()=>onContourEditingChange?.(false);},[Boolean(contourDraft),onContourEditingChange]);
   function snapshotDraft(){

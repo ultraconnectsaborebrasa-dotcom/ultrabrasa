@@ -14,6 +14,48 @@ export function coverageBounds(districts:readonly DeliveryDistrict[],base?:Distr
   if(base&&validMapPoint(base))points.push(base);
   return boundsForMapPoints(points);
 }
+function mercatorY(lat:number):number {
+  const sin=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);
+  return 0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI);
+}
+/** Small margin around the urban footprint so pins on the border stay clickable. */
+export function expandMapBounds(bounds:MapBounds,ratio=0.08,minPad=0.004):MapBounds {
+  const latPad=Math.max((bounds.north-bounds.south)*ratio,minPad);
+  const lngPad=Math.max((bounds.east-bounds.west)*ratio,minPad);
+  return {
+    north:Math.min(85,bounds.north+latPad),
+    south:Math.max(-85,bounds.south-latPad),
+    east:Math.min(180,bounds.east+lngPad),
+    west:Math.max(-180,bounds.west-lngPad),
+  };
+}
+/** Locks pan and minimum zoom to the city area (with small edge margin),
+ * matching the viewport aspect ratio so wide screens still show the full city. */
+export function cityMapConstraints(bounds:MapBounds,width:number,height:number):{restrictionBounds:MapBounds;minZoom:number} {
+  const padded=expandMapBounds(bounds);
+  const w=Math.max(200,width||400),h=Math.max(200,height||460);
+  const pad=urbanFitPadding(w,h);
+  const usableW=Math.max(120,w-pad*2),usableH=Math.max(120,h-pad*2);
+  const latFrac=Math.max(1e-6,Math.abs(mercatorY(padded.south)-mercatorY(padded.north)));
+  const lngFrac=Math.max(1e-6,(padded.east-padded.west)/360);
+  const zoomLat=Math.log2(usableH/(256*latFrac));
+  const zoomLng=Math.log2(usableW/(256*lngFrac));
+  const fitZoom=Math.max(11,Math.min(16,Math.min(zoomLat,zoomLng)));
+  const visLngSpan=(w*360)/(256*Math.pow(2,fitZoom));
+  const visLatSpan=Math.max(padded.north-padded.south,(h/w)*visLngSpan*Math.cos(((padded.north+padded.south)/2)*Math.PI/180));
+  const midLat=(padded.north+padded.south)/2,midLng=(padded.east+padded.west)/2;
+  const halfLat=Math.max((padded.north-padded.south)/2,visLatSpan/2);
+  const halfLng=Math.max((padded.east-padded.west)/2,visLngSpan/2);
+  return {
+    minZoom:Number(Math.max(11,fitZoom-0.05).toFixed(2)),
+    restrictionBounds:{
+      north:Math.min(85,midLat+halfLat),
+      south:Math.max(-85,midLat-halfLat),
+      east:Math.min(180,midLng+halfLng),
+      west:Math.max(-180,midLng-halfLng),
+    },
+  };
+}
 function pointOnEdge(p:DistrictPoint,a:DistrictPoint,b:DistrictPoint):boolean{
   const cross=(p.lng-a.lng)*(b.lat-a.lat)-(p.lat-a.lat)*(b.lng-a.lng);
   return Math.abs(cross)<1e-10&&p.lat>=Math.min(a.lat,b.lat)-1e-9&&p.lat<=Math.max(a.lat,b.lat)+1e-9&&p.lng>=Math.min(a.lng,b.lng)-1e-9&&p.lng<=Math.max(a.lng,b.lng)+1e-9;
