@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderAlertFromRequest, newOrderRequests, shouldPlayReminderSound, pruneAcked, newReceipts } from '@/lib/whatsapp-alerts';
+import { orderAlertFromRequest, newOrderRequests, shouldPlayReminderSound, pruneAcked, newReceipts, newAlertsSince } from '@/lib/whatsapp-alerts';
 
 const row = { id: 'r1', phone: '5573999999999', created_at: '2026-11-03T12:00:00Z', quoted_total: 45.8, public_code: 'C1005', order_number: null, request: { type: 'Delivery', items: [{ productId: 'p1', qty: 2, note: 'sem cebola' }, { productId: 'p2', qty: 1 }], delivery: { paymentMethod: 'Pix' } } };
 
@@ -30,6 +30,13 @@ describe('Alerta de pedido confirmado', () => {
   });
   it('esquece reconhecimentos de pedidos que saíram da fila', () => {
     expect([...pruneAcked(new Set(['a', 'b', 'c']), new Set(['b']))]).toEqual(['b']);
+  });
+  it('recupera novos alertas após falha inicial sem tocar novamente registros históricos',()=>{
+    const started=Date.parse('2026-12-26T12:00:00Z');
+    const old={id:'old',at:'2026-12-26T11:59:59Z'},fresh={id:'new',at:'2026-12-26T12:00:02Z'};
+    expect(newAlertsSince(new Set(),[old,fresh],false,started,r=>r.at)).toEqual([fresh]);
+    expect(newAlertsSince(new Set(['old','new']),[old,fresh],true,started,r=>r.at)).toEqual([]);
+    expect(newAlertsSince(new Set(['old']),[old,fresh],true,started,r=>r.at)).toEqual([fresh]);
   });
   it('detecta somente comprovantes ainda não vistos', () => {
     const seen = new Set(['x']);
