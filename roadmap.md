@@ -847,3 +847,7 @@
 - [x] Compactar cartões mantendo distrito, endereço, horários, avisos e ações.
 - [x] Colocar mapa acima dos controles e informações.
 - [x] Treze testes passaram; computador e celular conferidos com distrito e contato visíveis, mapa acima dos controles e sem alterar dados reais. Checagem sem erros.
+
+## Rolagem livre em Rotas
+- [x] Retirar rolagens internas da coluna e das entregas de cada motoboy; usar a rolagem normal da página sem espaço inferior reservado.
+- [x] Notebook e celular: rodinha sobre pedidos move a página, histórico no fim acessível e sem faixa inferior reservada; mapa manteve 438 × 432 px no notebook. 32 testes passaram e checagem sem erros.
