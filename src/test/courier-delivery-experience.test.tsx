@@ -47,6 +47,19 @@ describe('aplicativo de entregas do motoboy', () => {
     await waitFor(() => expect(onDeliver).toHaveBeenCalledWith('b', 'payment_recorded'));
   });
 
+  it('seleciona a próxima parada aberta quando a anterior aparece como concluída no servidor', () => {
+    const onDeliver = vi.fn();
+    const props = { routes:[route], couriers:[], busy:false, loading:false, refreshing:false, error:'', onRefresh:vi.fn(), onStart:vi.fn(), onDeliver, onProblem:vi.fn(async () => true) };
+    const a = delivery('a', 1, 'Em rota');
+    const b = delivery('b', 2, 'Em rota');
+    const { rerender } = render(<CourierDeliveryExperience {...props} deliveries={[a,b]}/>);
+    fireEvent.click(screen.getByRole('button',{name:/#101 · Cliente a/}));
+    rerender(<CourierDeliveryExperience {...props} deliveries={[{...a,status:'Entregue'},b]}/>);
+    expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByRole('heading',{name:'Cliente b'})).toBeVisible();
+    expect(onDeliver).not.toHaveBeenCalled();
+  });
+
   it('confirma chegada sem concluir a entrega', () => {
     const onArrived = vi.fn();
     render(<CourierDeliveryExperience deliveries={[delivery('a', 1, 'Em rota')]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onArrived={onArrived} onDeliver={vi.fn()} onProblem={vi.fn(async () => true)} />);
