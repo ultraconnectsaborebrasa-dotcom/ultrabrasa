@@ -40,17 +40,19 @@ export function CourierQrScanner({ onAssigned }: { onAssigned: () => void }) {
     if (!open) return;
     let cancelled = false;
     let stop: (() => void) | undefined;
+    let cameraElement: HTMLVideoElement | null = null;
     const closeCamera = () => {
-      stop?.();
-      const stream = video.current?.srcObject;
+      try { stop?.(); } catch { /* Still release the camera stream. */ }
+      const stream = cameraElement?.srcObject;
       if (typeof MediaStream !== 'undefined' && stream instanceof MediaStream) stream.getTracks().forEach(track => track.stop());
     };
     async function start() {
       try {
         const { BrowserQRCodeReader } = await import('@zxing/browser');
         if (cancelled || !video.current) return;
+        cameraElement = video.current;
         const reader = new BrowserQRCodeReader();
-        const controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } }, audio: false }, video.current, (decoded) => {
+        const controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } }, audio: false }, cameraElement, (decoded) => {
           if (!decoded || cancelled || lock.current) return;
           const token = deliveryQrToken(decoded.getText());
           if (!token) { setError('Este QR code não é de uma comanda de entrega.'); return; }
@@ -90,7 +92,8 @@ export function CourierQrScanner({ onAssigned }: { onAssigned: () => void }) {
         stop = () => controls.stop();
         if (cancelled) closeCamera();
       } catch {
-        if (!cancelled) setError('Não foi possível abrir a câmera. Autorize o acesso nas configurações do celular. No aplicativo antigo, use o site pelo Chrome.');
+        closeCamera();
+        if (!cancelled) setError('Não foi possível abrir a câmera. Autorize Câmera nas permissões do aplicativo, feche este leitor e abra novamente. Em versões antigas do APK, atualize para a V10 ou use o site pelo Chrome.');
       }
     }
     void start();
@@ -107,13 +110,13 @@ export function CourierQrScanner({ onAssigned }: { onAssigned: () => void }) {
     <Button className="h-16 w-full rounded-xl text-lg font-bold" onClick={openScanner}><ScanLine size={24} />Ler QR code da comanda</Button>
     <Dialog open={open} onOpenChange={value => { if (!lock.current) setOpen(value); }}>
       <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
-        <DialogTitle>Ler comanda da noite</DialogTitle>
+        <DialogTitle>Ler QR Code da comanda</DialogTitle>
         <DialogDescription>Leia as comandas uma após a outra. A leitura designa a entrega, sem dar baixa no pagamento.</DialogDescription>
         <video ref={video} autoPlay muted playsInline aria-label="Câmera para ler comanda" className="aspect-[4/3] w-full rounded-xl bg-muted object-cover" />
         <div className="rounded-xl border bg-muted/40 p-3">
           <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 size={18} className="text-success" /> {checked.length} {checked.length === 1 ? 'comanda conferida' : 'comandas conferidas'}</p>
           {checked.length > 0 && <ul aria-label="Comandas conferidas" className="mt-2 max-h-32 space-y-1 overflow-y-auto">
-            {checked.map((order, index) => <li key={index} className="flex items-center justify-between gap-2 text-sm"><b>#{order.number}</b><span className="text-success">{order.alreadyAssigned ? 'Já designado' : 'Adicionado à rota'}</span></li>)}
+            {checked.map((order, index) => <li key={index} className="flex items-center justify-between gap-2 text-sm"><b>#{order.number}</b><span className="text-success">{order.alreadyAssigned ? 'Já designado' : 'Adicionado às entregas'}</span></li>)}
           </ul>}
         </div>
         {reading && <p role="status">Designando entrega…</p>}
