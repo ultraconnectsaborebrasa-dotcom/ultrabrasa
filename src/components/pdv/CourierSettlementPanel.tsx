@@ -33,7 +33,7 @@ export function CourierSettlementPanel({ admin = false, courier = false, onPaid 
       const { data, error } = await supabase.rpc('read_courier_settlement', { p_day: admin ? date : saoPauloDay() });
       if (error) throw new Error(error.message);
       return data as unknown as CourierSettlementRow[];
-    }, refetchInterval: 5000,
+    }, refetchInterval: 15000, refetchIntervalInBackground: false,
   });
   const rows = query.data ?? [];
   const currentReceivableShift = receivableShift ?? rows.find(row => row.shift_id && !row.shift_closed_at)?.shift_code ?? (rows.some(row => row.shift_code === 'night') ? 'night' : 'morning');

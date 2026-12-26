@@ -28,7 +28,7 @@ export function ReceiptReview({orderId,viewOnly}:{orderId?:string;viewOnly?:bool
   if(page>0&&!r.data.length){setPage(n=>Math.max(0,n-1));return;}
   setRows(r.data);
  }
- useEffect(()=>{setRows([]);setTotal(0);const stop=startVisiblePolling(load,4000);return()=>{request.current++;stop();};},[scope]);
+ useEffect(()=>{setRows([]);setTotal(0);const stop=startVisiblePolling(load,orderId||filter==='pending'||filter==='review'||filter==='unverified'?4000:30000);return()=>{request.current++;stop();};},[scope]);
  async function review(r:Receipt,confirm:boolean){const reason=confirm?'Recebimento bancário conferido manualmente pela equipe':await promptAction('Motivo obrigatório: por que o pagamento não foi localizado?');if(!reason?.trim())return;setBusy(true);try{const result=await supabase.rpc('review_payment_receipt',{_id:r.id,_confirm:confirm,_reason:reason});if(result.error)throw result.error;toast.success(confirm?'Recebimento confirmado pela equipe':'Baixa corrigida; pagamento pendente');await load();}catch(e){toast.error(e instanceof Error?e.message:'Falha na conferência');}finally{setBusy(false);}}
  async function confirmPay(r:Receipt){
   if(busy)return;

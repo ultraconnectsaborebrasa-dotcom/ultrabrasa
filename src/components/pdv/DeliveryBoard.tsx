@@ -68,7 +68,7 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
    if(!['PGRST202','42883'].includes(scoped.error.code))throw new Error(scoped.error.message);
   }
   const {data,error}=await supabase.rpc('read_delivery_board');if(error)throw new Error(error.message);return data as unknown as Board;
- },placeholderData:(previous,previousQuery)=>previousQuery?.queryKey.slice(2).join() === [admin,manager,courier].join()?previous:undefined,refetchInterval:5000,refetchIntervalInBackground:false});
+ },placeholderData:(previous,previousQuery)=>previousQuery?.queryKey.slice(2).join() === [admin,manager,courier].join()?previous:undefined,refetchInterval:!courier&&view==='history'?15000:5000,refetchIntervalInBackground:false});
  const data=query.data??{deliveries:[],routes:[],couriers:[],marmita_products:[]};
  const [zone,setZone]=useState('');const [filters,setFilters]=useState(false);const [catalog,setCatalog]=useState(false);
  const [q,setQ]=useState('');const [date,setDate]=useState(today);const [borough,setBorough]=useState('');const [status,setStatus]=useState('');const [driver,setDriver]=useState('');const [selected,setSelected]=useState<string[]>([]);const [busy,setBusy]=useState(false);const [late,setLate]=useState(45);
