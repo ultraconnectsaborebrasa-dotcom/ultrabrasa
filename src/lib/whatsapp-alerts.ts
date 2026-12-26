@@ -29,6 +29,8 @@ export function orderAlertFromRequest(r:RequestRow,name:string|null):OrderAlert{
 }
 export function newOrderRequests<T extends {id:string}>(seen:Set<string>,rows:T[]):T[]{return rows.filter(r=>!seen.has(r.id));}
 export function newReceipts<T extends {id:string}>(seen:Set<string>,rows:T[]):T[]{return rows.filter(r=>!seen.has(r.id));}
+// A failed first read must not turn historical rows into new notifications.
+export function newAlertsSince<T extends {id:string}>(seen:Set<string>,rows:T[],initialized:boolean,startedAt:number,at:(row:T)=>string):T[]{return rows.filter(r=>!seen.has(r.id)&&(initialized||Date.parse(at(r))>=startedAt));}
 export function playWhatsAppSound(kind:'new'|'message'|'order'|'receipt'='new'){
  if(!enabled||!audio||volume<=0)return;
  if(kind==='order'){scheduleNotificationTones(audio,ORDER_ALARM_TONES,volume);return;}
@@ -58,7 +60,7 @@ export async function refreshWhatsAppConversations():Promise<boolean>{
   if(!pending.error){
    const rows=pending.data as RequestRow[];
    const alerts=rows.map(x=>orderAlertFromRequest(x,nameOf(x.phone))).filter(a=>!acked.has(a.id)).sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
-   const newAlerts=newOrderRequests(seenOrders,alerts).filter(a=>orderBaseline||Date.parse(a.createdAt)>=mountedAt);
+   const newAlerts=newAlertsSince(seenOrders,alerts,orderBaseline,mountedAt,a=>a.createdAt);
    rows.forEach(row=>seenOrders.add(row.id));orderBaseline=true;
    orderAlerts=stableRefresh(orderAlerts,alerts);pendingOrders=rows.length;
    const first=newAlerts.at(-1);
@@ -67,7 +69,7 @@ export async function refreshWhatsAppConversations():Promise<boolean>{
 
   if(!receipts.error){
    const rows=receipts.data.map(r=>({...r,recognized:(r.evidence as {isPixReceipt?:boolean})?.isPixReceipt===true}));
-   {const freshOnes=newReceipts(seenReceipts,rows).filter(x=>receiptBaseline||Date.parse(x.received_at)>=mountedAt);for(const x of freshOnes){seenReceipts.add(x.id);playWhatsAppSound('receipt');const label=x.recognized?'Comprovante recebido — conferir':'Arquivo recebido — verificar';window.dispatchEvent(new CustomEvent('whatsapp-arrival',{detail:{phone:x.phone,name:nameOf(x.phone),kind:'receipt',last_message:label}}));notify(label+': '+(nameOf(x.phone)||`+${x.phone}`),'Confira o arquivo no Caixa',`wa-receipt-${x.id}`,x.phone);}}
+   {const freshOnes=newAlertsSince(seenReceipts,rows,receiptBaseline,mountedAt,x=>x.received_at);for(const x of freshOnes){seenReceipts.add(x.id);playWhatsAppSound('receipt');const label=x.recognized?'Comprovante recebido — conferir':'Arquivo recebido — verificar';window.dispatchEvent(new CustomEvent('whatsapp-arrival',{detail:{phone:x.phone,name:nameOf(x.phone),kind:'receipt',last_message:label}}));notify(label+': '+(nameOf(x.phone)||`+${x.phone}`),'Confira o arquivo no Caixa',`wa-receipt-${x.id}`,x.phone);}}
    rows.forEach(row=>seenReceipts.add(row.id));receiptBaseline=true;
    receiptAlerts=stableRefresh(receiptAlerts,rows.map(x=>({id:x.id,phone:x.phone,name:nameOf(x.phone),receivedAt:x.received_at,recognized:x.recognized})));
   }
