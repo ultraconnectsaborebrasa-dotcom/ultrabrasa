@@ -1,7 +1,11 @@
+import { DEFAULT_DISTRICTS, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
+import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
+import { courierMapColor } from '@/lib/courier-map-color';
+import { toast } from 'sonner';
+import { addressText } from '@/lib/delivery';
 import { useEffect, useRef, useState } from 'react';
 import { Check, LoaderCircle, MapPinned, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { courierInitials } from '@/lib/courier-push';
 import { deliveryCoordinates, deliveryMarmitaQuantity, isCourierAvailable, type Courier, type Delivery } from '@/lib/delivery';
 import { decodeRoutePolyline, isCourierLocationStale, type CourierLiveLocation, type DeliveryBase, type DeliveryRouteCalculation } from '@/lib/courier-operations';
 
@@ -36,20 +40,22 @@ const tokenColor = (name: string) => getComputedStyle(document.documentElement).
 function markerIcon(api: GoogleApi, kind: 'base' | 'courier' | 'circle', color: string, selected: boolean) {
   const foreground = tokenColor('primary-foreground');
   const drawing = kind === 'courier'
-    ? ''
+    ? `<g fill="none" stroke="#111827" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="43" r="7"/><circle cx="47" cy="43" r="7"/><path d="M17 43l10-15 10 15H17m20 0 7-18h-8m-13 3h11"/></g>`
     : `<g fill="none" stroke="${foreground}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 29l17-13 17 13v21H15z"/><path d="M24 50V35h16v15M11 29h42"/></g>`;
   if (kind === 'circle') {
     const width = selected ? 68 : 58;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64" viewBox="0 0 72 64"><path d="M8 5h56a5 5 0 0 1 5 5v32a5 5 0 0 1-5 5H43l-7 12-7-12H8a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z" fill="${tokenColor(color)}" stroke="${tokenColor('background')}" stroke-width="3"/></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64" viewBox="0 0 72 64"><path d="M8 5h56a5 5 0 0 1 5 5v32a5 5 0 0 1-5 5H43l-7 12-7-12H8a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z" fill="${(color.startsWith('hsl(')?color:tokenColor(color))}" stroke="${tokenColor('background')}" stroke-width="3"/></svg>`;
     return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(width, width * 64 / 72), anchor: new api.maps.Point(width / 2, width * 59 / 72), labelOrigin: new api.maps.Point(width / 2, width * 26 / 72) };
   }
   const size = selected ? 58 : 50;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="${tokenColor(color)}" stroke="${tokenColor(selected ? 'warning' : 'background')}" stroke-width="${selected ? 5 : 3}"/>${drawing}</svg>`;
-  return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(size, size), anchor: new api.maps.Point(size / 2, size / 2), labelOrigin: new api.maps.Point(size / 2, kind === 'courier' ? size / 2 : 72) };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="${(color.startsWith('hsl(')?color:tokenColor(color))}" stroke="${tokenColor(selected ? 'warning' : 'background')}" stroke-width="${selected ? 5 : 3}"/>${drawing}</svg>`;
+  return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(size, size), anchor: new api.maps.Point(size / 2, size / 2), labelOrigin: new api.maps.Point(size / 2, kind === 'courier' ? size * .27 : 72) };
 }
 
-export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMarmitas = true, route, focus, selectedDeliveryId, selectedDeliveryIds, editingLocation = null, savingLocation = false, onSelectCourier, onSelectDelivery, onDeliveryPositionChange, onSaveDeliveryPosition, onCancelDeliveryPosition }: {
+export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin = false, orderNumbers, showMarmitas = true, route, focus, selectedDeliveryId, selectedDeliveryIds, editingLocation = null, savingLocation = false, onSelectCourier, onSelectDelivery, onDeliveryPositionChange, onSaveDeliveryPosition, onCancelDeliveryPosition }: {
   base: DeliveryBase | null;
+  admin?: boolean;
+  orderNumbers?: ReadonlyMap<string,number>;
   locations: CourierLiveLocation[];
   deliveries: Delivery[];
   couriers: Courier[];
@@ -66,6 +72,13 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
   onSaveDeliveryPosition?: () => void;
   onCancelDeliveryPosition?: () => void;
 }) {
+  const config=useDistrictCatalog();
+  const saveDistricts=useSaveDistricts();
+  const [showContours,setShowContours]=useState(true);
+  const [contourDraft,setContourDraft]=useState<{revision:number; districts:DeliveryDistrict[]}|null>(null);
+  const [contourBusy,setContourBusy]=useState(false);
+  const shapes=useRef<any[]>([]);
+  const contourRefs=useRef<any[]>([]);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<GoogleApi>(null);
   const markers = useRef<MapMarker[]>([]);
@@ -87,13 +100,39 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
         center: { lat: base.base_latitude, lng: base.base_longitude }, zoom: 14, clickableIcons: false,
         mapTypeControl: false, streetViewControl: false, fullscreenControl: true, zoomControl: true,
         gestureHandling: 'cooperative',
-        styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }],
+        styles: [
+ {elementType:'geometry',stylers:[{color:'#17212a'}]},
+ {elementType:'labels.text.fill',stylers:[{color:'#c1cbd4'}]},
+ {elementType:'labels.text.stroke',stylers:[{color:'#17212a'}]},
+ {featureType:'road',elementType:'geometry',stylers:[{color:'#374151'}]},
+ {featureType:'road.highway',elementType:'geometry',stylers:[{color:'#a28341'}]},
+ {featureType:'water',elementType:'geometry',stylers:[{color:'#0e2334'}]},
+ {featureType:'landscape.natural',elementType:'geometry',stylers:[{color:'#182a29'}]},
+ {featureType:'poi',stylers:[{visibility:'off'}]},
+ {featureType:'transit',stylers:[{visibility:'off'}]}],
       });
       setApi(google);
     }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o mapa.'); });
     return () => { active = false; };
   }, [base?.id, base?.base_latitude, base?.base_longitude]);
 
+  useEffect(()=>{
+    if(!api||!map.current)return;
+    const zones=contourDraft?.districts??config.districts;
+    const editing=Boolean(admin&&contourDraft);
+    if(!showContours&&!editing)return;
+    contourRefs.current=[];
+    for(const z of zones){
+      const polygon=new api.maps.Polygon({map:map.current,paths:z.contour,fillColor:z.color,fillOpacity:.10,strokeColor:z.color,strokeOpacity:editing ? 0.8 : 0,strokeWeight:2,editable:editing,clickable:editing});
+      const border=new api.maps.Polyline({map:map.current,path:[...z.contour,z.contour[0]],strokeOpacity:0,clickable:false,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:.9,strokeColor:z.color,scale:2},offset:'0',repeat:'12px'}]});
+      const center={lat:z.contour.reduce((a,p)=>a+p.lat,0)/z.contour.length,lng:z.contour.reduce((a,p)=>a+p.lng,0)/z.contour.length};
+      const label=new api.maps.Marker({map:map.current,position:center,clickable:false,icon:{path:api.maps.SymbolPath.CIRCLE,scale:0},label:{text:z.name,color:z.color,fontSize:'12px',fontWeight:'bold'}});
+      shapes.current.push(polygon,border,label);contourRefs.current.push({id:z.id,polygon});
+      if(editing){const path=polygon.getPath();for(const event of ['set_at','insert_at','remove_at'])path.addListener(event,()=>{const points=path.getArray();border.setPath([...points,points[0]]);});}
+    }
+    return()=>{shapes.current.forEach(shape=>shape.setMap(null));shapes.current=[];contourRefs.current=[];};
+  },[api,config,contourDraft,showContours,admin,base?.id]);
+  async function commitContours(){if(!contourDraft||!admin)return;setContourBusy(true);try{const districts=contourDraft.districts.map(z=>{const polygon=contourRefs.current.find(p=>p.id===z.id)?.polygon;return {...z,contour:polygon?polygon.getPath().getArray().map((p:any)=>({lat:p.lat(),lng:p.lng()})):z.contour};});await saveDistricts(districts,contourDraft.revision);setContourDraft(null);toast.success('Contornos salvos.');}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar');}finally{setContourBusy(false);}}
   useEffect(() => {
     if (!api || !map.current || !editingLocation) return;
     map.current.setOptions({ draggableCursor: 'crosshair' });
@@ -144,8 +183,8 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
       addMarker(
         { lat: location.latitude, lng: location.longitude },
         `${location.name} · ${isCourierLocationStale(location.located_at) ? 'GPS DESATUALIZADO' : 'GPS AO VIVO'} · ${assigned.length} entrega(s) aberta(s)${showMarmitas ? ` · ${stock} · ${marmitas} marmita(s)` : ''} · atualizado ${new Date(location.located_at).toLocaleTimeString('pt-BR')}`,
-        courierInitials(location.name),
-        isCourierLocationStale(location.located_at) ? 'muted-foreground' : 'primary', 10,
+        location.name.trim().charAt(0).toUpperCase() || '?',
+        courierMapColor(location.courier_id), 10,
         () => onSelectCourier?.(location.courier_id),
         focus?.type === 'courier' && focus.courierId === location.courier_id,
         'courier',
@@ -168,8 +207,8 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
       const editing = delivery.id === editingLocation?.deliveryId;
       addMarker(
         { lat: point.latitude, lng: point.longitude },
-        `#${delivery.number} · ${delivery.customer} · ${editing ? 'PONTO EM CORREÇÃO · ' : available ? 'DISPONÍVEL · ' : ''}${showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}${delivery.status}`,
-        `#${delivery.number}`, editing ? 'destructive' : selected ? 'destructive' : available ? 'ember' : 'warning', available ? 8 : 6,
+        `#${delivery.number} · ${delivery.customer} · ${editing ? 'PONTO EM CORREÇÃO · ' : available ? 'DISPONÍVEL · ' : ''}${showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}${delivery.status} · ${addressText(delivery.address)}`,
+        orderNumbers?.has(delivery.id) ? String(orderNumbers.get(delivery.id)) : `#${delivery.number}`, editing ? 'destructive' : delivery.courier_id ? courierMapColor(delivery.courier_id) : available ? 'ember' : 'warning', available ? 8 : 6,
         !editingLocation ? () => onSelectDelivery?.(delivery.id) : undefined, selected, 'circle',
         editing ? onDeliveryPositionChange : undefined,
       );
@@ -211,17 +250,19 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, showMar
       }
     }
     return () => { info.close(); };
-  }, [api, base, locations, deliveries, couriers, showMarmitas, route, focus, selectedDeliveryId, selectedDeliveryIds, editingLocation, onSelectCourier, onSelectDelivery, onDeliveryPositionChange]);
+  }, [api, base, locations, deliveries, couriers, showMarmitas, route, focus, selectedDeliveryId, selectedDeliveryIds, orderNumbers, editingLocation, onSelectCourier, onSelectDelivery, onDeliveryPositionChange]);
 
   if (!base) return <p className="rounded-lg border p-4 text-sm text-muted-foreground">A base ainda não foi configurada.</p>;
   return <div className="space-y-2">
+    <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={Boolean(contourDraft)} onClick={()=>setShowContours(v=>!v)}>{showContours?"Ocultar contornos":"Mostrar contornos"}</Button>{admin&&!contourDraft&&<Button size="sm" variant="outline" disabled={!config.revision||Boolean(editingLocation)} onClick={()=>{setShowContours(true);setContourDraft({revision:config.revision,districts:structuredClone(config.districts)});}}>Editar contornos</Button>}{contourDraft&&<><Button size="sm" disabled={contourBusy} onClick={()=>void commitContours()}>Salvar</Button><Button size="sm" variant="outline" disabled={contourBusy} onClick={()=>setContourDraft(null)}>Descartar</Button><Button size="sm" variant="outline" disabled={contourBusy} onClick={()=>setContourDraft({...contourDraft,districts:contourDraft.districts.map(z=>({...z,contour:structuredClone(DEFAULT_DISTRICTS.find(d=>d.id===z.id)!.contour)}))})}>Restaurar contorno inicial</Button></>}</div>
+    {contourDraft&&<p className="text-xs text-warning">Arraste os vértices das áreas. Os contornos iniciais são aproximados; o distrito do pedido é definido pelo bairro.</p>}
     {editingLocation && editingDelivery && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary bg-primary/10 p-3" role="region" aria-label={`Correção do ponto do pedido ${editingDelivery.number}`}>
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Pencil size={17} /></span>
       <div className="min-w-52 flex-1"><b className="text-sm">Corrigindo o ponto do pedido #{editingDelivery.number}</b><p className="text-xs text-muted-foreground">Toque no local correto ou arraste o alfinete. O endereço escrito não muda.</p></div>
       <Button size="sm" variant="outline" disabled={savingLocation} onClick={onCancelDeliveryPosition}><X size={14} />Cancelar</Button>
       <Button size="sm" disabled={!editingLocation.touched || savingLocation} onClick={onSaveDeliveryPosition}>{savingLocation ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}{savingLocation ? 'Salvando…' : 'Salvar ponto'}</Button>
     </div>}
-    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[400px] w-full overflow-hidden rounded-2xl border-2 border-primary/15 md:h-[560px]" aria-label="Mapa da base, entregadores e entregas" />}
+    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[400px] w-full overflow-hidden rounded-2xl border-2 border-primary/15 md:h-[max(560px,calc(100dvh-240px))]" aria-label="Mapa da base, entregadores e entregas" />}
   </div>;
 }
 

@@ -112,6 +112,7 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     const select = vi.fn();
     const client = new QueryClient();
     render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={null} selectedDeliveryIds={[]} onFocusDelivery={vi.fn()} onSelectDeliveries={select} onLocated={vi.fn()} onAssign={vi.fn()} /></QueryClientProvider>);
+    fireEvent.click(screen.getByText('Agrupar por distrito e bairro'));
     fireEvent.click(screen.getByRole('button', { name: /Centro.*Selecionar grupo/ }));
     expect(select).toHaveBeenCalledWith([delivery]);
     expect(locateMock).not.toHaveBeenCalled();
@@ -122,7 +123,8 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     const second = { ...delivery, id: 'delivery-2', order_id: 'order-2', number: 901, address: { ...delivery.address, neighborhood: 'Vivendas Costa Azul' } };
     const client = new QueryClient();
     render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery, second]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={null} selectedDeliveryIds={[]} onFocusDelivery={vi.fn()} onSelectDeliveries={select} onLocated={vi.fn()} onAssign={vi.fn()} /></QueryClientProvider>);
-    fireEvent.click(screen.getByRole('button', { name: '01 · Centro · Selecionar distrito' }));
+    fireEvent.click(screen.getByText('Agrupar por distrito e bairro'));
+    fireEvent.click(screen.getByRole('button', { name: 'Distrito 3 · Selecionar distrito' }));
     expect(select).toHaveBeenCalledWith([delivery, second]);
     expect(locateMock).not.toHaveBeenCalled();
     expect(estimateMock).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import { useDistrictSync } from '@/lib/delivery-district-cloud';
 import { CashierSessionsPanel } from '@/components/pdv/CashierSessionsPanel';
 import { FiscalIssuancePanel } from '@/components/pdv/FiscalIssuancePanel';
 import { createFileRoute } from "@tanstack/react-router";
@@ -69,6 +70,7 @@ function Index() {
   return <AccountGate>{(admin,name,signOut)=><Desk admin={admin} name={name} signOut={signOut}/>}</AccountGate>;
 }
 function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promise<void>}) {
+ useDistrictSync();
   const [tab, setTab] = useState<Tab>("pdv");
   const [whatsappPhone,setWhatsAppPhone]=useState<string|null>(null);
   useEffect(()=>admin?registerWhatsAppOpener(phone=>{setWhatsAppPhone(phone);setTab('whatsapp');}):undefined,[admin]);

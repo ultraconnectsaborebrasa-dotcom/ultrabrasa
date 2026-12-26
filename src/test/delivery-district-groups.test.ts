@@ -10,29 +10,29 @@ const makeDelivery = (id: string, neighborhood: string, patch: Partial<Delivery>
   total: null, due: null, payment_method: 'Pix', change: null, problem: null, items: [], ...patch,
 });
 
-describe('agrupamento por distritos oficiais', () => {
+describe('agrupamento por distritos manuais', () => {
   it('reúne bairros diferentes do mesmo distrito e mantém outros distritos separados', () => {
     const pequi = makeDelivery('1', 'Pequi');
     const cajueiro = makeDelivery('2', 'Cajueiro');
     const centro = makeDelivery('3', 'Centro');
     const groups = groupDeliveriesByDistrict([centro, pequi, cajueiro]);
-    const group = groups.find(item => item.id === 'pequi');
-    expect(group?.name).toBe('04 · Pequi');
+    const group = groups.find(item => item.id === 'distrito-4');
+    expect(group?.name).toBe('Distrito 4');
     expect(group?.neighborhoods.map(item => item.name)).toEqual(['Cajueiro', 'Pequi']);
     expect(group?.deliveries.map(item => item.id)).toEqual(['1', '2']);
-    expect(groups.find(item => item.id === 'centro')?.deliveries).toEqual([centro]);
+    expect(groups.find(item => item.id === 'distrito-3')?.deliveries).toEqual([centro]);
   });
 
   it('mantém bairros desconhecidos em Distrito a confirmar', () => {
-    const groups = groupDeliveriesByDistrict([makeDelivery('1', 'Parque das Flores')]);
+    const groups = groupDeliveriesByDistrict([makeDelivery('1', 'Alvorada')]);
     expect(groups[0]?.id).toBe('unassigned');
     expect(groups[0]?.name).toBe('Distrito a confirmar');
   });
 
   it('reconhece variações já digitadas sem inventar um novo bairro', () => {
-    expect(deliveryZone({ ...emptyAddress(), neighborhood: 'Ariosvaldo reis' })?.id).toBe('arnaldao');
-    expect(deliveryZone({ ...emptyAddress(), neighborhood: 'alicrim 01' })?.id).toBe('alecrim');
-    expect(deliveryZone({ ...emptyAddress(), neighborhood: 'Arnaldao' })?.id).toBe('arnaldao');
+    expect(deliveryZone({ ...emptyAddress(), neighborhood: 'Ariosvaldo reis' })?.id).toBe('distrito-1');
+    expect(deliveryZone({ ...emptyAddress(), neighborhood: 'alicrim 01' })?.id).toBe('distrito-1');
+    expect(deliveryZone({ ...emptyAddress(), neighborhood: 'Arnaldao' })?.id).toBe('distrito-1');
   });
 });
 
