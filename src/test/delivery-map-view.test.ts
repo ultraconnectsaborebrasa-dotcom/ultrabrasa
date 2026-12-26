@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {DEFAULT_DISTRICTS} from '@/lib/eunapolis-delivery';
-import {boundsForMapPoints,cityMapConstraints,cityMapCenter,mapBoundsContains,urbanNavigationOptions,shouldRecenterOnResize,URBAN_CITY_BOUNDS,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,urbanFitPadding,districtOverlayAppearance,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
+import {boundsForMapPoints,cityMapConstraints,cityMapCenter,mapBoundsContains,urbanNavigationOptions,measuredUrbanMinimum,urbanMapHeight,shouldRecenterOnResize,URBAN_CITY_BOUNDS,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,urbanFitPadding,districtOverlayAppearance,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
 describe('visão operacional da cidade',()=>{
  it('enquadra todos os distritos mesmo sem pedidos ou entregadores',()=>{
   const bounds=coverageBounds(DEFAULT_DISTRICTS)!;
@@ -71,19 +71,17 @@ describe('mapa urbano limpo',()=>{
    const original=structuredClone(DEFAULT_DISTRICTS);
    const edited=original.map(z=>({...z,contour:[{lat:0,lng:0},{lat:1,lng:0},{lat:1,lng:1}]}));
    expect(coverageBounds(edited)).not.toEqual(URBAN_CITY_BOUNDS);
-   expect(URBAN_CITY_BOUNDS).toEqual({north:-16.318,south:-16.400,west:-39.62,east:-39.55});
+   expect(URBAN_CITY_BOUNDS).toEqual({north:-16.318,south:-16.413,west:-39.625,east:-39.545});
    expect(DEFAULT_DISTRICTS).toEqual(original);
  });
- it('desloca a vista para norte, dando folga a Sapucaeira e reduzindo a sobra abaixo de Vivendas',()=>{
+ it('inclui a ponta norte, a ponta sul e os quatro distritos de referência',()=>{
    const previous=coverageBounds(DEFAULT_DISTRICTS)!;
-   expect(URBAN_CITY_BOUNDS.north-previous.north).toBeCloseTo(.008,8);
-   expect(URBAN_CITY_BOUNDS.south-previous.south).toBeCloseTo(.008,8);
-   for(const [width,height] of [[900,560],[880,620],[390,500]] as const){
-     const before=cityMapConstraints(previous,width,height);
-     const after=cityMapConstraints(URBAN_CITY_BOUNDS,width,height);
-     expect(after.minZoom).toBe(before.minZoom);
-     expect(after.restrictionBounds.north).toBeGreaterThan(before.restrictionBounds.north);
-     expect(after.restrictionBounds.south).toBeGreaterThan(before.restrictionBounds.south);
+   expect(mapBoundsContains(URBAN_CITY_BOUNDS,previous)).toBe(true);
+   expect(URBAN_CITY_BOUNDS.north).toBeGreaterThan(previous.north);
+   expect(URBAN_CITY_BOUNDS.south).toBeLessThan(previous.south);
+   for(const [width,height] of [[916,447],[900,560],[880,620],[390,500],[1920,1080]] as const){
+     const framing=cityMapConstraints(URBAN_CITY_BOUNDS,width,height);
+     expect(mapBoundsContains(framing.restrictionBounds,URBAN_CITY_BOUNDS)).toBe(true);
    }
  });
 });
@@ -102,7 +100,7 @@ describe('controle de navegação urbana',()=>{
  it('libera limite geográfico e roda do mouse, e restaurar volta aos limites da cidade',()=>{
    const locked=urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,false);
    expect(locked.minZoom).toBeGreaterThan(10);
-   expect(locked.restriction?.strictBounds).toBe(true);
+   expect(locked.restriction?.strictBounds).toBe(false);
    expect(locked.scrollwheel).toBe(false);
    expect(urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,true)).toEqual({minZoom:0,restriction:null,scrollwheel:true});
    expect(urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,false)).toEqual(locked);
@@ -117,5 +115,19 @@ describe('controle de navegação urbana',()=>{
  it('distingue destino externo da área de operação sem depender dos distritos desenhados',()=>{
    expect(mapBoundsContains(URBAN_CITY_BOUNDS,{north:-16.35,south:-16.35,east:-39.58,west:-39.58})).toBe(true);
    expect(mapBoundsContains(URBAN_CITY_BOUNDS,{north:-16.25,south:-16.25,east:-39.58,west:-39.58})).toBe(false);
+ });
+});
+
+describe('regressão: área vermelha sem corte',()=>{
+ it('trava no zoom que o Google realmente enquadrou e nunca no zoom de uma vista cortada',()=>{
+   const visible={north:-16.31,south:-16.42,east:-39.53,west:-39.65};
+   expect(measuredUrbanMinimum(URBAN_CITY_BOUNDS,916,447,12.75,visible)).toBe(12.75);
+   expect(measuredUrbanMinimum(URBAN_CITY_BOUNDS,916,447,14,{...visible,south:-16.39})).toBe(cityMapConstraints(URBAN_CITY_BOUNDS,916,447,false).minZoom);
+   expect(measuredUrbanMinimum(URBAN_CITY_BOUNDS,916,447,14,{...visible,north:-16.34})).toBe(cityMapConstraints(URBAN_CITY_BOUNDS,916,447,false).minZoom);
+ });
+ it('aproveita a altura disponível abaixo do cabeçalho, inclusive na dimensão da captura',()=>{
+   expect(urbanMapHeight(641,169)).toBe(456);
+   expect(urbanMapHeight(900,240)).toBe(644);
+   expect(urbanMapHeight(300,200)).toBe(320);
  });
 });
