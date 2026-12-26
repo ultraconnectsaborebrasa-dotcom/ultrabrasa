@@ -95,6 +95,7 @@ export function formatReceipt(order: Order, serviceFeePct: number, columns: Prin
  lines.push(line);
  if (customerObservation(order.note) || order.items.some(item => customerObservation(item.note))) lines.push(center('ATENCAO: TEM OBSERVACAO'));
  if (softDrinkItems(order.items).length) lines.push(center('ATENCAO: TEM REFRIGERANTE'));
+ if (order.note) lines.push(...wrap('OBS: ' + order.note));
  for (const item of order.items) {
   lines.push(...wrap(item.qty + 'x ' + item.name));
   if (item.note) lines.push(...wrap('OBS: ' + item.note));
@@ -117,7 +118,6 @@ export function formatReceipt(order: Order, serviceFeePct: number, columns: Prin
   }
   lines.push(...wrap('PAGAMENTO: ' + paymentMethods), line);
  }
- if (order.note) lines.push(...wrap('OBS: ' + order.note), line);
  lines.push(center('FIM DO PEDIDO'), '', '', '', '');
  return lines.join('\n') + '\n';
 }

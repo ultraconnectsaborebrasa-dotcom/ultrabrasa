@@ -46,6 +46,20 @@ describe('impressão pelo sistema sem QZ Tray', () => {
     vi.spyOn(child, 'print').mockImplementation(() => { child.dispatchEvent(new Event('afterprint')); });
     await vi.advanceTimersByTimeAsync(100);await result;
   });
+  it('renders the modern hierarchy and keeps the QR before the footer', async () => {
+    vi.useFakeTimers();
+    const text = ['COMANDA N? 08','TURNO: MANHA','----------------------------','ULTRACONNECT','SABOR E BRASA','----------------------------','PEDIDO #1482','----------------------------','ENTREGAR EM:','Rua Jordania, 301','BAIRRO: Minas Gerais','----------------------------','ATENCAO: TEM REFRIGERANTE','1x Guarana','TOTAL: R$ 25,90','FIM DO PEDIDO'].join('\n');
+    const result=printBrowserReceipt(text,58,'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50"><path d="M0 0h50v50H0z"/></svg>');
+    const frame=document.querySelector('iframe');const child=frame?.contentWindow;const doc=frame?.contentDocument;
+    if (!child || !doc) throw new Error('Janela não criada');
+    expect(doc.querySelector('.receipt-number')?.textContent).toBe('COMANDA Nº 08');
+    expect(doc.querySelector('.receipt-address')?.textContent).toContain('Rua Jordania, 301');
+    expect(doc.querySelector('.receipt-qr')?.nextElementSibling?.className).toBe('receipt-footer');
+    expect(doc.querySelector('.receipt-qr svg')?.getAttribute('width')).toBe('38mm');
+    vi.spyOn(child,'focus').mockImplementation(()=>undefined);
+    vi.spyOn(child,'print').mockImplementation(()=>{child.dispatchEvent(new Event('afterprint'));});
+    await vi.advanceTimersByTimeAsync(100);await result;
+  });
   it('não abre impressão para conteúdo vazio' , async () => {
     await expect(printBrowserReceipt('   ', 80)).rejects.toThrow('Não há conteúdo');
   });
