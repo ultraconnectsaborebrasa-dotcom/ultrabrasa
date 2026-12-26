@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, LoaderCircle, Smartphone } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable';
-import { androidLoginRequest, androidReturnIntent, androidSession, decodeAndroidBytes } from '@/lib/android-auth';
+import { androidLoginRequest, androidReturnIntent, androidSession, decodeAndroidBytes, supportsNativeAndroidLogin } from '@/lib/android-auth';
 import { Brand } from '@/components/pdv/Brand';
 import { GoogleSignInButton } from '@/components/pdv/GoogleSignInButton';
 import { Button } from '@/components/ui/button';
@@ -38,7 +38,7 @@ export function AndroidLogin() {
         if (fragment) {
           // Clear credentials before any async operation; only the native WebView may restore them.
           window.history.replaceState(null, '', '/android-login');
-          if (!/UltraconnectEntregas\/1\.3/.test(navigator.userAgent) || fragment.length > 20000) throw new Error('Abra novamente o login no aplicativo atualizado.');
+          if (!supportsNativeAndroidLogin(navigator.userAgent) || fragment.length > 20000) throw new Error('Abra novamente o login no aplicativo atualizado.');
           setBusy(true);
           const session = androidSession.parse(JSON.parse(new TextDecoder().decode(decodeAndroidBytes(fragment))));
           const { error } = await supabase.auth.setSession(session);

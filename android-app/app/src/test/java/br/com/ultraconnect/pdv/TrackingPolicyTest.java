@@ -38,4 +38,18 @@ public class TrackingPolicyTest {
         assertFalse(TrackingPolicy.shouldSend(999000,999000,1000000,10000,0));
         assertFalse(TrackingPolicy.preferLocationValues(999000,999,null,Float.NaN,1000000));
     }
+    @Test public void prioritizesRecentSatelliteAndRejectsInaccurateFixes(){
+        assertFalse(TrackingPolicy.preferLocationValues(999000,100,false,null,Float.NaN,false,1000000));
+        assertFalse(TrackingPolicy.preferLocationValues(999000,61,true,null,Float.NaN,false,1000000));
+        assertTrue(TrackingPolicy.preferLocationValues(999000,60,false,null,Float.NaN,false,1000000));
+        assertFalse(TrackingPolicy.preferLocationValues(999000,25,false,990000L,15,true,1000000));
+        assertFalse(TrackingPolicy.preferLocationValues(999000,45,true,990000L,15,true,1000000));
+        assertTrue(TrackingPolicy.preferLocationValues(999000,25,true,990000L,20,false,1000000));
+        assertTrue(TrackingPolicy.preferLocationValues(999000,55,false,970000L,15,true,1000000));
+    }
+    @Test public void samplesFasterDuringAcquisitionAndSlowsWhenStable(){
+        assertEquals(2000,TrackingPolicy.gpsInterval(null,1000000));
+        assertEquals(5000,TrackingPolicy.gpsInterval(990000L,1000000));
+        assertEquals(2000,TrackingPolicy.gpsInterval(979999L,1000000));
+    }
 }

@@ -306,10 +306,13 @@ public class MainActivity extends Activity {
 
     private void showGps() {
         if (DeviceStore.secret(this) == null) { showPair(); return; }
-        new AlertDialog.Builder(this).setTitle("Localização do turno")
-            .setMessage("A localização precisa ficar ativa durante todo o turno e não pode ser pausada. Registre a saída em Ponto e GPS para encerrar; depois da saída, a desativação fica disponível na sua conta.")
-            .setPositiveButton("Ativar ou verificar GPS", (dialog, which) -> activateGps(true))
-            .setNegativeButton("Fechar", null).show();
+        boolean approximate = hasLocationPermission() && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED;
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Localização do turno")
+            .setMessage("A localização precisa ficar ativa durante todo o turno. Registre a saída em Ponto e GPS para encerrar."+ (approximate ? "\n\nLocalização aproximada: nas permissões de Localização, ative Usar localização precisa para melhorar o GPS." : ""))
+            .setPositiveButton("Ativar ou verificar GPS", (d, which) -> activateGps(true))
+            .setNegativeButton("Fechar", null);
+        if(approximate)dialog.setNeutralButton("Configurações",(d,w)->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));
+        dialog.show();
     }
     private void showPair() {
         new AlertDialog.Builder(this).setTitle("Localização automática")
@@ -429,7 +432,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     @Override protected void onPause() { gpsRecovery.removeCallbacks(gpsRecoveryTick); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); CourierMessagingService.register(this); gpsRecovery.removeCallbacks(gpsRecoveryTick); gpsRecovery.post(gpsRecoveryTick); }
-    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
     @Override protected void onDestroy() {
         gpsGeneration++;gpsBinding.shutdownNow();
         gpsRecovery.removeCallbacksAndMessages(null);

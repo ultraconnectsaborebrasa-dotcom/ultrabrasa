@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { androidLoginRequest, androidReturnIntent, decodeAndroidBytes, encodeAndroidBytes } from '@/lib/android-auth';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+beforeEach(() => vi.stubGlobal('crypto', webcrypto));
+afterEach(() => vi.unstubAllGlobals());
+import { androidLoginRequest, androidReturnIntent, decodeAndroidBytes, encodeAndroidBytes, supportsNativeAndroidLogin } from '@/lib/android-auth';
 
 describe('retorno Google protegido ao Android', () => {
   it('cifra a sessão somente para a chave do aparelho e vincula ao início do login', async () => {
@@ -21,5 +24,13 @@ describe('retorno Google protegido ao Android', () => {
   });
   it('recusa um retorno externo ou um identificador sem os 256 bits previstos', () => {
     expect(androidLoginRequest.safeParse({ state: 'external', key: 'https://other.example' }).success).toBe(false);
+  });
+});
+describe('versões com login Google nativo', () => {
+  it.each(['1.3', '1.3.0', '1.10.0', '1.11.0', '2.0.0'])('reconhece %s', version => {
+    expect(supportsNativeAndroidLogin('Mozilla/5.0 UltraconnectEntregas/' + version)).toBe(true);
+  });
+  it.each(['Mozilla/5.0', 'UltraconnectEntregas/1.2', 'AppUltraconnectEntregas/1.11.0', 'UltraconnectEntregas/1.11oops'])('recusa %s', ua => {
+    expect(supportsNativeAndroidLogin(ua)).toBe(false);
   });
 });

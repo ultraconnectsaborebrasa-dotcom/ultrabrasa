@@ -1,7 +1,8 @@
 import { useDistrictSync } from '@/lib/delivery-district-cloud';
 import { useState } from 'react';
-import { Clock3, CircleDollarSign, LogOut, Truck } from 'lucide-react';
+import { Clock3, CircleDollarSign, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CourierSignOutButton } from './CourierSignOutButton';
 import { Brand } from './Brand';
 import { DeliveryBoard } from './DeliveryBoard';
 import { CourierClockPanel } from './CourierClockPanel';
@@ -19,7 +20,7 @@ export function CourierDesk({ name, signOut }: { name: string; signOut: () => Pr
           <h1 className="truncate text-sm font-black">Ultraconnect Entregas</h1>
           <p className="truncate text-xs text-muted-foreground">Olá, {name}</p>
         </div>
-        <Button className="ml-auto rounded-xl" size="icon" variant="ghost" aria-label="Sair da conta" title="Sair da conta" onClick={() => void signOut()}><LogOut size={18} /></Button>
+        <CourierSignOutButton signOut={signOut} />
       </div>
     </header>
     <main className="mx-auto max-w-xl space-y-3 px-3 py-3 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-5">
