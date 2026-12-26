@@ -107,8 +107,8 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
     onAssign(courierId, baseAddress, selectedDeliveries.map(delivery => delivery.id));
   }
 
-  return <section className="space-y-4 rounded-xl border bg-background p-4" aria-label="Saídas atuais e designação por proximidade">
-    <h3 className="flex items-center gap-2 font-bold"><Package size={19} className="text-primary"/>Pedidos prontos ({deliveries.length})</h3>
+  return <section className="space-y-3 rounded-xl border bg-card p-3" aria-label="Saídas atuais e designação por proximidade">
+    <h3 className="flex items-center gap-2 text-base font-bold"><Package size={19} className="text-primary"/>Pedidos prontos <span className="ml-auto rounded-md bg-primary/10 px-2 py-0.5 text-sm tabular-nums text-primary">{deliveries.length}</span></h3>
     <details className="rounded-lg border p-2"><summary className="cursor-pointer text-xs font-semibold">Agrupar por distrito e bairro</summary>
     {hasAvailableDeliveries && (!selected || selectionReady) ? <div className="grid gap-2">
       <Step number={1} title="Escolha saída, bairro ou distrito" active={!selectionReady} done={selectionReady} />
@@ -135,11 +135,11 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
 
     </details>
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h3 className="flex items-center gap-2 text-lg font-bold"><Package size={19} className="text-primary" />Entregas para designar <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{deliveries.length}</span></h3><p className="text-xs text-muted-foreground">Escolha um pedido abaixo ou selecione um bairro para designar várias entregas.</p></div>
-      <label className="relative block w-full sm:w-72"><Search size={15} className="absolute left-3 top-3 text-muted-foreground" /><input aria-label="Buscar saída atual" className="field pl-9" placeholder="Número, cliente ou endereço" value={query} onChange={event => { setQuery(event.target.value); setLimit(6); }} /></label>
+      <span className="text-xs font-medium text-muted-foreground">Entregas para designar</span>
+      <label className="relative block w-full"><Search size={15} className="absolute left-3 top-3 text-muted-foreground" /><input aria-label="Buscar saída atual" className="field pl-9" placeholder="Número, cliente ou endereço" value={query} onChange={event => { setQuery(event.target.value); setLimit(6); }} /></label>
     </div>
 
-    {!deliveries.length ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div className="grid gap-2">
+    {!deliveries.length ? <p className="rounded-lg border border-dashed bg-background/50 p-4 text-center text-sm text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div className="grid gap-2">
       {filtered.slice(0, limit).map(delivery => {
         const selectedCard = selectedIds.includes(delivery.id);
         const hasPoint = Boolean(deliveryCoordinates(delivery));
