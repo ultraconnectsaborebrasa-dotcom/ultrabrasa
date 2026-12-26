@@ -111,7 +111,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
   const low = products.filter((p) => p.stock !== null && p.stock <= p.minStock).length;
 
   return (
-    <div data-animations={animations ? 'on' : 'off'} className="flex h-dvh flex-col overflow-hidden">
+    <div data-animations={animations ? 'on' : 'off'} className={tab==='rotas' ? 'flex min-h-dvh flex-col' : 'flex h-dvh flex-col overflow-hidden'}>
       <header className="brand-header flex shrink-0 flex-wrap items-center gap-3 border-b px-3 py-3 sm:px-5">
         <div className="flex items-center gap-2">
           <Brand/>
@@ -146,7 +146,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
         <NewOrderAlerts orders={orders} onOpen={() => setTab('cozinha')}/>
         {admin&&<WhatsAppNotifications onOpen={phone=>{setWhatsAppPhone(phone);setTab('whatsapp');}} onAccept={acceptWhatsAppOrder} productName={id=>products.find(p=>p.id===id)?.name??'item'}/>}
       </div>
-      <main key={tab} className="pdv-view-enter min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <main key={tab} className={tab==='rotas' ? 'min-w-0 flex-1 px-3 pt-3 sm:px-4 sm:pt-4' : 'pdv-view-enter min-h-0 flex-1 overflow-y-auto p-3 sm:p-4'}>
         {tab === "rotas" ? <DeliveryBoard admin={admin}/> : tab === "pdv" ? <div className={manualOrderPhone?'grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]':''}><SellView admin={admin} onDelivery={()=>setTab('rotas')}/>{manualOrderPhone&&<WhatsAppOrderConversation phone={manualOrderPhone} onBack={()=>setTab('whatsapp')} onClose={()=>setManualOrderPhone(null)}/>}</div> : tab === "mesas" ? <TablesView goSell={()=>setTab('pdv')}/> : tab === "comandas" ? <OrdersView admin={admin} /> : tab === "cozinha" ? <KitchenView />
           : tab === "whatsapp" && admin ? <WhatsAppView openPhone={whatsappPhone} onBuildOrder={buildWhatsAppOrder}/> : tab === "cardapio" && admin ? <CatalogAdmin/> : tab === "clientes" && admin ? <CustomersView/> : tab === "fiscal" && admin ? <FiscalIssuancePanel/> : tab === "historico" ? <SalesHistory/> : tab === "admin" && admin ? <AdminTeam/> : tab === "produtos" && admin ? <ProductsView /> : tab === "caixa" ? <><CashView />{admin && <CashierSessionsPanel />}</> : admin ? <SettingsView goAdmin={() => setTab('admin')}/> : null}
       </main>

@@ -243,7 +243,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     {courier && ownCourier && <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3"><span className="text-sm"><b>Minha disponibilidade</b><span className="block text-xs text-muted-foreground">Somente disponível recebe novas sugestões.</span></span><select aria-label="Minha disponibilidade" className="field w-auto" value={ownCourier.operational_status ?? 'available'} disabled={ownCourier.open_shift === false} onChange={event => void saveAvailability(ownCourier.id, event.target.value as 'available' | 'unavailable' | 'returning')}><option value="available">Disponível</option><option value="unavailable">Indisponível</option><option value="returning">Voltando à base</option></select></div>{showMarmitas && <CourierStockSummary driver={ownCourier} deliveries={deliveries} />}</div>}
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Carregando operação…</p> : <>
-      <div data-delivery-layout className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_var(--delivery-map-width,58%)]"><aside className="min-w-0 space-y-3 lg:max-h-[max(720px,calc(100dvh-105px))] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+      <div data-delivery-layout className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_var(--delivery-map-width,58%)]"><aside className="min-w-0 space-y-3">
       {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onEditAddress={onEditAddress} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
       {canManage && <div className="space-y-3 rounded-xl border bg-card p-3">
@@ -274,7 +274,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
               </div>)}
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-1 border-b pb-2"><b className="text-xs">Entregas com {driver.name}</b><span className="text-[11px] text-muted-foreground">{assigned.length} entrega(s){showMarmitas && assignedMarmitas > 0 ? ` · ${assignedMarmitas} marmita(s)` : ''}</span></div>
-                {assigned.length ? <ul aria-label={`Entregas com ${driver.name}`} className="mt-2 max-h-[65dvh] space-y-3 overflow-y-auto pr-1">{assigned.map((delivery, index) => {
+                {assigned.length ? <ul aria-label={`Entregas com ${driver.name}`} className="mt-2 space-y-3">{assigned.map((delivery, index) => {
                   const zone = deliveryZone(delivery.address);
                   return <li key={delivery.id} data-route-stop={delivery.id} data-order-scope={driver.id} className="min-w-0 space-y-2 rounded-lg border bg-card p-2.5 shadow-xs" style={{borderLeftColor:color,borderLeftWidth:3}}>
                     <button type="button" onClick={() => focusDelivery(delivery)} className="w-full text-left">

@@ -194,14 +194,15 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
     const element=container.current;
     if(!element)return;
     const layout=element.closest<HTMLElement>('[data-delivery-layout]');
-    // The page scrolls inside <main>; size the map to that visible area so one scroll
-    // shows it whole, whatever sits above it. Independent of the map's own position.
+    // Keep the frame viewport-sized even when the page uses document scrolling.
     const scroller=element.closest<HTMLElement>('main');
     const adjust=()=>{
       element.style.removeProperty('width');
       if(document.fullscreenElement){element.style.removeProperty('height');return;}
+      const mainTop=scroller?Math.max(0,scroller.getBoundingClientRect().top+window.scrollY):0;
+      const availableHeight=Math.min(scroller?.clientHeight??window.innerHeight,window.innerHeight-mainTop);
       if(layout&&window.matchMedia('(min-width: 1024px)').matches){
-        const size=urbanMapFrame(scroller?.clientHeight??window.innerHeight,8,layout.clientWidth-352);
+        const size=urbanMapFrame(availableHeight,8,layout.clientWidth-352);
         layout.style.setProperty('--delivery-map-width',size.width+'px');
         element.style.height=size.height+'px';
         return;
@@ -209,7 +210,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       layout?.style.removeProperty('--delivery-map-width');
       if(window.matchMedia('(min-width: 768px)').matches){
         // Single column on tablets: keep the served-area shape, centered, instead of a wide frame.
-        const size=urbanMapFrame(scroller?.clientHeight??window.innerHeight,8,element.parentElement?.clientWidth??element.clientWidth);
+        const size=urbanMapFrame(availableHeight,8,element.parentElement?.clientWidth??element.clientWidth);
         element.style.height=size.height+'px';element.style.width=size.width+'px';
       }else element.style.removeProperty('height');
     };
