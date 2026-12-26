@@ -1485,6 +1485,13 @@
       "when": 1798247379956,
       "tag": "0211_apply_pending_delivery_migrations_marker",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1798248905897,
+      "tag": "0212_courier_delivery_sequence",
+      "breakpoints": true
     }
   ]
 }

@@ -850,6 +850,7 @@ export type Database = {
           arrived_at: string | null
           assigned_courier_id: string | null
           cash_for: number
+          courier_sequence: number | null
           courier_settlement_links: NonNullable<Json>
           courier_shift_id: string | null
           created_at: string
@@ -879,6 +880,7 @@ export type Database = {
           arrived_at?: string | null
           assigned_courier_id?: string | null
           cash_for?: number
+          courier_sequence?: number | null
           courier_settlement_links?: NonNullable<Json>
           courier_shift_id?: string | null
           created_at?: string
@@ -907,6 +909,7 @@ export type Database = {
           arrived_at?: string | null
           assigned_courier_id?: string | null
           cash_for?: number
+          courier_sequence?: number | null
           courier_settlement_links?: NonNullable<Json>
           courier_shift_id?: string | null
           created_at?: string
@@ -2723,6 +2726,14 @@ export type Database = {
       }
       release_delivery_assignment: {
         Args: { p_delivery_id: string; p_expected_courier_id: string }
+        Returns: undefined
+      }
+      reorder_courier_deliveries: {
+        Args: {
+          p_courier_id: string
+          p_expected_order: string[]
+          p_new_order: string[]
+        }
         Returns: undefined
       }
       reorder_delivery_route: {
