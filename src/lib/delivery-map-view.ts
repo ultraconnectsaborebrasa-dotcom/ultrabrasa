@@ -39,15 +39,17 @@ function latitudeAtMercatorY(y:number):number {
   return Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI;
 }
 /** Fit the entire city, including north and south; wide screens retain natural sides. */
-export function cityMapConstraints(bounds:MapBounds,width:number,height:number):{restrictionBounds:MapBounds;minZoom:number} {
-  const w=Math.max(200,width||400),h=Math.max(200,height||460);
-  const padding=12;
+export function cityMapConstraints(bounds:MapBounds,width:number,height:number,fractional=true):{restrictionBounds:MapBounds;minZoom:number} {
+  const w=Math.max(40,width||400),h=Math.max(40,height||460);
+  const padding=urbanFitPadding(w,h);
   const latFrac=Math.max(1e-6,Math.abs(mercatorY(bounds.south)-mercatorY(bounds.north)));
   const lngFrac=Math.max(1e-6,(bounds.east-bounds.west)/360);
   const zoomLat=Math.log2((h-padding*2)/(256*latFrac));
   const zoomLng=Math.log2((w-padding*2)/(256*lngFrac));
-  // Raster Google Maps rounds fractional minimums upward, which would crop the city.
-  const minZoom=Math.floor(Math.min(19,zoomLat,zoomLng));
+  // Fractional zoom is explicitly enabled on Google Maps. Round down to avoid clipping
+  // a boundary because of floating point precision. Keep an integer fallback.
+  const fitZoom=Math.min(19,zoomLat,zoomLng);
+  const minZoom=Math.max(0,fractional?Math.floor(fitZoom*100)/100:Math.floor(fitZoom));
   const scale=256*2**minZoom;
   const centerY=(mercatorY(bounds.north)+mercatorY(bounds.south))/2;
   const centerLng=(bounds.east+bounds.west)/2;
@@ -61,6 +63,22 @@ export function cityMapConstraints(bounds:MapBounds,width:number,height:number):
       west:centerLng-w*180/scale,
     },
   };
+}
+/** Use the projected midpoint so north and south have equal screen margins. */
+export function cityMapCenter(bounds:MapBounds):DistrictPoint {
+  return {lat:latitudeAtMercatorY((mercatorY(bounds.north)+mercatorY(bounds.south))/2),lng:(bounds.west+bounds.east)/2};
+}
+export function mapBoundsContains(outer:MapBounds,inner:MapBounds):boolean {
+  return inner.north<=outer.north&&inner.south>=outer.south&&inner.east<=outer.east&&inner.west>=outer.west;
+}
+export function urbanNavigationOptions(bounds:MapBounds,width:number,height:number,free:boolean,fractional=true) {
+  if(free)return {minZoom:0,restriction:null,scrollwheel:true};
+  const {minZoom,restrictionBounds}=cityMapConstraints(bounds,width,height,fractional);
+  return {minZoom,restriction:{latLngBounds:restrictionBounds,strictBounds:true},scrollwheel:false};
+}
+/** Only a deliberate resize at whole-city scale recenters the camera. */
+export function shouldRecenterOnResize(zoom:number|undefined,previousMin:number,free:boolean):boolean {
+  return !free&&typeof zoom==='number'&&zoom<=previousMin+.015;
 }
 function pointOnEdge(p:DistrictPoint,a:DistrictPoint,b:DistrictPoint):boolean{
   const cross=(p.lng-a.lng)*(b.lat-a.lat)-(p.lat-a.lat)*(b.lng-a.lng);
@@ -79,9 +97,9 @@ export function insideContour(p:DistrictPoint,polygon:readonly DistrictPoint[]):
 export function insideCoverage(p:DistrictPoint,districts:readonly DeliveryDistrict[]):boolean{
   return districts.some(z=>insideContour(p,z.contour));
 }
-/** Refit only at startup, or once when the cloud catalog replaces the fallback. */
-export function shouldFitCityOnLoad(previous:string,next:string,cityFocus:boolean):boolean{
-  return !previous||(previous==='fallback'&&next==='saved'&&cityFocus);
+/** The fixed urban camera does not depend on the cloud catalog or live positions. */
+export function shouldFitCityOnLoad(previous:string,_next:string,_cityFocus:boolean):boolean{
+  return !previous;
 }
 /** Use the smallest viewport dimension: on a wide display the city is north–south,
  * so a horizontal-only margin unnecessarily shrinks the urban footprint. */
