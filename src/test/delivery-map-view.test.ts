@@ -1,0 +1,36 @@
+import {describe,it,expect} from 'vitest';
+import {DEFAULT_DISTRICTS} from '@/lib/eunapolis-delivery';
+import {boundsForMapPoints,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
+describe('visão operacional da cidade',()=>{
+ it('enquadra todos os distritos mesmo sem pedidos ou entregadores',()=>{
+  const bounds=coverageBounds(DEFAULT_DISTRICTS)!;
+  expect(bounds.north).toBe(-16.326);expect(bounds.south).toBe(-16.408);
+  expect(bounds.west).toBe(-39.62);expect(bounds.east).toBe(-39.55);
+ });
+ it('usa contornos editados e inclui a base sem depender do GPS',()=>{
+  const base={lat:-16.42,lng:-39.57};
+  const changed=DEFAULT_DISTRICTS.map((z,i)=>i===0?{...z,contour:[...z.contour,{lat:-16.30,lng:-39.58}]}:z);
+  expect(coverageBounds(changed,base)).toMatchObject({north:-16.30,south:-16.42});
+ });
+ it('considera união de polígonos e deixa pontos externos consultáveis',()=>{
+  expect(insideCoverage({lat:-16.363,lng:-39.57},DEFAULT_DISTRICTS)).toBe(true);
+  expect(insideCoverage({lat:-16.25,lng:-39.5},DEFAULT_DISTRICTS)).toBe(false);
+  expect(insideContour(DEFAULT_DISTRICTS[0]!.contour[0]!,DEFAULT_DISTRICTS[0]!.contour)).toBe(true);
+  expect(insideContour({lat:0,lng:0},[{lat:1,lng:1},{lat:2,lng:2}])).toBe(false);
+ });
+ it('ignora coordenadas inválidas e suporta localização única',()=>{
+  expect(boundsForMapPoints([{lat:NaN,lng:1}])).toBeNull();
+  expect(boundsForMapPoints([{lat:-16.37,lng:-39.58}])).toEqual({north:-16.37,south:-16.37,east:-39.58,west:-39.58});
+ });
+ it('não muda a câmera após novas entregas ou atualizações GPS',()=>{
+  expect(shouldFitCityOnLoad('','saved',true)).toBe(true);
+  expect(shouldFitCityOnLoad('saved','saved',true)).toBe(false);
+  expect(shouldFitCityOnLoad('fallback','saved',true)).toBe(true);
+  expect(shouldFitCityOnLoad('fallback','saved',false)).toBe(false);
+ });
+ it('mantém nomes dos bairros e ruas e oculta pontos comerciais',()=>{
+  expect(URBAN_MAP_STYLES).toContainEqual({featureType:'administrative.neighborhood',elementType:'labels',stylers:[{visibility:'on'}]});
+  expect(URBAN_MAP_STYLES).toContainEqual({featureType:'road.local',elementType:'labels',stylers:[{visibility:'on'}]});
+  expect(URBAN_MAP_STYLES).toContainEqual({featureType:'poi',stylers:[{visibility:'off'}]});
+ });
+});
