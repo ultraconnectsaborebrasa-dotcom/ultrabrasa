@@ -837,3 +837,8 @@
 - [x] Preservar mapa amplo e contornos; escurecer a região externa sem cortar a área atendida.
 - [x] Liberar somente a rodinha, preservando o zoom mínimo mesmo com o botão ativo.
 - [x] Computador (inclusive tamanho da captura) e celular conferidos; rodinha aproxima e não afasta além da área. 19 testes passaram e checagem sem erros; nenhuma entrega alterada e nada publicado.
+
+## Entregadores: pedidos compactos
+- [x] Separar cartões numerados, compactar informações e mostrar WhatsApp somente como botão.
+- [x] Reunir detalhes e ações em abertura individual, preservando contato, horários, avisos e sequência.
+- [x] Computador e celular conferidos com entregas reais, detalhes abertos sem alterações; nove testes aprovados e checagem sem erros. Nada publicado.
