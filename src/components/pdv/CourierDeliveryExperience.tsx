@@ -171,7 +171,29 @@ export function CourierDeliveryExperience({
     </header>
 
     <CourierQrScanner onAssigned={onRefresh} />
-    {showMarmitas && couriers[0] && <div className="rounded-lg border bg-card p-4"><div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Minhas marmitas</h3><p className="text-xs text-muted-foreground">{couriers[0].product_name ?? 'Carga ainda não registrada'}</p></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${couriers[0].operational_status === 'returning' ? 'bg-warning/10 text-warning' : (couriers[0].operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{couriers[0].operational_status === 'returning' ? 'Voltando à base' : (couriers[0].operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-muted/50 p-2"><b className="block text-xl">{ownStock.remaining ?? '—'}</b><span className="text-[10px] text-muted-foreground">Comigo</span></div><div className="rounded-lg bg-muted/50 p-2"><b className="block text-xl">{ownStock.reserved}</b><span className="text-[10px] text-muted-foreground">Reservadas</span></div><div className="rounded-lg bg-primary/10 p-2"><b className="block text-xl text-primary">{ownStock.available ?? '—'}</b><span className="text-[10px] text-muted-foreground">Livres</span></div></div><Button className="mt-3 h-12 w-full" disabled={busy || (ownStock.available ?? 0) < 1} onClick={() => setSelling(true)}><ShoppingBag size={18} />Vender marmita</Button>{(ownStock.available ?? 0) < 1 && <p className="mt-2 text-center text-xs text-muted-foreground">Sem marmitas livres para vender agora.</p>}</div>}
+    {showMarmitas && couriers[0] && <div className="rounded-lg border bg-card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold">Minhas marmitas</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{ownStock.available === null ? 'Carga não registrada' : `${Math.max(0, ownStock.available)} livres para vender`}</p>
+        </div>
+        <Button type="button" size="sm" className="h-9 shrink-0 gap-1.5 px-2.5 text-xs font-semibold" disabled={busy || (ownStock.available ?? 0) < 1} onClick={() => setSelling(true)}><ShoppingBag size={15} aria-hidden="true" />Vender marmita</Button>
+      </div>
+      <details className="group mt-2 text-xs text-muted-foreground">
+        <summary className="flex cursor-pointer list-none items-center gap-1">Ver carga <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
+        <div className="mt-2 space-y-2 border-t pt-2">
+          <div className="flex flex-wrap justify-between gap-1">
+            <span>{couriers[0].product_name ?? 'Carga ainda não registrada'}</span>
+            <span>{couriers[0].operational_status === 'returning' ? 'Voltando à base' : (couriers[0].operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-md bg-muted/50 p-2"><b className="block text-base text-foreground">{ownStock.remaining ?? '—'}</b>Comigo</div>
+            <div className="rounded-md bg-muted/50 p-2"><b className="block text-base text-foreground">{ownStock.reserved}</b>Reservadas</div>
+            <div className="rounded-md bg-primary/10 p-2"><b className="block text-base text-primary">{ownStock.available === null ? '—' : Math.max(0, ownStock.available)}</b>Livres</div>
+          </div>
+        </div>
+      </details>
+    </div>}
     </>}
     {selling && <CourierDirectSaleDialog free={Math.max(0, ownStock.available ?? 0)} onClose={() => setSelling(false)} onSold={onRefresh} />}
     {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
