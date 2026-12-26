@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund --include=dev --include=optional
-      - run: npm test -- src/test/eunapolis-delivery.test.ts src/test/delivery-district-groups.test.ts src/test/courier-map-color.test.ts src/test/available-delivery-panel.test.tsx src/test/delivery-print.test.ts src/test/delivery-receipt.test.ts src/test/courier-delivery-queue.test.tsx
-      - run: npm run build
+      - id: install
+        run: npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund --include=dev --include=optional --no-save @testing-library/dom@10
+      - run: npm test -- src/test/eunapolis-delivery.test.ts src/test/delivery-district-groups.test.ts src/test/courier-map-color.test.ts src/test/available-delivery-panel.test.tsx src/test/delivery-print.test.ts src/test/delivery-receipt.test.ts src/test/courier-delivery-queue.test.tsx src/test/district-editor.test.tsx
+      - if: steps.install.outcome == 'success'
+        run: npm run build
