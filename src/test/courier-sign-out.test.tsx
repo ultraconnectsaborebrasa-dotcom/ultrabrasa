@@ -18,7 +18,7 @@ describe('saída segura do entregador', () => {
     const signOut = vi.fn(() => new Promise<void>(done => { resolve = done; }));
     render(<CourierSignOutButton signOut={signOut} />);
     fireEvent.click(screen.getByRole('button', { name: 'Sair da conta' }));
-    const confirm = screen.getByRole('button', { name: 'Sair', exact: true });
+    const confirm = screen.getByRole('button', { name: /^Sair$/ });
     fireEvent.click(confirm); fireEvent.click(confirm);
     expect(signOut).toHaveBeenCalledTimes(1);
     resolve();
@@ -28,9 +28,9 @@ describe('saída segura do entregador', () => {
     const signOut = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
     render(<CourierSignOutButton signOut={signOut} />);
     fireEvent.click(screen.getByRole('button', { name: 'Sair da conta' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sair', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sair$/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível sair');
-    fireEvent.click(screen.getByRole('button', { name: 'Sair', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sair$/ }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(signOut).toHaveBeenCalledTimes(2);
   });
