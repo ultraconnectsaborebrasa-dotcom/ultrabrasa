@@ -36,6 +36,15 @@ describe('aplicativo de entregas do motoboy', () => {
     expect(onStart).toHaveBeenCalledWith('route-1');
   });
 
+  it('mostra o endereço completo e a referência dentro do cartão da parada', () => {
+    const stop = delivery('a', 1, 'Pronto para entrega');
+    stop.address = { ...stop.address, complement: 'Casa B', city: 'Eunápolis', state: 'BA', postalCode: '45820-000' };
+    render(<CourierDeliveryExperience deliveries={[stop]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onDeliver={vi.fn()} onProblem={vi.fn(async () => true)} />);
+    const card = screen.getByRole('button', { name: /#101 · Cliente a/ });
+    expect(card).toHaveTextContent('Rua a, 1, Casa B, Centro, Eunápolis, BA, 45820-000');
+    expect(card).toHaveTextContent('Referência: Portão preto');
+  });
+
   it('mantém a baixa manual na parada escolhida', async () => {
     const { onDeliver, onStart, onProblem } = renderExperience('Em rota');
     fireEvent.click(screen.getByRole('button', { name: /#102 · Cliente b/ }));

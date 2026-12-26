@@ -164,7 +164,8 @@ export function CourierDeliveryExperience({
                 <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-bold ${done ? 'bg-success/10 text-success' : selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{done ? <Check size={18} /> : index + 1}</span>
                 <span className="min-w-0 flex-1">
                   <b className="block break-words text-base">#{stop.number} · {stop.customer || 'Cliente'}</b>
-                  <span className="mt-1 block text-sm font-medium">{stop.address.neighborhood || 'Bairro não informado'}</span>
+                  <span className="mt-1 block break-words text-sm font-medium">{addressText(stop.address) || 'Endereço não informado'}</span>
+                  {stop.address.reference && <span className="mt-1 block break-words text-xs text-muted-foreground">Referência: {stop.address.reference}</span>}
                   <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{stop.status}</span>{stop.total !== null && stop.due != null && <span className={`rounded-full px-2 py-0.5 font-semibold ${stop.due > 0 ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'}`}>{stop.due > 0 ? `A receber ${brl(stop.due)}` : stop.payment_status === 'Pago' ? 'Pago' : 'Sem saldo a receber'}</span>}</span>
                   <OrderAttentionBadges createdAt={stop.created_at ?? null} note={stop.note} items={stop.items} className="mt-2" />
                 </span>
