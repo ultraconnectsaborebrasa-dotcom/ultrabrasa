@@ -6,6 +6,7 @@ import { emptyDelivery, type Delivery, type DeliveryRoute } from '@/lib/delivery
 vi.mock('@/components/pdv/CourierOperationsPanel', () => ({ CourierOperationsPanel: () => <div>Operação do mapa</div> }));
 vi.mock('@/components/pdv/DeliveryPaymentDialog', () => ({ DeliveryPaymentDialog: ({ onResolved, onClose }: { onResolved: (answer: string) => void; onClose: () => void }) => <div role="dialog" aria-label="Conferir recebimento"><button onClick={() => onResolved('payment_recorded')}>Confirmar que recebi e dar baixa</button><button onClick={() => onResolved('customer_paid')}>Cliente informou que já pagou · solicitar conferência</button><button onClick={onClose}>Voltar</button></div> }));
 vi.mock('@/lib/confirm-action', () => ({ confirmAction: vi.fn(async () => true) }));
+vi.mock('@/components/pdv/CourierDirectSaleDialog', () => ({ CourierDirectSaleDialog: ({ free, onClose }: { free: number; onClose: () => void }) => <div role="dialog" aria-label="Venda de marmita"><span>{free} disponíveis para venda</span><button onClick={onClose}>Fechar venda</button></div> }));
 
 const route: DeliveryRoute = { id: 'route-1', name: 'Rota da manhã', courier_id: 'courier-1', created_at: '2026-11-19T12:00:00Z', origin: 'Base', distance_meters: null, duration_seconds: null };
 const delivery = (id: string, position: number, status: Delivery['status']): Delivery => ({
@@ -30,6 +31,23 @@ function openDelivery(number = 101) {
 
 describe('aplicativo de entregas do motoboy', () => {
   afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it('oferece o botão compacto de venda com a quantidade livre e bloqueia a venda sem estoque', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-19T14:00:00Z'));
+    const courier = { id: 'courier-1', name: 'Entregador', phone: '', user_id: 'user-1', active: true, remaining_quantity: 5 };
+    const props = { deliveries: [delivery('a', 1, 'Em rota')], routes: [route], busy: false, loading: false, refreshing: false, error: '', onRefresh: vi.fn(), onStart: vi.fn(), onDeliver: vi.fn(), onProblem: vi.fn(async () => true) };
+    const { rerender } = render(<CourierDeliveryExperience {...props} couriers={[courier]} />);
+    expect(screen.getByText('4 livres para vender')).toBeVisible();
+    const sell = screen.getByRole('button', { name: 'Vender marmita' });
+    expect(sell).not.toHaveClass('w-full');
+    fireEvent.click(sell);
+    expect(screen.getByRole('dialog', { name: 'Venda de marmita' })).toHaveTextContent('4 disponíveis para venda');
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar venda' }));
+    rerender(<CourierDeliveryExperience {...props} couriers={[{ ...courier, remaining_quantity: 1 }]} />);
+    expect(screen.getByText('0 livres para vender')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Vender marmita' })).toBeDisabled();
+  });
 
   it('mostra o pedido designado e as paradas antes de iniciar', () => {
     const { onStart } = renderExperience();
