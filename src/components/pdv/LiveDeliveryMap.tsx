@@ -1,6 +1,6 @@
 import { appendContourPoint, canSaveContours, changeDistrictContour, undoContourPoint } from '@/lib/district-contour-edit';
 import { DEFAULT_DISTRICTS, neighborhoodKey, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
-import { boundsForMapPoints, cityMapConstraints, cityMapCenter, mapBoundsContains, urbanNavigationOptions, shouldRecenterOnResize, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
+import { boundsForMapPoints, cityMapConstraints, cityMapCenter, mapBoundsContains, urbanNavigationOptions, measuredUrbanMinimum, urbanMapHeight, shouldRecenterOnResize, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
 import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
 import { courierMapColor } from '@/lib/courier-map-color';
 import { toast } from 'sonner';
@@ -81,6 +81,8 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   const [showContours,setShowContours]=useState(true);
   const [freeNavigation,setFreeNavigation]=useState(false);
   const freeNavigationRef=useRef(false);
+  const cancelHomeFit=useRef<(()=>void)|null>(null);
+  const homeFitting=useRef(false);
   const [contourDraft,setContourDraft]=useState<{revision:number; districts:DeliveryDistrict[]}|null>(null);
   const [contourBusy,setContourBusy]=useState(false);
   const [districtId,setDistrictId]=useState('distrito-1');
@@ -128,24 +130,49 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       infoWindow.current=new google.maps.InfoWindow({disableAutoPan:true});
       setApi(google);setMapVersion(v=>v+1);
     }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o mapa.'); });
-    return () => { active = false; infoWindow.current?.close();infoWindow.current=null;infoKey.current=null;markers.current.forEach(entry=>{window.google?.maps.event.clearInstanceListeners(entry.marker);entry.marker.setMap(null);});markers.current.clear();line.current?.setMap(null);line.current=null;routeLineKey.current='';map.current=null; };
+    return () => { active = false;cancelHomeFit.current?.(); infoWindow.current?.close();infoWindow.current=null;infoKey.current=null;markers.current.forEach(entry=>{window.google?.maps.event.clearInstanceListeners(entry.marker);entry.marker.setMap(null);});markers.current.clear();line.current?.setMap(null);line.current=null;routeLineKey.current='';map.current=null; };
   }, [base?.id, base?.base_latitude, base?.base_longitude]);
 
+  function stopHomeFit(){
+    cancelHomeFit.current?.();
+    cancelHomeFit.current=null;
+    homeFitting.current=false;
+  }
   function applyNavigationMode(free:boolean,reset=false){
+    stopHomeFit();
     freeNavigationRef.current=free;
     setFreeNavigation(free);
     const instance=map.current,element=container.current;
     if(!instance||!element)return;
     const fractional=instance.get('isFractionalZoomEnabled')!==false;
     const options=urbanNavigationOptions(URBAN_CITY_BOUNDS,element.clientWidth,element.clientHeight,free,fractional);
-    instance.setOptions(options);
-    if(reset){
-      instance.setCenter(cityMapCenter(URBAN_CITY_BOUNDS));
-      instance.setZoom(options.minZoom);
-    }
+    if(free||!reset){instance.setOptions(options);return;}
+    if(!element.clientWidth||!element.clientHeight)return;
+    // Fit with no previous constraints. Lock only after the actual renderer confirms
+    // what fits on this screen (including fractional/raster rounding and fullscreen).
+    homeFitting.current=true;
+    instance.setOptions({minZoom:0,restriction:null,scrollwheel:false});
+    let listener:GoogleApi=null,timer:number|undefined;
+    const cancel=()=>{listener?.remove();if(timer!==undefined)window.clearTimeout(timer);homeFitting.current=false;};
+    cancelHomeFit.current=cancel;
+    const finish=()=>{
+      if(cancelHomeFit.current!==cancel||map.current!==instance)return;
+      const visible=instance.getBounds()?.toJSON()??null;
+      const zoom=measuredUrbanMinimum(URBAN_CITY_BOUNDS,element.clientWidth,element.clientHeight,instance.getZoom(),visible);
+      const fittedCorrectly=visible&&mapBoundsContains(visible,URBAN_CITY_BOUNDS);
+      cancel();cancelHomeFit.current=null;
+      // Non-strict restriction will not silently zoom in to enforce its edges.
+      instance.setOptions({...urbanNavigationOptions(URBAN_CITY_BOUNDS,element.clientWidth,element.clientHeight,false,fractional),minZoom:zoom});
+      if(!fittedCorrectly){instance.setCenter(cityMapCenter(URBAN_CITY_BOUNDS));instance.setZoom(zoom);}
+    };
+    listener=instance.addListener('idle',finish);
+    // fitBounds can be a no-op when already at the exact framing.
+    timer=window.setTimeout(finish,1800);
+    instance.fitBounds(URBAN_CITY_BOUNDS,urbanFitPadding(element.clientWidth,element.clientHeight));
   }
   function restoreUrbanView(){applyNavigationMode(false,true);}
   function allowExternalFocus(bounds:MapBounds){
+    if(homeFitting.current)applyNavigationMode(false);
     // An explicit selection can still locate an order or a courier outside the city.
     // Live GPS updates never call this without a new focus token.
     if(!freeNavigationRef.current&&!mapBoundsContains(URBAN_CITY_BOUNDS,bounds)){
@@ -164,6 +191,19 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   },[api,mapVersion]);
 
   useEffect(()=>{
+    const element=container.current;
+    if(!element)return;
+    const adjust=()=>{
+      if(window.matchMedia('(min-width: 768px)').matches&&!document.fullscreenElement){
+        element.style.height=urbanMapHeight(window.innerHeight,element.getBoundingClientRect().top)+'px';
+      }else element.style.removeProperty('height');
+    };
+    const frame=window.requestAnimationFrame(adjust);
+    window.addEventListener('resize',adjust);
+    document.addEventListener('fullscreenchange',adjust);
+    return()=>{window.cancelAnimationFrame(frame);window.removeEventListener('resize',adjust);document.removeEventListener('fullscreenchange',adjust);};
+  },[mapVersion,Boolean(base),Boolean(error)]);
+  useEffect(()=>{
     const instance=map.current,element=container.current;
     if(!api||!instance||!element)return;
     let previousSize='',previousMin=Number(instance.get('minZoom'));
@@ -176,20 +216,24 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       if(freeNavigationRef.current)return;
       // Read the actual current minimum, since the user may have unlocked/relocked.
       previousMin=Number(instance.get('minZoom'))||previousMin;
-      const wholeCity=shouldRecenterOnResize(instance.getZoom(),previousMin,false);
-      const options=urbanNavigationOptions(URBAN_CITY_BOUNDS,element.clientWidth,element.clientHeight,false,fractional);
-      instance.setOptions(options);
-      if(wholeCity){
-        instance.setCenter(cityMapCenter(URBAN_CITY_BOUNDS));
-        instance.setZoom(options.minZoom);
+      const wholeCity=homeFitting.current||shouldRecenterOnResize(instance.getZoom(),previousMin,false);
+      if(wholeCity){restoreUrbanView();}
+      else {
+        const options=urbanNavigationOptions(URBAN_CITY_BOUNDS,element.clientWidth,element.clientHeight,false,fractional);
+        instance.setOptions(options);
+        previousMin=options.minZoom;
       }
-      previousMin=options.minZoom;
     };
     apply();
     const listener=instance.addListener('isfractionalzoomenabled_changed',apply);
     const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(apply);
     observer?.observe(element);
-    return()=>{observer?.disconnect();api.maps.event.removeListener(listener);};
+    const homeCenter=instance.addListener('idle',()=>{
+      if(freeNavigationRef.current||homeFitting.current||!shouldRecenterOnResize(instance.getZoom(),Number(instance.get('minZoom')),false))return;
+      const center=instance.getCenter(),home=cityMapCenter(URBAN_CITY_BOUNDS);
+      if(center&&(Math.abs(center.lat()-home.lat)>0.000005||Math.abs(center.lng()-home.lng)>0.000005))instance.setCenter(home);
+    });
+    return()=>{observer?.disconnect();api.maps.event.removeListener(listener);api.maps.event.removeListener(homeCenter);stopHomeFit();};
   },[api,mapVersion]);
 
   useEffect(()=>{onContourEditingChange?.(Boolean(contourDraft));return()=>onContourEditingChange?.(false);},[Boolean(contourDraft),onContourEditingChange]);
@@ -399,7 +443,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   if (!base) return <p className="rounded-lg border p-4 text-sm text-muted-foreground">A base ainda não foi configurada.</p>;
   return <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-1.5 rounded-xl border bg-card p-2">
-      <Button size="sm" variant={!freeNavigation&&(!focus||focus.type==='all')?'default':'outline'} disabled={!api||Boolean(error)||Boolean(contourDraft)||Boolean(editingLocation)} onClick={()=>{restoreUrbanView();onFocusDistrict?.('');}}><Crosshair size={15}/>Área atendida</Button>
+      <Button size="sm" variant={!freeNavigation&&(!focus||focus.type==='all')?'default':'outline'} disabled={!api||Boolean(error)||Boolean(contourDraft)||Boolean(editingLocation)} onClick={()=>{if(onFocusDistrict)onFocusDistrict('');else restoreUrbanView();}}><Crosshair size={15}/>Área atendida</Button>
       <Button size="sm" variant={freeNavigation?'secondary':'outline'} aria-pressed={freeNavigation} disabled={!api||Boolean(error)||(freeNavigation&&Boolean(contourDraft||editingLocation))} onClick={()=>freeNavigation?restoreUrbanView():applyNavigationMode(true)}>{freeNavigation?<Lock size={15}/>:<LockOpen size={15}/>} {freeNavigation?'Limitar zoom':'Liberar zoom'}</Button>
       {onFocusDistrict&&<label className="min-w-40 flex-1 text-xs text-muted-foreground"><span className="sr-only">Localizar distrito ou bairro</span><select aria-label="Localizar distrito ou bairro" className="field w-full" disabled={!api||Boolean(error)||Boolean(contourDraft)||Boolean(editingLocation)} value={focus?.type==='district'?JSON.stringify([focus.districtId,focus.neighborhood??'']):''} onChange={e=>{if(!e.target.value){onFocusDistrict('');return;}const [id,bairro]=JSON.parse(e.target.value) as [string,string];onFocusDistrict(id,bairro||undefined);}}><option value="">Localizar distrito ou bairro</option>{config.districts.map(z=><optgroup key={z.id} label={z.name}><option value={JSON.stringify([z.id,''])}>Todo o {z.name}</option>{z.neighborhoods.map(n=><option key={n} value={JSON.stringify([z.id,n])}>{n}</option>)}</optgroup>)}</select></label>}
       <Button size="sm" variant={showContours?'secondary':'outline'} aria-pressed={showContours} disabled={Boolean(contourDraft)} onClick={()=>setShowContours(v=>!v)}><Layers size={15}/>{showContours?"Ocultar contornos":"Mostrar contornos"}</Button>{admin&&!contourDraft&&<Button size="sm" variant="outline" disabled={!config.revision||Boolean(editingLocation)||!api||Boolean(error)} onClick={()=>{setShowContours(true);setDrawMode(false);setContourDraft({revision:config.revision,districts:structuredClone(config.districts)});}}>Editar contornos</Button>}
@@ -423,7 +467,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       <Button size="sm" variant="outline" disabled={savingLocation} onClick={onCancelDeliveryPosition}><X size={14} />Cancelar</Button>
       <Button size="sm" disabled={!editingLocation.touched || savingLocation} onClick={onSaveDeliveryPosition}>{savingLocation ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}{savingLocation ? 'Salvando…' : 'Salvar ponto'}</Button>
     </div>}
-    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[500px] w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm md:h-[max(560px,calc(100dvh-270px))]" aria-label="Mapa da base, entregadores e entregas" />}
+    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[500px] w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm md:h-[max(320px,calc(100dvh-270px))]" aria-label="Mapa da base, entregadores e entregas" />}
   </div>;
 }
 
