@@ -2696,6 +2696,10 @@ export type Database = {
       }
       read_courier_settlement: { Args: { p_day?: string }; Returns: Json }
       read_delivery_board: { Args: Record<PropertyKey, never>; Returns: Json }
+      read_delivery_board_scoped: {
+        Args: { p_active_only: boolean }
+        Returns: Json
+      }
       read_delivery_district_config: {
         Args: Record<PropertyKey, never>
         Returns: Json

@@ -155,7 +155,7 @@ export function decodeRoutePolyline(encoded: string): { latitude: number; longit
 /** A realtime GPS event may patch only a location already present in the authorized projection. */
 export function patchCourierLocation(current:CourierOperations|undefined,row:Record<string,unknown>):CourierOperations|undefined {
   if(!current)return undefined;
-  const index=current.locations.findIndex(location=>location.courier_id===row.courier_id);
+  const index=current.locations.findIndex(location=>location.courier_id===row["courier_id"]);
   if(index<0)return undefined;
   const previous=current.locations[index]!;
   const {latitude,longitude,accuracy_meters,located_at,consent_at}=row;
