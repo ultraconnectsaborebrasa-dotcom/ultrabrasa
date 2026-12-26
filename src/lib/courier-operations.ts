@@ -151,3 +151,20 @@ export function decodeRoutePolyline(encoded: string): { latitude: number; longit
   }
   return points;
 }
+
+/** A realtime GPS event may patch only a location already present in the authorized projection. */
+export function patchCourierLocation(current:CourierOperations|undefined,row:Record<string,unknown>):CourierOperations|undefined {
+  if(!current)return undefined;
+  const index=current.locations.findIndex(location=>location.courier_id===row.courier_id);
+  if(index<0)return undefined;
+  const previous=current.locations[index]!;
+  const {latitude,longitude,accuracy_meters,located_at,consent_at}=row;
+  if(typeof latitude!=='number'||!Number.isFinite(latitude)||Math.abs(latitude)>90||
+     typeof longitude!=='number'||!Number.isFinite(longitude)||Math.abs(longitude)>180||
+     typeof accuracy_meters!=='number'||!Number.isFinite(accuracy_meters)||accuracy_meters<0||
+     typeof located_at!=='string'||!Number.isFinite(Date.parse(located_at))||
+     typeof consent_at!=='string'||consent_at!==previous.consent_at)return undefined;
+  if(Date.parse(located_at)<=Date.parse(previous.located_at))return current;
+  const locations=current.locations.slice();locations[index]={...previous,latitude,longitude,accuracy_meters,located_at,consent_at};
+  return {...current,locations};
+}
