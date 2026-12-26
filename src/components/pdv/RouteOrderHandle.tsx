@@ -1,7 +1,8 @@
 import { useRef, type PointerEvent } from 'react';
 import { GripVertical } from 'lucide-react';
 
-export type ReorderRoute = (routeId: string, expected: string[], next: string[]) => Promise<boolean>;
+/** scope is the real courier id (shared queue) or, for a batch without courier, its route id. */
+export type ReorderRoute = (scope: string, expected: string[], next: string[]) => Promise<boolean>;
 
 export function moveRouteStop(ids: string[], source: string, target: string): string[] | null {
   const from = ids.indexOf(source), to = ids.indexOf(target);
@@ -13,8 +14,8 @@ export function moveRouteStop(ids: string[], source: string, target: string): st
 }
 
 /** Only the handle captures touch; the rest of the card remains scrollable. */
-export function RouteOrderHandle({ id, number, routeId, ids, disabled, onReorder }: {
-  id: string; number: number; routeId: string; ids: string[]; disabled: boolean; onReorder: ReorderRoute;
+export function RouteOrderHandle({ id, number, scope, ids, disabled, onReorder }: {
+  id: string; number: number; scope: string; ids: string[]; disabled: boolean; onReorder: ReorderRoute;
 }) {
   const gesture = useRef<{ pointer: number; x: number; y: number; ids: string[]; target?: HTMLElement | undefined; moved: boolean } | null>(null);
   function clear() {
@@ -23,11 +24,11 @@ export function RouteOrderHandle({ id, number, routeId, ids, disabled, onReorder
   }
   function targetAt(event: PointerEvent<HTMLButtonElement>) {
     const element = document.elementFromPoint?.(event.clientX, event.clientY)?.closest<HTMLElement>('[data-route-stop]');
-    return element?.dataset['routeId'] === routeId && gesture.current?.ids.includes(element.dataset['routeStop'] ?? '') ? element : undefined;
+    return element?.dataset['orderScope'] === scope && gesture.current?.ids.includes(element.dataset['routeStop'] ?? '') ? element : undefined;
   }
   function save(expected: string[], target: string) {
     const next = moveRouteStop(expected, id, target);
-    if (next && !disabled) void onReorder(routeId, expected, next);
+    if (next && !disabled) void onReorder(scope, expected, next);
   }
   return <button type="button" className="flex min-h-11 w-11 shrink-0 touch-none select-none items-center justify-center rounded-lg border bg-background text-muted-foreground hover:border-primary hover:text-primary active:cursor-grabbing disabled:opacity-40 cursor-grab"
     aria-label={`Reordenar pedido #${number}`} title="Segure e arraste; no teclado, use as setas para cima ou para baixo" disabled={disabled || ids.length < 2}

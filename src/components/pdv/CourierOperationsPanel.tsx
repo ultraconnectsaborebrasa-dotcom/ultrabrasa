@@ -11,6 +11,7 @@ import { brl } from '@/lib/pdv-store';
 import { canReadCourierOperations, COURIER_SHIFTS, courierShiftPayments, courierTimeTotals, isCourierLocationStale, saoPauloDay, showCourierMarmitaStock, type CourierOperations, type DeliveryRouteCalculation } from '@/lib/courier-operations';
 import { addressText, canCorrectDeliveryMapPin, courierMarmitaStock as stockFor, deliveryCoordinates, deliveryMarmitaQuantity, filterCouriersByAvailability, isCourierAvailable, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { courierActiveDeliveries } from '@/lib/delivery-dispatch';
+import { courierDeliveryQueue } from '@/lib/courier-route';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { calculateDeliveryRoute, saveDeliveryMapPin } from '@/lib/delivery-route.functions';
@@ -251,7 +252,9 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
             const location = operations.locations.find(item => item.courier_id === driver.id);
             const stale = location ? isCourierLocationStale(location.located_at) : false;
             const stock = stockFor(driver, deliveries);
-            const assigned = courierActiveDeliveries(deliveries, driver.id);
+            // Same canonical queue as Rotas and the courier app; stops without a batch keep their place at the end.
+            const queued = courierDeliveryQueue(deliveries, routes, driver.id);
+            const assigned = [...queued, ...courierActiveDeliveries(deliveries, driver.id).filter(delivery => !queued.includes(delivery))];
             const assignedMarmitas = assigned.reduce((total, delivery) => total + deliveryMarmitaQuantity(delivery), 0);
             const selected = focus.type === 'courier' && focus.courierId === driver.id;
             return <article key={driver.id} className={`space-y-3 rounded-xl border bg-background p-4 ${selected ? 'border-primary ring-1 ring-primary' : ''}`}>
@@ -270,7 +273,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                   const zone = deliveryZone(delivery.address);
                   return <li key={delivery.id} className="space-y-2 rounded-lg border bg-background p-2.5">
                     <button type="button" onClick={() => focusDelivery(delivery)} className="w-full text-left">
-                      <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{assigned.slice(0, index).filter(d => d.route_id === delivery.route_id).length + 1}ª parada · #{delivery.number} · {delivery.customer}</b><span className="text-xs text-warning">{delivery.status === 'Em rota' ? 'Na rua' : delivery.status}</span></span>
+                      <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{index + 1}ª entrega · #{delivery.number} · {delivery.customer}</b><span className="text-xs text-warning">{delivery.status === 'Em rota' ? 'Na rua' : delivery.status}</span></span>
                       <OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/>
                       <span className="mt-1 block text-xs font-medium text-primary">{zone?.name ?? 'Distrito a confirmar'} · {delivery.address.neighborhood || 'Bairro não informado'}</span>
                       <span className="mt-1 flex items-start gap-1.5 text-sm"><MapPin size={14} className="mt-0.5 shrink-0 text-primary" /><span className="min-w-0 break-words font-medium">{addressText(delivery.address) || 'Endereço não informado'}</span></span>

@@ -820,3 +820,10 @@
 - [x] Botão "Buscar pedido" em todas as abas do administrador e do Caixa (nome, telefone, número do pedido ou da comanda).
 - [x] Histórico: atendente, baixa (quem e como), cancelamento (quem e motivo), edições, ajustes, entrega e comprovantes.
 - [x] Conferido no Caixa (dados fictícios), no celular e na conta de administrador (leitura real); 5 testes novos.
+
+## Fila única de entregas por entregador
+- [x] Aplicativo do entregador sem abas de rota: uma lista numerada com todas as entregas pendentes; iniciar/chegada/entrega usam o lote real da entrega.
+- [x] Rotas (equipe): um cartão por entregador na mesma ordem, com arrastar entre lotes; ações de lote usam o route_id real.
+- [x] Testes: 7 novos de tela/ordenação e teste de banco aprovado em banco temporário isolado (3 entregas em 3 lotes, novo pedido, transferência, conclusão, chegada, permissões).
+- [ ] Aplicar `.lovable/sql/courier_delivery_sequence.sql` no banco (aguarda aprovação do responsável); até lá a lista única aparece, mas arrastar não salva.
+- [ ] Publicar após validar; depende da aprovação e da publicação.

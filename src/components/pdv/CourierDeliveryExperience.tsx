@@ -14,18 +14,17 @@ import {
   PackageCheck,
   Phone,
   RefreshCw,
-  Route as RouteIcon,
   ShoppingBag,
   Truck,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { addressText, canFinishDelivery, courierMarmitaStock, googleMapsLink, partitionDeliveryRoutes, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
+import { addressText, canFinishDelivery, courierMarmitaStock, googleMapsLink, type Courier, type Delivery, type DeliveryRoute, type MarmitaProduct } from '@/lib/delivery';
 import { showCourierMarmitaStock } from '@/lib/courier-operations';
 import { brl } from '@/lib/pdv-store';
 import { normalizePhone, whatsappLink } from '@/lib/pdv-customers';
-import { courierRouteProgress, courierRouteStatus } from '@/lib/courier-route';
+import { courierDeliveryQueue, courierRouteProgress, courierRouteStatus } from '@/lib/courier-route';
 import { CourierOperationsPanel } from './CourierOperationsPanel';
 import { CourierDeliveryHistory } from './CourierDeliveryHistory';
 import { CourierDirectSaleDialog } from './CourierDirectSaleDialog';
@@ -92,7 +91,6 @@ export function CourierDeliveryExperience({
   const [showMarmitas, setShowMarmitas] = useState(true);
   useEffect(() => { const update = () => setShowMarmitas(showCourierMarmitaStock()); update(); const interval = window.setInterval(update, 30000); return () => window.clearInterval(interval); }, []);
   const [mode, setMode] = useState<'current' | 'history'>('current');
-  const [routeId, setRouteId] = useState<string | null>(null);
   const [stopId, setStopId] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ delivery: Delivery; text: string } | null>(null);
   const [problemBusy, setProblemBusy] = useState(false);
@@ -102,17 +100,21 @@ export function CourierDeliveryExperience({
   const [finishingBusy, setFinishingBusy] = useState(false);
   const finishingLock = useRef(false);
   const [selling, setSelling] = useState(false);
-  const partitioned = useMemo(() => partitionDeliveryRoutes(routes, deliveries), [routes, deliveries]);
-  const route = partitioned.active.find(item => item.id === routeId) ?? partitioned.active[0] ?? null;
-  const stops = useMemo(() => deliveries.filter(delivery => delivery.route_id === route?.id), [deliveries, route?.id]);
-  const progress = courierRouteProgress(stops);
-  const activeArrival = progress.ordered.find(stop => stop.arrived_at && canFinishDelivery(stop.status)) ?? null;
-  const activeStops = progress.ordered.filter(stop => canFinishDelivery(stop.status));
+  // One queue for every pending delivery, whatever batch (route_id) it was assigned in.
+  const activeStops = useMemo(() => courierDeliveryQueue(deliveries, routes), [deliveries, routes]);
+  const activeArrival = activeStops.find(stop => stop.arrived_at) ?? null;
   const displayedStops = activeStops;
   const orderIds = activeStops.map(stop => stop.id);
-  const sequenceKey = JSON.stringify([route?.id, orderIds]);
+  const orderScope = routes.find(item => item.id === activeStops[0]?.route_id)?.courier_id ?? '';
+  const sequenceKey = JSON.stringify(orderIds);
   useEffect(() => { setStopId(null); }, [sequenceKey]);
   const selectedStop = activeArrival ?? activeStops.find(stop => stop.id === stopId) ?? activeStops[0] ?? null;
+  // Start, waiting and readiness still belong to the real batch of the selected delivery.
+  const route = routes.find(item => item.id === selectedStop?.route_id) ?? null;
+  const progress = courierRouteProgress(deliveries.filter(delivery => delivery.route_id === route?.id));
+  const openBatches = new Set(activeStops.map(stop => stop.route_id));
+  const stops = deliveries.filter(delivery => openBatches.has(delivery.route_id));
+  const deliveredCount = stops.filter(stop => stop.status === 'Entregue').length;
   const organizingLocked = busy || Boolean(activeArrival || finishing || finishingBusy);
   const detailRef = useRef<HTMLElement>(null);
   const ownStock = courierMarmitaStock(couriers[0], deliveries);
@@ -169,17 +171,15 @@ export function CourierDeliveryExperience({
       </nav>
 
       {mode === 'history' ? <CourierDeliveryHistory deliveries={deliveries} routes={routes} /> : !route ? <EmptyState title="Nenhum pedido designado" description="Quando a loja designar uma entrega, ela aparecerá aqui com o endereço e as paradas." /> : <>
-        {partitioned.active.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1">{partitioned.active.map((item, index) => <Button key={item.id} size="sm" variant={item.id === route.id ? 'default' : 'outline'} className="shrink-0" onClick={() => { setRouteId(item.id); setStopId(null); }}><RouteIcon size={14} />Rota {index + 1} · {item.name}</Button>)}</div>}
-
         <section aria-label="Escolher próxima entrega" className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ListOrdered size={21} /></span>
-            <div className="min-w-0 flex-1"><h3 className="font-bold">Paradas da rota</h3><p className="mt-1 text-sm text-muted-foreground">{activeArrival ? 'Chegada confirmada: finalize ou informe um problema antes de trocar.' : 'Segure e arraste pelo puxador para alterar a ordem da loja e do entregador.'}</p></div>
+            <div className="min-w-0 flex-1"><h3 className="font-bold">Entregas pendentes</h3><p className="mt-1 text-sm text-muted-foreground">{activeArrival ? 'Chegada confirmada: finalize ou informe um problema antes de trocar.' : 'Segure e arraste pelo puxador para alterar a ordem. A loja vê a mesma sequência.'}</p></div>
           </div>
           <ol className="mt-3 grid gap-2">{displayedStops.map((stop, index) => {
             const selected = stop.id === selectedStop?.id;
             const done = stop.status === 'Entregue';
-            return <li key={stop.id} data-route-stop={stop.id} data-route-id={route.id} className="min-w-0 rounded-xl">
+            return <li key={stop.id} data-route-stop={stop.id} data-order-scope={orderScope} className="min-w-0 rounded-xl">
               <div className="flex items-stretch gap-1.5">
               <div className={`min-w-0 flex-1 overflow-hidden rounded-xl border transition-colors ${selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'bg-background hover:border-primary/50'}`}>
               <button type="button" aria-pressed={selected} disabled={!canFinishDelivery(stop.status) || Boolean(activeArrival && activeArrival.id !== stop.id)} title={activeArrival && activeArrival.id !== stop.id ? 'Conclua ou registre uma ocorrência na entrega já iniciada' : 'Escolher esta parada'} onClick={() => { setStopId(stop.id); detailRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); }} className="flex w-full min-w-0 items-start gap-3 p-3 text-left disabled:opacity-50">
@@ -196,7 +196,7 @@ export function CourierDeliveryExperience({
               </button>
               {stop.phone && <div className="flex justify-end px-3 pb-3"><RequestLocationButton phone={stop.phone} number={stop.number} /></div>}
               </div>
-              {onReorder && <RouteOrderHandle id={stop.id} number={stop.number} routeId={route.id} ids={orderIds} disabled={organizingLocked} onReorder={onReorder} />}
+              {onReorder && orderScope && <RouteOrderHandle id={stop.id} number={stop.number} scope={orderScope} ids={orderIds} disabled={organizingLocked} onReorder={onReorder} />}
               </div>
             </li>;
           })}</ol>
@@ -206,15 +206,15 @@ export function CourierDeliveryExperience({
         <article ref={detailRef} className="scroll-mt-24 overflow-hidden rounded-2xl border bg-card shadow-sm">
           <div className="border-b bg-primary/5 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
-              <div><p className="text-[11px] font-bold uppercase  text-primary">Sua rota</p><h3 className="mt-1 font-bold">{route.name}</h3></div>
+              <div><p className="text-[11px] font-bold uppercase  text-primary">Suas entregas</p><h3 className="mt-1 font-bold">{activeStops.length} {activeStops.length === 1 ? 'entrega pendente' : 'entregas pendentes'}</h3></div>
               <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusClass(courierRouteStatus(stops))}`}>{courierRouteStatus(stops)}</span>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-lg bg-background/80 p-2.5"><b className="block text-xl">{stops.length}</b><span className="text-[10px] text-muted-foreground">paradas</span></div>
-              <div className="rounded-lg bg-background/80 p-2.5"><b className="block text-xl">{progress.delivered}</b><span className="text-[10px] text-muted-foreground">entregues</span></div>
-              <div className="rounded-lg bg-background/80 p-2.5"><b className="block text-xl">{stops.filter(stop => canFinishDelivery(stop.status)).length}</b><span className="text-[10px] text-muted-foreground">restantes</span></div>
+              <div className="rounded-lg bg-background/80 p-2.5"><b className="block text-xl">{deliveredCount}</b><span className="text-[10px] text-muted-foreground">entregues</span></div>
+              <div className="rounded-lg bg-background/80 p-2.5"><b className="block text-xl">{activeStops.length}</b><span className="text-[10px] text-muted-foreground">restantes</span></div>
             </div>
-            <div role="progressbar" aria-label="Progresso da rota" aria-valuemin={0} aria-valuemax={stops.length} aria-valuenow={progress.delivered} className="mt-3 h-1.5 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${stops.length ? progress.delivered / stops.length * 100 : 0}%` }} /></div>
+            <div role="progressbar" aria-label="Progresso das entregas" aria-valuemin={0} aria-valuemax={stops.length} aria-valuenow={deliveredCount} className="mt-3 h-1.5 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${stops.length ? deliveredCount / stops.length * 100 : 0}%` }} /></div>
           </div>
 
           {selectedStop && <div className="p-4 sm:p-5">
@@ -240,7 +240,7 @@ export function CourierDeliveryExperience({
             {selectedStop.phone && <div className="mt-3 grid grid-cols-2 gap-2"><Button variant="outline" onClick={() => { window.location.href = `tel:+${selectedStop.phone.replace(/\D/g, '')}`; }}><Phone size={16} /> Ligar</Button><Button variant="outline" onClick={() => openMaps(whatsappLink(selectedStop.phone, ''))}><MessageCircle size={16} /> WhatsApp</Button><div className="col-span-2 flex justify-end"><RequestLocationButton phone={selectedStop.phone} number={selectedStop.number} /></div></div>}
 
             <div className="mt-5 space-y-2">
-              {progress.ready && route.courier_id && <Button size="lg" className="h-14 w-full rounded-lg text-base font-bold" disabled={busy} onClick={() => onStart(route.id)}><Navigation size={20} /> Iniciar rota</Button>}
+              {progress.ready && route.courier_id && <Button size="lg" className="h-14 w-full rounded-lg text-base font-bold" disabled={busy} onClick={() => onStart(route.id)}><Navigation size={20} /> Iniciar entregas</Button>}
               {!progress.ready && canFinishDelivery(selectedStop.status) && <>
                 <Button size="lg" variant={selectedStop.arrived_at ? 'outline' : 'default'} className="h-14 w-full rounded-xl text-base font-bold" onClick={() => openMaps(googleMapsLink(selectedStop.address))}><Navigation size={18} /> Navegar até o cliente</Button>
                 {onArrived && !selectedStop.arrived_at && <Button size="lg" variant="outline" className="h-14 w-full rounded-xl text-base font-bold" disabled={busy} onClick={() => onArrived(selectedStop.id)}><MapPin size={18} /> Confirmar chegada</Button>}
@@ -248,7 +248,7 @@ export function CourierDeliveryExperience({
                 <Button size="lg" className={`h-14 w-full rounded-xl text-base font-bold ${selectedStop.arrived_at ? 'bg-success text-white hover:bg-success/90' : ''}`} disabled={busy || finishingBusy || Boolean(finishing) || progress.waiting} onClick={() => confirmDelivery(selectedStop)}><Check size={20} /> Confirmar entrega</Button>
               </>}
               {onReceivePayment && (selectedStop.due ?? 0) > 0 && canFinishDelivery(selectedStop.status) && <Button size="lg" variant="outline" className="h-12 w-full rounded-lg" disabled={busy} onClick={() => void receivePayment(selectedStop)}><CircleDollarSign size={18} /> Registrar recebimento · {brl(selectedStop.due ?? 0)}</Button>}
-              {progress.waiting && <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-xs text-warning"><Clock3 className="mt-0.5 shrink-0" size={15} /> A loja ainda está preparando um ou mais pedidos desta rota.</p>}
+              {progress.waiting && <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-xs text-warning"><Clock3 className="mt-0.5 shrink-0" size={15} /> A loja ainda está preparando um ou mais pedidos que saem junto com esta entrega.</p>}
               {canFinishDelivery(selectedStop.status) && <Button variant="ghost" className="w-full text-muted-foreground" disabled={busy} onClick={() => setProblem({ delivery: selectedStop, text: selectedStop.problem ?? '' })}><AlertTriangle size={15} /> Não consegui entregar</Button>}
             </div>
           </div>}

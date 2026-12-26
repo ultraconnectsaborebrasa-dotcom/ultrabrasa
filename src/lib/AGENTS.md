@@ -40,3 +40,5 @@
 - Night-delivery QR codes are opaque RPC-only capabilities; locked courier claims enforce same-day, open-shift and ownership checks, preserve payments and atomically mark ready and assign. QR graphics and camera decoding stay local.
 
 - Order history search is one read-only allowlisted admin/cashier RPC resolving actor names server-side, so the Caixa gets full history without receiving the whole PDV snapshot.
+
+- A courier's pending deliveries form one queue across batches: a nullable per-delivery sequence, written only by the locked expected-order RPC and cleared by triggers on completion, cancellation or reassignment, so new stops fall to the end and batch (route_id) membership, internal positions and history never change. The browser sort in courier-route mirrors the RPC's ordering; batch actions keep using each stop's real route_id.

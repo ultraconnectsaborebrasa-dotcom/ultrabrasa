@@ -30,9 +30,9 @@ describe('aplicativo de entregas do motoboy', () => {
   it('mostra o pedido designado e as paradas antes de iniciar', () => {
     const { onStart } = renderExperience();
     expect(screen.getByText('PRÓXIMA PARADA')).toBeInTheDocument();
-    expect(screen.getByText('Paradas da rota')).toBeInTheDocument();
+    expect(screen.getByText('Entregas pendentes')).toBeInTheDocument();
     expect(screen.getAllByText('Referência: Portão preto').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Iniciar rota' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar entregas' }));
     expect(onStart).toHaveBeenCalledWith('route-1');
   });
 
@@ -87,7 +87,7 @@ describe('aplicativo de entregas do motoboy', () => {
     const { rerender } = render(<CourierDeliveryExperience {...props} deliveries={[recent,older]}/>);
     expect(screen.queryByRole('combobox', { name: 'Organizar lista' })).not.toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('button',{name:'Reordenar pedido #102'}), {key:'ArrowUp'});
-    expect(onReorder).toHaveBeenCalledWith(route.id, ['a','b'], ['b','a']);
+    expect(onReorder).toHaveBeenCalledWith(route.courier_id, ['a','b'], ['b','a']);
     expect(screen.getByRole('button',{name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
     rerender(<CourierDeliveryExperience {...props} deliveries={[{...recent,position:2},{...older,position:1}]}/>);
     expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');

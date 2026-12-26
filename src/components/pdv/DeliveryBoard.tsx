@@ -50,17 +50,19 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
  const [problem,setProblem]=useState<{id:string;text:string}|null>(null);
  const [paymentOrder,setPaymentOrder]=useState<string|null>(null);
  useEffect(()=>{setSelected(current=>current.filter(id=>query.data?.deliveries.some(d=>d.id===id&&canMountDeliveryRoute(d))));},[query.data]);
- async function reorderRoute(routeId:string,expected:string[],next:string[]){
+ async function reorderRoute(scope:string,expected:string[],next:string[]){
   if(busy)return false;
   setBusy(true);
   try{
-   const {error}=await supabase.rpc('reorder_delivery_route' as never,{p_route_id:routeId,p_expected_order:expected,p_new_order:next} as never);
+   // A courier's queue spans every batch; only a batch without courier is still ordered by its own route.
+   const shared=data.couriers.some(c=>c.id===scope);
+   const {error}=await supabase.rpc((shared?'reorder_courier_deliveries':'reorder_delivery_route') as never,{...(shared?{p_courier_id:scope}:{p_route_id:scope}),p_expected_order:expected,p_new_order:next} as never);
    if(error)throw new Error(error.message);
    const result=await query.refetch();
    if(result.error)toast.warning('Ordem salva. Atualize a lista para conferir.');
    else toast.success('Ordem atualizada para a loja e o entregador.');
    return true;
-  }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível organizar a rota.');await query.refetch();return false;}
+  }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível organizar as entregas.');await query.refetch();return false;}
   finally{setBusy(false);}
  }
  async function action(fn:()=>PromiseLike<{error:{message:string}|null}>,success:string){setBusy(true);try{const r=await fn();if(r.error)throw new Error(r.error.message);toast.success(success);void query.refetch();if(canManage&&!courier)void flushPush().catch(()=>{});return true;}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar.');return false;}finally{setBusy(false);}}

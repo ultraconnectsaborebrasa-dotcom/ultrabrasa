@@ -15,7 +15,7 @@ import { ReleaseDeliveryControl } from './ReleaseDeliveryControl';
 import { CourierMonthlyPayments } from './CourierMonthlyPayments';
 
 import { RouteOrderHandle, type ReorderRoute } from './RouteOrderHandle';
-import { courierRouteProgress } from '@/lib/courier-route';
+import { courierDeliveryQueue, courierRouteProgress } from '@/lib/courier-route';
 
 type EditorRoute = { id: string; name: string; courier: string; origin: string; stops: string[] };
 
@@ -58,24 +58,37 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
     return deliveries.filter(d => today.has(d.id) || (d.route_id && visibleIds.has(d.route_id) && canFinishDelivery(d.status)));
   }, [deliveries, currentRoutes]);
   const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR');
-  const visibleRoutes = currentRoutes.filter(route => {
+  // One card per courier: every pending delivery in a single shared queue, whatever batch (route_id) it came from.
+  // A batch without courier keeps its own card and internal order.
+  const groups = useMemo(() => {
+    const found: { key: string; courierId: string | null; routes: DeliveryRoute[] }[] = [];
+    for (const route of currentRoutes) {
+      const key = route.courier_id ?? route.id;
+      const group = found.find(item => item.key === key);
+      if (group) group.routes.push(route);
+      else found.push({ key, courierId: route.courier_id, routes: [route] });
+    }
+    return found.map(group => ({ ...group, stops: group.courierId
+      ? courierDeliveryQueue(deliveries, routes, group.courierId)
+      : courierRouteProgress(deliveries.filter(delivery => delivery.route_id === group.key && canFinishDelivery(delivery.status))).ordered }));
+  }, [currentRoutes, deliveries, routes]);
+  const visibleGroups = groups.filter(group => {
     if (!normalizedQuery) return true;
-    const stops = deliveries.filter(delivery => delivery.route_id === route.id && canFinishDelivery(delivery.status));
-    const courierName = couriers.find(driver => driver.id === route.courier_id)?.name ?? '';
-    return `${route.name} ${courierName} ${stops.map(stop => `${stop.number} ${stop.customer} ${addressText(stop.address)}`).join(' ')}`.toLocaleLowerCase('pt-BR').includes(normalizedQuery);
+    const courierName = couriers.find(driver => driver.id === group.courierId)?.name ?? '';
+    return `${group.routes.map(route => route.name).join(' ')} ${courierName} ${group.stops.map(stop => `${stop.number} ${stop.customer} ${addressText(stop.address)}`).join(' ')}`.toLocaleLowerCase('pt-BR').includes(normalizedQuery);
   });
-  const displayedRoutes = visibleRoutes.slice(0, limit);
-  const activeExpanded = expanded === undefined ? currentRoutes[0]?.id ?? null : expanded;
+  const displayedGroups = visibleGroups.slice(0, limit);
+  const activeExpanded = expanded === undefined ? groups[0]?.key ?? null : expanded;
 
   function openMaps(url: string | null) {
     if (url) window.open(url, '_blank', 'noopener,noreferrer');
     else toast.warning('Divida a rota em grupos de até 10 entregas para abrir o trajeto completo.');
   }
 
-  function printRoute(route: DeliveryRoute, stops: Delivery[]) {
-    toast.info(`Imprimindo ${route.name}…`);
-    void printRouteSheet({ name: route.name, courier: couriers.find(driver => driver.id === route.courier_id)?.name ?? null }, stops)
-      .then(() => toast.success(`${route.name} impressa.`))
+  function printRoute(name: string, courierId: string | null, stops: Delivery[]) {
+    toast.info(`Imprimindo ${name}…`);
+    void printRouteSheet({ name, courier: couriers.find(driver => driver.id === courierId)?.name ?? null }, stops)
+      .then(() => toast.success(`${name} impressa.`))
       .catch(error => toast.error(error instanceof Error ? error.message : 'Falha ao imprimir a rota.'));
   }
 
@@ -90,58 +103,71 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
     {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} onRelease={onRelease} />}
 
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div><h3 className="font-semibold">Rotas das saídas atuais <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{currentRoutes.length}</span></h3><p className="mt-1 text-xs text-muted-foreground">Saídas de hoje e rotas atribuídas ainda abertas. As concluídas ficam no Histórico.</p></div>
+      <div><h3 className="font-semibold">Entregas das saídas atuais <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{groups.length}</span></h3><p className="mt-1 text-xs text-muted-foreground">Uma lista única por entregador, na mesma ordem do aplicativo dele. As concluídas ficam no Histórico.</p></div>
       <label className="relative block sm:w-80"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><input aria-label="Buscar rotas" className="field pl-9" placeholder="Pedido, cliente ou entregador" value={query} onChange={event => { setQuery(event.target.value); setLimit(20); }} /></label>
     </div>
 
-    {!visibleRoutes.length && <div className="rounded-xl border border-dashed bg-card px-5 py-10 text-center">
+    {!visibleGroups.length && <div className="rounded-xl border border-dashed bg-card px-5 py-10 text-center">
       <CheckCircle2 size={32} className="mx-auto mb-3 text-success" />
       <h3 className="font-semibold">{normalizedQuery ? 'Nenhuma rota encontrada nesta busca' : 'Nenhuma rota montada com as saídas atuais'}</h3>
       <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">As saídas de hoje continuam visíveis no mapa. Para organizar uma nova rota, escolha uma entrega pronta e um motoboy.</p>
       {!courier && <Button className="mt-4" variant="outline" onClick={onPrepare}><RouteIcon size={16} />Ver pedidos e montar rota</Button>}
     </div>}
 
-    <div className="space-y-4">{displayedRoutes.map(route => {
-      const stops = courierRouteProgress(deliveries.filter(delivery => delivery.route_id === route.id && canFinishDelivery(delivery.status))).ordered;
+    <div className="space-y-4">{displayedGroups.map(group => {
+      const first = group.routes[0];
+      if (!first) return null;
+      const stops = group.stops;
       const orderIds = stops.map(stop => stop.id);
       const orderLocked = busy || stops.some(stop => Boolean(stop.arrived_at));
-      const open = stops.some(stop => canFinishDelivery(stop.status));
-      const ready = stops.length > 0 && stops.every(stop => stop.status === 'Pronto para entrega');
+      const open = stops.length > 0;
+      const ready = open && stops.every(stop => stop.status === 'Pronto para entrega');
       const moving = stops.some(stop => stop.status === 'Em rota');
       const waiting = stops.some(stop => stop.status === 'Aguardando preparo');
-      const isExpanded = activeExpanded === route.id;
-      const courierName = couriers.find(driver => driver.id === route.courier_id)?.name ?? 'Sem entregador';
+      const isExpanded = activeExpanded === group.key;
+      const courierName = couriers.find(driver => driver.id === group.courierId)?.name ?? 'Sem entregador';
+      const title = group.courierId ? `Entregas · ${courierName}` : first.name;
       const totals = routeTotals(stops);
-      const firstPending = stops.find(stop => canFinishDelivery(stop.status));
+      const firstPending = stops[0];
       const status = !open ? 'Concluída' : moving ? 'Saiu para entrega' : ready ? 'Pronta para sair' : waiting ? 'Aguardando preparo' : 'Em organização';
-      return <article key={route.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      // Batch actions always use the real route_id of each internal batch.
+      const batches = group.routes.map(route => ({ route, stops: stops.filter(stop => stop.route_id === route.id) })).filter(batch => batch.stops.length);
+      return <article key={group.key} className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="flex flex-wrap items-center gap-3 p-4">
           <div className="rounded-lg bg-primary/10 p-2 text-primary"><Truck size={20} /></div>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{route.name}</h3><span className={`rounded-full px-2 py-0.5 text-xs ${open ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'}`}>{status}</span></div>
-            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><UserRound size={13} />{courierName}</span><span>{stops.length} {stops.length === 1 ? 'entrega' : 'entregas'}</span><span className="inline-flex items-center gap-1"><Clock3 size={13} />{new Date(route.created_at).toLocaleString('pt-BR')}</span></p>
+            <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{title}</h3><span className={`rounded-full px-2 py-0.5 text-xs ${open ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'}`}>{status}</span></div>
+            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><UserRound size={13} />{courierName}</span><span>{stops.length} {stops.length === 1 ? 'entrega' : 'entregas'}</span><span className="inline-flex items-center gap-1"><Clock3 size={13} />{new Date(first.created_at).toLocaleString('pt-BR')}</span></p>
           </div>
-          <Button size="icon" variant="ghost" aria-label={`${isExpanded ? 'Recolher' : 'Ver'} entregas da ${route.name}`} onClick={() => setExpanded(isExpanded ? null : route.id)}>{isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</Button>
+          <Button size="icon" variant="ghost" aria-label={`${isExpanded ? 'Recolher' : 'Ver'} entregas de ${title}`} onClick={() => setExpanded(isExpanded ? null : group.key)}>{isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</Button>
         </div>
 
-        {firstPending && <div className="mx-4 mb-4 flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">{stops.indexOf(firstPending) + 1}</span><div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-wide text-primary">Primeira pendente na sequência</p><p className="mt-1 break-words text-sm font-semibold">#{firstPending.number} · {firstPending.customer || 'Cliente'}</p><p className="mt-1 break-words text-xs text-muted-foreground">{firstPending.address.neighborhood} · {firstPending.address.street}, {firstPending.address.number}</p></div></div>}
+        {firstPending && <div className="mx-4 mb-4 flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">1</span><div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-wide text-primary">Primeira pendente na sequência</p><p className="mt-1 break-words text-sm font-semibold">#{firstPending.number} · {firstPending.customer || 'Cliente'}</p><p className="mt-1 break-words text-xs text-muted-foreground">{firstPending.address.neighborhood} · {firstPending.address.street}, {firstPending.address.number}</p></div></div>}
         <div className="flex flex-wrap gap-2 border-t px-4 py-3">
-          {open && ready && route.courier_id && <Button disabled={busy} onClick={() => onStart(route.id)}><Navigation size={16} />Iniciar rota</Button>}
-          {open && <Button disabled={busy} variant={ready && route.courier_id ? 'outline' : 'default'} onClick={() => onFinish(route.id, route.name, 'Entregue')}><Check size={16} />Concluir entregas</Button>}
-          {open && !route.courier_id && !courier && <Button variant="outline" onClick={() => onEdit({ id: route.id, name: route.name, courier: '', origin: route.origin, stops: stops.map(stop => stop.id) })}><UserRound size={16} />Atribuir entregador</Button>}
-          <Button variant="outline" size="sm" onClick={() => openMaps(routeMapsLink(stops, route.origin))}><MapPin size={15} />Navegar</Button>
-          <Button variant="outline" size="sm" onClick={() => printRoute(route, stops)}><Printer size={15} />Imprimir</Button>
-          {!onReorder && !courier && open && stops.every(stop => ['Aguardando preparo', 'Pronto para entrega'].includes(stop.status)) && <Button variant="ghost" size="sm" onClick={() => onEdit({ id: route.id, name: route.name, courier: route.courier_id ?? '', origin: route.origin, stops: stops.map(stop => stop.id) })}><RouteIcon size={15} />Organizar ordem</Button>}
-          {!courier && open && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onFinish(route.id, route.name, 'Cancelado')}><X size={15} />Cancelar rota e entregas</Button>}
+          {batches.map(({ route, stops: batchStops }, batchIndex) => {
+            const batchReady = batchStops.every(stop => stop.status === 'Pronto para entrega');
+            const several = batches.length > 1;
+            const label = several ? ` do lote ${batchIndex + 1}` : '';
+            return <div key={route.id} className={`flex flex-wrap items-center gap-2 ${several ? 'w-full' : ''}`}>
+              {several && <span className="text-xs font-semibold text-muted-foreground">Lote {batchIndex + 1} · {batchStops.map(stop => `#${stop.number}`).join(', ')}</span>}
+              {batchReady && route.courier_id && <Button disabled={busy} aria-label={`Iniciar rota${label}`} onClick={() => onStart(route.id)}><Navigation size={16} />Iniciar rota</Button>}
+              <Button disabled={busy} variant={batchReady && route.courier_id ? 'outline' : 'default'} aria-label={`Concluir entregas${label}`} onClick={() => onFinish(route.id, route.name, 'Entregue')}><Check size={16} />Concluir entregas</Button>
+              {!route.courier_id && !courier && <Button variant="outline" onClick={() => onEdit({ id: route.id, name: route.name, courier: '', origin: route.origin, stops: batchStops.map(stop => stop.id) })}><UserRound size={16} />Atribuir entregador</Button>}
+              {!onReorder && !courier && batchStops.every(stop => ['Aguardando preparo', 'Pronto para entrega'].includes(stop.status)) && <Button variant="ghost" size="sm" onClick={() => onEdit({ id: route.id, name: route.name, courier: route.courier_id ?? '', origin: route.origin, stops: batchStops.map(stop => stop.id) })}><RouteIcon size={15} />Organizar ordem</Button>}
+              {!courier && <Button variant="ghost" size="sm" className="text-destructive" aria-label={`Cancelar rota e entregas${label}`} onClick={() => onFinish(route.id, route.name, 'Cancelado')}><X size={15} />Cancelar rota e entregas</Button>}
+            </div>;
+          })}
+          <Button variant="outline" size="sm" onClick={() => openMaps(routeMapsLink(stops, first.origin))}><MapPin size={15} />Navegar</Button>
+          <Button variant="outline" size="sm" onClick={() => printRoute(title, group.courierId, stops)}><Printer size={15} />Imprimir</Button>
           {stops.some(stop => stop.total !== null) && <span className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground"><CircleDollarSign size={15} />A receber: <b className="text-foreground">{brl(totals.cash + totals.card + totals.pix + totals.other)}</b></span>}
         </div>
 
         {isExpanded && <p className="border-t bg-muted/30 px-4 pt-4 text-xs text-muted-foreground">{orderLocked ? 'Finalize a parada com chegada confirmada antes de reorganizar.' : 'Segure e arraste pelo puxador. A sequência é a mesma no aplicativo do entregador.'}</p>}
-        {isExpanded && <ol className="space-y-3 bg-muted/30 p-3 sm:p-4">{stops.map((stop, index) => <li key={stop.id} data-route-stop={stop.id} data-route-id={route.id} className="relative rounded-lg border bg-background p-4">
+        {isExpanded && <ol className="space-y-3 bg-muted/30 p-3 sm:p-4">{stops.map((stop, index) => <li key={stop.id} data-route-stop={stop.id} data-order-scope={group.key} className="relative rounded-lg border bg-background p-4">
           <div className="flex items-start gap-3">
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{index + 1}</span>
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">#{stop.number} · {stop.customer || 'Cliente'}</h4><span className="text-xs text-muted-foreground">{stop.status === 'Em rota' ? 'Saiu para entrega' : stop.status}</span></div><button className="mt-2 flex items-start gap-2 text-left text-sm hover:text-primary" onClick={() => openMaps(googleMapsLink(stop.address))}><MapPin size={16} className="mt-0.5 shrink-0 text-primary" /><span>{addressText(stop.address)}{stop.address.reference && <small className="mt-1 block text-muted-foreground">Referência: {stop.address.reference}</small>}</span></button></div>
-            {onReorder && <RouteOrderHandle id={stop.id} number={stop.number} routeId={route.id} ids={orderIds} disabled={orderLocked} onReorder={onReorder} />}
+            {onReorder && <RouteOrderHandle id={stop.id} number={stop.number} scope={group.key} ids={orderIds} disabled={orderLocked} onReorder={onReorder} />}
           </div>
           <OrderAttentionBadges createdAt={stop.created_at ?? null} note={stop.note} items={stop.items} className="mt-3"/><OrderContactInfo phone={stop.phone} claimedAt={paidClaims.get(stop.order_id)}/>
           <div className="mt-3 grid gap-3 border-t pt-3 text-sm sm:grid-cols-2">
@@ -163,7 +189,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
         </li>)}</ol>}
       </article>;
     })}</div>
-    {visibleRoutes.length > displayedRoutes.length && <div className="text-center"><Button variant="outline" onClick={() => setLimit(current => current + 20)}>Mostrar mais rotas · restam {visibleRoutes.length - displayedRoutes.length}</Button></div>}
+    {visibleGroups.length > displayedGroups.length && <div className="text-center"><Button variant="outline" onClick={() => setLimit(current => current + 20)}>Mostrar mais · restam {visibleGroups.length - displayedGroups.length}</Button></div>}
     </>}
   </div>;
 }

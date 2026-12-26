@@ -11,7 +11,7 @@ describe('shared route drag handle', () => {
   });
   it('saves once on pointer release, not on move, and keeps the original expected order', () => {
     const onReorder = vi.fn(async () => true);
-    render(<div><div data-route-id="r" data-route-stop="a"><RouteOrderHandle id="a" number={1} routeId="r" ids={['a','b']} disabled={false} onReorder={onReorder}/></div><div data-route-id="r" data-route-stop="b">Destino</div></div>);
+    render(<div><div data-order-scope="r" data-route-stop="a"><RouteOrderHandle id="a" number={1} scope="r" ids={['a','b']} disabled={false} onReorder={onReorder}/></div><div data-order-scope="r" data-route-stop="b">Destino</div></div>);
     const button = screen.getByRole('button', {name:'Reordenar pedido #1'});
     const target = screen.getByText('Destino');
     Object.defineProperty(button,'setPointerCapture',{configurable:true,value:vi.fn()});
