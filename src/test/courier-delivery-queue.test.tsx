@@ -61,13 +61,15 @@ describe('fila única de entregas do entregador', () => {
   it('inicia pelo lote real da entrega selecionada', () => {
     const { onStart, list } = show(three());
     fireEvent.click(within(list).getByRole('button', { name: /#102 · Cliente d2/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Iniciar entregas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar entrega' }));
     expect(onStart).toHaveBeenCalledWith('r2');
   });
 
   it('bloqueia a reorganização enquanto houver chegada confirmada em qualquer lote', () => {
     const { list } = show([delivery('d1', 'r1'), delivery('d2', 'r2', { status: 'Em rota', arrived_at: '2026-12-25T22:30:00Z' }), delivery('d3', 'r3')]);
     for (const handle of within(list).getAllByRole('button', { name: /Reordenar pedido/ })) expect(handle).toBeDisabled();
+    expect(screen.queryByText('Pedido #102')).not.toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: /#102 · Cliente d2/ }));
     expect(screen.getByText('Pedido #102')).toBeInTheDocument();
   });
 });

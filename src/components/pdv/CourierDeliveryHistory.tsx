@@ -7,12 +7,11 @@ import { saoPauloDay } from '@/lib/courier-operations';
 import { courierDeliveryHistory, formatCourierDeliveryDateTime } from '@/lib/courier-delivery-history';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
 
-export function CourierDeliveryHistory({ deliveries, routes }: { deliveries: Delivery[]; routes: DeliveryRoute[] }) {
+export function CourierDeliveryHistory({ deliveries }: { deliveries: Delivery[]; routes: DeliveryRoute[] }) {
   const [day, setDay] = useState(saoPauloDay);
   const [query, setQuery] = useState('');
   const allCompleted = useMemo(() => courierDeliveryHistory(deliveries), [deliveries]);
   const visible = useMemo(() => courierDeliveryHistory(deliveries, { ...(day ? { day } : {}), query }), [deliveries, day, query]);
-  const routeNames = useMemo(() => new Map(routes.map(route => [route.id, route.name])), [routes]);
 
   return <section aria-label="Histórico das minhas entregas" className="space-y-4">
     <div className="flex items-start gap-3 rounded-lg border bg-card p-4">
@@ -30,10 +29,10 @@ export function CourierDeliveryHistory({ deliveries, routes }: { deliveries: Del
     {!visible.length ? <div className="grid min-h-56 place-items-center rounded-lg border border-dashed bg-card p-8 text-center"><div><CheckCircle2 size={34} className="mx-auto text-muted-foreground" /><h3 className="mt-3 font-bold">Nenhuma entrega concluída</h3><p className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">{allCompleted.length ? 'Nenhum resultado neste dia ou busca. Escolha outra data ou toque em Todos.' : 'Quando você concluir uma entrega, ela ficará disponível aqui.'}</p></div></div> : <div className="space-y-3">{visible.map(delivery => <details key={delivery.id} className="group rounded-lg border bg-card p-4">
       <summary className="flex cursor-pointer list-none items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-success/10 text-success"><CheckCircle2 size={20} /></span>
-        <span className="min-w-0 flex-1"><span className="block break-words text-sm font-bold">#{delivery.number} · {delivery.customer || 'Cliente'}</span><span className="mt-1 flex items-start gap-1.5 text-xs font-semibold text-success"><Clock3 size={14} className="mt-0.5 shrink-0" />{delivery.delivered_at ? `Finalizada em ${formatCourierDeliveryDateTime(delivery.delivered_at)}` : 'Entrega concluída · horário não registrado'}</span>{delivery.route_id && routeNames.get(delivery.route_id) && <span className="mt-1 block text-xs text-muted-foreground">{routeNames.get(delivery.route_id)}</span>}<OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/></span>
+        <span className="min-w-0 flex-1"><span className="block break-words text-sm font-bold">#{delivery.number} · {delivery.customer || 'Cliente'}</span><span className="mt-1 flex items-start gap-1.5 text-xs font-semibold text-success"><Clock3 size={14} className="mt-0.5 shrink-0" />{delivery.delivered_at ? `Finalizada em ${formatCourierDeliveryDateTime(delivery.delivered_at)}` : 'Entrega concluída · horário não registrado'}</span></span>
         <ChevronDown size={18} className="mt-2 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <OrderContactInfo phone={delivery.phone}/><div className="mt-4 space-y-3 border-t pt-4 text-sm">
+      <div className="mt-4 space-y-3 border-t pt-4 text-sm"><OrderContactInfo phone={delivery.phone}/><OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} />
 
         <div className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0 text-primary" /><div><b className="block text-xs text-muted-foreground">Endereço</b><p className="mt-1 break-words">{addressText(delivery.address)}</p>{delivery.address.reference && <p className="mt-1 text-xs text-muted-foreground">Referência: {delivery.address.reference}</p>}</div></div>
         <div className="flex items-start gap-2"><PackageCheck size={16} className="mt-0.5 shrink-0 text-primary" /><div className="min-w-0 flex-1"><b className="block text-xs text-muted-foreground">Itens entregues</b><ul className="mt-1 space-y-1">{delivery.items.map((item, index) => <li key={index}>{item.qty}× {item.name}</li>)}</ul></div></div>
