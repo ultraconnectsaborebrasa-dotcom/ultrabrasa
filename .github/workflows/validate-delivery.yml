@@ -6,6 +6,7 @@ on:
       - 'src/**'
       - 'drizzle/migrations/**'
       - 'docs/delivery-district-config.sql'
+      - 'docs/operational-monitoring.sql'
       - '.github/workflows/validate-delivery.yml'
 permissions:
   contents: read
@@ -21,6 +22,6 @@ jobs:
           cache: npm
       - id: install
         run: npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund --include=dev --include=optional --no-save @testing-library/dom@10 @zxing/library@0.21.3
-      - run: npm test -- src/test/eunapolis-delivery.test.ts src/test/delivery-district-groups.test.ts src/test/courier-map-color.test.ts src/test/available-delivery-panel.test.tsx src/test/delivery-print.test.ts src/test/delivery-receipt.test.ts src/test/courier-delivery-queue.test.tsx src/test/district-editor.test.tsx src/test/delivery-operation-updates.test.tsx src/test/delivery-map-view.test.ts src/test/android-auth.test.ts src/test/android-login.test.tsx src/test/courier-sign-out.test.tsx src/test/receipt-batch-review.test.tsx src/test/pdv-cloud-refresh.test.ts src/test/order-history.test.ts src/test/operation-performance.test.ts src/lib/adaptive-polling.test.ts src/test/visible-polling.test.ts src/test/whatsapp-order-alerts.test.ts
+      - run: npm test -- src/test/eunapolis-delivery.test.ts src/test/delivery-district-groups.test.ts src/test/courier-map-color.test.ts src/test/available-delivery-panel.test.tsx src/test/delivery-print.test.ts src/test/delivery-receipt.test.ts src/test/courier-delivery-queue.test.tsx src/test/district-editor.test.tsx src/test/delivery-operation-updates.test.tsx src/test/delivery-map-view.test.ts src/test/android-auth.test.ts src/test/android-login.test.tsx src/test/courier-sign-out.test.tsx src/test/receipt-batch-review.test.tsx src/test/pdv-cloud-refresh.test.ts src/test/order-history.test.ts src/test/operation-performance.test.ts src/lib/adaptive-polling.test.ts src/test/visible-polling.test.ts src/test/whatsapp-order-alerts.test.ts src/test/operations-recovery.test.ts src/test/operational-health.test.ts src/test/system-health-panel.test.tsx
       - if: always() && steps.install.outcome == 'success'
         run: npm run build
