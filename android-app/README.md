@@ -1,8 +1,14 @@
 # Ultraconnect Entregas — Android
 
-Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema Ultraconnect já existente. A versão 1.8.0 (APK v9) torna a localização obrigatória durante o turno, sem copiar códigos, prioriza leituras recentes de maior precisão e mantém o retorno seguro do Google e Entregas / Ponto e GPS / Meu acerto. Instalação, Google externo, precisão e bateria continuam dependendo de aparelho real.
+Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema Ultraconnect já existente. A versão 1.9.0 (APK v10) adiciona câmera ao leitor de QR Code das comandas, mantém as regras de localização da v9 e o retorno seguro do Google. Instalação, Google externo, precisão e bateria continuam dependendo de aparelho real.
 
 ## O que o app usa
+
+### Câmera para ler comandas (v10)
+- A permissão Android de câmera é solicitada ao abrir o leitor de QR Code, sem solicitar microfone. O WebView só autoriza vídeo na origem HTTPS oficial que está aberta na tela, e descarta pedidos cancelados ou ao navegar.
+- Se a permissão for negada, abra Configurações > Aplicativos > Ultraconnect Entregas > Permissões > Câmera. Depois reabra o leitor. Fechar o leitor libera a captura.
+- A lista única de entregas, venda de marmita e telas de dados dependem da versão web publicada; a câmera nativa exige o APK v10. A atualização precisa manter o pacote e a assinatura da v9. Compilação, assinatura e teste em aparelho real ainda pendentes de confirmação.
+
 
 ### Recuperação do GPS (v7)
 - Versão 1.6.0 (versionCode 7): com consentimento e vínculo válidos, o aplicativo aberto verifica novamente o serviço a cada 30 segundos. Ao minimizar, o serviço já iniciado continua; fechar o aplicativo mantém a parada do GPS.
@@ -17,7 +23,7 @@ Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema U
 - Internet necessária. A sessão de email e senha fica no WebView do aparelho, separada da sessão do navegador.
 - GPS nativo autorizado e vinculado ao próprio entregador, obrigatório durante o turno aberto. O serviço tem aviso permanente sem ação de pausa; o navegador, o fragmento antigo e a função protegida rejeitam pausa enquanto houver turno aberto. A desativação manual aparece somente depois da saída. Fechar o aplicativo continua interrompendo o GPS.
 - Sem ponte JavaScript, acesso a arquivos ou tráfego sem HTTPS. Links externos de navegação, telefone e WhatsApp abrem no aplicativo correspondente.
-- Nome: Ultraconnect Entregas. Pacote: br.com.ultraconnect.entregas. Android 8 (API 26) ou superior; versão atual 1.8.0 (versionCode 9).
+- Nome: Ultraconnect Entregas. Pacote: br.com.ultraconnect.entregas. Android 8 (API 26) ou superior; versão atual 1.9.0 (versionCode 10).
 - O pacote é separado do APK geral anterior, portanto pode ser instalado sem desinstalar o Ultraconnect antigo.
 
 ## Gerar APK no Android Studio

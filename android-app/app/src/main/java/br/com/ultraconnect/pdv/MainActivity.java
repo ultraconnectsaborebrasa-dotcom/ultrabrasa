@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -34,6 +35,7 @@ public class MainActivity extends Activity {
     private static final int NATIVE_LOCATION_REQUEST = 4104;
     private static final int NOTIFICATION_REQUEST = 4105;
     private static final int DELIVERY_NOTIFICATION_REQUEST = 4106;
+    private static final int CAMERA_PERMISSION_REQUEST = 4107;
     private WebView web;
     private ProgressBar progress;
     private boolean showingError;
@@ -43,6 +45,9 @@ public class MainActivity extends Activity {
     private final LoginHandoff login = new LoginHandoff();
     private String pendingLocationOrigin;
     private GeolocationPermissions.Callback pendingLocationCallback;
+    private PermissionRequest pendingCameraRequest;
+    private boolean cameraPermissionInFlight;
+    private Integer deferredGpsGeneration;
     private final android.os.Handler gpsRecovery = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable gpsRecoveryTick = new Runnable() {
         @Override public void run() {
@@ -60,6 +65,26 @@ public class MainActivity extends Activity {
             || "www.ultraconnectbrasa.com.br".equalsIgnoreCase(host)
             || "ultrabrasa.lovable.app".equalsIgnoreCase(host)
         );
+    }
+
+    private boolean hasCameraPermission() {
+        return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean canGrantCamera(PermissionRequest request) {
+        return request != null && web != null && !isFinishing() && !isDestroyed()
+            && CameraAccessPolicy.allows(request.getOrigin().toString(), web.getUrl(), request.getResources(), PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+    }
+
+    private void finishCameraRequest(boolean allow) {
+        PermissionRequest request = pendingCameraRequest;
+        pendingCameraRequest = null;
+        if (request == null) return;
+        if (allow && hasCameraPermission() && canGrantCamera(request)) {
+            request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        } else {
+            request.deny();
+        }
     }
 
     private boolean hasLocationPermission() {
@@ -116,7 +141,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSafeBrowsingEnabled(true);
         settings.setGeolocationEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " UltraconnectEntregas/1.8");
+        settings.setUserAgentString(settings.getUserAgentString() + " UltraconnectEntregas/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
@@ -124,6 +149,27 @@ public class MainActivity extends Activity {
             @Override public void onProgressChanged(WebView view, int value) {
                 progress.setProgress(value);
                 progress.setVisibility(value == 100 ? View.GONE : View.VISIBLE);
+            }
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                if (!canGrantCamera(request) || pendingCameraRequest != null || cameraPermissionInFlight || pendingLocationCallback != null) {
+                    request.deny();
+                    return;
+                }
+                pendingCameraRequest = request;
+                if (hasCameraPermission()) {
+                    finishCameraRequest(true);
+                    return;
+                }
+                cameraPermissionInFlight = true;
+                try {
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_REQUEST);
+                } catch (RuntimeException error) {
+                    cameraPermissionInFlight = false;
+                    finishCameraRequest(false);
+                }
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingCameraRequest == request) pendingCameraRequest = null;
             }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 if (!trusted(Uri.parse(origin))) {
@@ -134,7 +180,7 @@ public class MainActivity extends Activity {
                     callback.invoke(origin, true, true);
                     return;
                 }
-                if (pendingLocationCallback != null) {
+                if (pendingLocationCallback != null || cameraPermissionInFlight) {
                     callback.invoke(origin, false, false);
                     return;
                 }
@@ -163,6 +209,8 @@ public class MainActivity extends Activity {
                     beginGoogleLogin(); return true;
                 }
                 if (trusted(uri)) return false;
+                // A subframe must never launch an external application or browser.
+                if (!request.isForMainFrame()) return true;
                 if ("https".equalsIgnoreCase(uri.getScheme()) || "mailto".equalsIgnoreCase(uri.getScheme()) || "tel".equalsIgnoreCase(uri.getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
                     catch (android.content.ActivityNotFoundException e) { showError("Não foi encontrado um aplicativo para abrir esse link."); }
@@ -170,6 +218,7 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                finishCameraRequest(false);
                 if (!trusted(Uri.parse(url))) { view.stopLoading(); return; }
                 progress.setVisibility(View.VISIBLE);
             }
@@ -218,7 +267,18 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == DELIVERY_NOTIFICATION_REQUEST) { showDeliveryNotifications(); return; }
+        if (requestCode == CAMERA_PERMISSION_REQUEST) {
+            cameraPermissionInFlight = false;
+            finishCameraRequest(hasCameraPermission());
+            Integer deferred = deferredGpsGeneration;
+            deferredGpsGeneration = null;
+            if (deferred != null && deferred == gpsGeneration && !isFinishing() && !isDestroyed()) activateGps();
+            return;
+        }
+        if (requestCode == DELIVERY_NOTIFICATION_REQUEST) {
+            if (android.os.Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) showDeliveryNotifications();
+            return;
+        }
         if (requestCode == NATIVE_LOCATION_REQUEST) {
             if (permissionGeneration != gpsGeneration) return;
             if (hasLocationPermission()) activateGps();
@@ -267,6 +327,10 @@ public class MainActivity extends Activity {
     }
     private void activateGps() {
         if (DeviceStore.secret(this) == null) { showPair(); return; }
+        if (cameraPermissionInFlight && (!hasLocationPermission() || (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED))) {
+            deferredGpsGeneration = gpsGeneration; // Resume after Android closes the camera permission dialog.
+            return;
+        }
         if (pendingLocationCallback != null) { showError("Conclua primeiro a autorização de localização da página e depois ative o GPS do turno."); return; }
         if (!hasLocationPermission()) {
             permissionGeneration = gpsGeneration;
@@ -347,6 +411,7 @@ public class MainActivity extends Activity {
         gpsGeneration++;gpsBinding.shutdownNow();
         gpsRecovery.removeCallbacksAndMessages(null);
         clearPendingLocation(false);
+        finishCameraRequest(false);
         if (isFinishing()) stopService(new Intent(this, CourierTrackingService.class));
         if (web != null) web.destroy();
         super.onDestroy();
