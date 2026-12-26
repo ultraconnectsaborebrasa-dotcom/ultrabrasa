@@ -1,7 +1,7 @@
 import { useDistrictSync } from '@/lib/delivery-district-cloud';
 import { FiscalIssuancePanel } from './FiscalIssuancePanel';
 import { confirmAction } from '@/lib/confirm-action';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Brand } from './Brand';
@@ -90,9 +90,10 @@ export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void
  const [addTo,setAddTo]=useState<string|null>(null);
  const [receiveOpen,setReceiveOpen]=useState(false);
  const addOrder=addTo?data.orders.find(o=>o.id===addTo):undefined;
- async function refresh():Promise<CashierData|null>{const {data:result,error}=await supabase.rpc('read_pdv_cashier' as never);if(error){toast.error(error.message);return null;}setData(result as unknown as CashierData);return result as unknown as CashierData;}
+ const readSequence=useRef(0);
+ async function refresh():Promise<CashierData|null>{const seq=++readSequence.current;const {data:result,error}=await supabase.rpc('read_pdv_cashier' as never);if(error){if(seq===readSequence.current)toast.error(error.message);return null;}if(seq===readSequence.current)setData(result as unknown as CashierData);return result as unknown as CashierData;}
  async function autoPrintKitchen(fresh:CashierData|null,match:(o:Order)=>boolean){const o=fresh?.orders.find(match);if(o)await printTicket(o,undefined,'kitchen');}
- useEffect(()=>startVisiblePolling(refresh,5000),[]);
+ useEffect(()=>{const stop=startVisiblePolling(refresh,5000);return()=>{readSequence.current++;stop();};},[]);
  const cartTotal=useMemo(()=>cart.reduce((sum,item)=>sum+(data.products.find(p=>p.id===item.productId)?.price??0)*item.qty,0),[cart,data.products]);
  const cartService=orderType==='Mesa'&&(data.autoServiceOnTable??true)?Math.round(cartTotal*(data.serviceFeePct??0))/100:0;
  let adjustedTotal=cartTotal;let validAdjustment=true;try{adjustedTotal=adjustmentTotal(cartTotal,deliveryFeeFor(orderType,delivery,data.deliveryFee??0),cartService,moneyInput(discount),moneyInput(extra));}catch{validAdjustment=false;}
