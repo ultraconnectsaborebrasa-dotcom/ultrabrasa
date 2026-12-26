@@ -215,8 +215,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
 
   return <section className="space-y-4 rounded-xl border bg-card p-3 sm:p-4">
     <div className="flex flex-wrap items-center gap-3">
-      <div className="rounded-lg bg-primary/10 p-2 text-primary"><MapPin size={20} /></div>
-      <div className="min-w-0 flex-1"><h2 className="text-lg font-bold">Onde estão as entregas?</h2><p className="text-sm text-muted-foreground">Toque em um pedido para selecioná-lo ou em uma inicial para localizar o motoboy.</p></div>
+      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">Operação em tempo real</h2></div>
       <div className="flex w-full items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-xs font-medium sm:w-auto"><span className={`size-2 rounded-full ${liveLocations.length ? 'bg-success' : 'bg-warning'}`} />{liveLocations.length ? `${liveLocations.length} motoboy(s) ao vivo` : 'Nenhum GPS ao vivo agora'}</div>
       {operations.base && <span className="w-full text-xs text-muted-foreground">Base: {operations.base.base_address}</span>}
     </div>
@@ -250,7 +249,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
               <button type="button" aria-expanded={selected} className="flex w-full items-start gap-2 text-left" onClick={()=>setExpandedCourier(selected?null:driver.id)}>
                 <div className="flex items-center gap-1 rounded-lg p-2 font-bold text-[#101316]" style={{backgroundColor:color}}><Motorbike size={20} />{driver.name.trim().charAt(0).toUpperCase()}</div>
                 <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b>{driver.name}</b><span className={`rounded-full px-2 py-0.5 text-[10px] ${driver.operational_status === 'returning' ? 'bg-warning/10 text-warning' : (driver.operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{driver.operational_status === 'returning' ? 'Voltando à base' : (driver.operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><p className={`mt-1 flex items-center gap-1 text-xs ${location && !stale ? 'text-success' : 'text-muted-foreground'}`}><span className={`size-2 rounded-full ${location && !stale ? 'bg-success' : 'bg-muted-foreground'}`} />{location ? `${stale ? 'Sem atualização recente' : 'Ao vivo'} · ${clockTime(location.located_at)} · ${Math.round(location.accuracy_meters)} m` : 'Localização não compartilhada'}</p></div>
-                <span className="shrink-0 text-xs font-semibold">{assigned.length} entrega(s) {selected?"▴":"▾"}</span>
+                <span className="shrink-0 text-right text-xs font-semibold">{assigned.filter(d=>d.status!=="Em rota").length} pend. · {assigned.filter(d=>d.status==="Em rota").length} em rota {selected?"▴":"▾"}</span>
               </button>
               {selected&&<>
               {showMarmitas && (stock.remaining === null ? <div className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Nenhuma carga registrada. Informe quantas marmitas ele levou.</div> : <div className="grid grid-cols-3 gap-2 text-center">

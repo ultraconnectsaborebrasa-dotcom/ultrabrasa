@@ -180,7 +180,7 @@ const aliases: Record<string,string> = {
  'jardins da acacias':'jardins das acacias','alto do boa vista':'alto da boa vista','santa edwirgens':'santa edwiges','santa edwiges':'santa edwiges'
 };
 export function neighborhoodKey(name?: string) {
- const n=normalize(name).replace(/\s+(iii|ii|i|0[123])$/, (_, suffix:string)=>' '+({'i':'1','ii':'2','iii':'3','01':'1','02':'2','03':'3'}[suffix]??suffix));
+ const n=normalize(name).replace(/\s+(iii|ii|i|0[123])$/, (_, suffix:string)=>' '+(({i:'1',ii:'2',iii:'3','01':'1','02':'2','03':'3'} as Record<string,string>)[suffix]??suffix));
  return aliases[n]??n;
 }
 export let DELIVERY_ZONES = DEFAULT_DISTRICTS;

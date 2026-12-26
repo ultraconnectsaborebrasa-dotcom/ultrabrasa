@@ -37,6 +37,7 @@ BEGIN
    coalesce(length(trim(z->>'name')),0) NOT BETWEEN 1 AND 80 OR coalesce(z->>'color','') !~ '^#[0-9A-Fa-f]{6}$' OR
    jsonb_typeof(z->'neighborhoods') IS DISTINCT FROM 'array' OR jsonb_typeof(z->'contour') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Distrito inválido'; END IF;
   IF jsonb_array_length(z->'neighborhoods')>150 OR jsonb_array_length(z->'contour') NOT BETWEEN 3 AND 200 THEN RAISE EXCEPTION 'Limite de bairros ou pontos inválido'; END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(z->'neighborhoods') a(value) WHERE jsonb_typeof(a.value)<>'string') THEN RAISE EXCEPTION 'Bairro inválido'; END IF;
   FOR n IN SELECT value FROM jsonb_array_elements_text(z->'neighborhoods') LOOP
    k:=public.delivery_district_neighborhood_key(n);
    IF k IS NULL OR length(k)=0 OR length(n)>120 OR k=ANY(seen) THEN RAISE EXCEPTION 'Bairro duplicado ou inválido: %',n; END IF;

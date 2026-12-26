@@ -131,7 +131,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       if(editing){const path=polygon.getPath();for(const event of ['set_at','insert_at','remove_at'])path.addListener(event,()=>{const points=path.getArray();border.setPath([...points,points[0]]);});}
     }
     return()=>{shapes.current.forEach(shape=>shape.setMap(null));shapes.current=[];contourRefs.current=[];};
-  },[api,config,contourDraft,showContours,admin,base?.id]);
+  },[api,config,contourDraft,showContours,admin,base?.id,base?.base_latitude,base?.base_longitude]);
   async function commitContours(){if(!contourDraft||!admin)return;setContourBusy(true);try{const districts=contourDraft.districts.map(z=>{const polygon=contourRefs.current.find(p=>p.id===z.id)?.polygon;return {...z,contour:polygon?polygon.getPath().getArray().map((p:any)=>({lat:p.lat(),lng:p.lng()})):z.contour};});await saveDistricts(districts,contourDraft.revision);setContourDraft(null);toast.success('Contornos salvos.');}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar');}finally{setContourBusy(false);}}
   useEffect(() => {
     if (!api || !map.current || !editingLocation) return;
