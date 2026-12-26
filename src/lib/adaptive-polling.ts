@@ -2,7 +2,7 @@
 export function startAdaptivePolling(
   load: () => Promise<boolean>,
   interval: () => number,
-  options: { online?: () => boolean; retryMs?: number; maxRetryMs?: number } = {},
+  options: { online?: () => boolean; retryMs?: number; maxRetryMs?: number; immediate?: boolean } = {},
 ) {
   const online = options.online ?? (() => true);
   const retryMs = options.retryMs ?? 3000;
@@ -36,6 +36,7 @@ export function startAdaptivePolling(
     void run();
   }
   function stop() { stopped = true; queued = false; clear(); }
-  wake();
+  if (options.immediate === false) schedule(interval());
+  else wake();
   return { wake, stop };
 }
