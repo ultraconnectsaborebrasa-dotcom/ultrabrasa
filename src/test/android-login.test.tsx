@@ -22,7 +22,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'test-access-token', refresh_token: 'test-refresh-token' } } });
   mocks.intent.mockResolvedValue('/android-login#encrypted-test-return');
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const store = (expires = Date.now() + 300000) => sessionStorage.setItem('ultraconnect-android-login', JSON.stringify({ state: 'a'.repeat(64), key: 'b'.repeat(392), expires, started: true }));
 
 describe('retorno de login Google no aplicativo', () => {
@@ -52,5 +52,26 @@ describe('retorno de login Google no aplicativo', () => {
     render(<AndroidLogin />);
     await waitFor(() => expect(mocks.getUser).toHaveBeenCalled());
     expect(mocks.intent).not.toHaveBeenCalled();
+  });
+});
+describe('restauração da sessão na WebView', () => {
+  const session = { access_token: 'test-access-token-only-not-real', refresh_token: 'test-refresh-token-only' };
+  function fragment() {
+    window.history.replaceState(null, '', '/android-login#session=' + btoa(JSON.stringify(session)));
+    mocks.setSession.mockResolvedValue({ error: null });
+  }
+  it.each(['1.3', '1.10.0', '1.11.0'])('restaura e retorna ao app %s', async version => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 UltraconnectEntregas/' + version);
+    fragment(); render(<AndroidLogin />);
+    await waitFor(() => expect(mocks.setSession).toHaveBeenCalledWith(session));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: '/', replace: true }));
+    expect(window.location.hash).toBe('');
+  });
+  it('recusa fragmento de sessão recebido no navegador comum', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0');
+    fragment(); render(<AndroidLogin />);
+    await screen.findByRole('status');
+    expect(mocks.setSession).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('');
   });
 });

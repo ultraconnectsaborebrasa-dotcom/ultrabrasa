@@ -32,11 +32,22 @@ public class CourierTrackingService extends Service {
     private volatile boolean destroyed;
     private volatile boolean approved;
     private boolean listening, listeningGps, listeningNetwork;
+    private long requestedGpsInterval = -1;
+    private Long lastGoodSatelliteAt;
     private volatile long lastConfirmation = -1;
     private long lastSentElapsed = -10000;
     private Location lastSent;
     private final LocationListener listener = new LocationListener() {
-        @Override public void onLocationChanged(Location location) { if (TrackingPolicy.canHoldOffline(approved,lastConfirmation,SystemClock.elapsedRealtime()) && DeviceStore.consent(CourierTrackingService.this) && TrackingPolicy.preferLocation(location, latest, System.currentTimeMillis())) latest = location; }
+        @Override public void onLocationChanged(Location location) {
+            if (!TrackingPolicy.canHoldOffline(approved,lastConfirmation,SystemClock.elapsedRealtime()) || !DeviceStore.consent(CourierTrackingService.this)) return;
+            long now = System.currentTimeMillis();
+            if (TrackingPolicy.preferLocation(location, latest, now)) {
+                latest = location;
+                if (LocationManager.GPS_PROVIDER.equals(location.getProvider()) && TrackingPolicy.goodFix(location.getTime(), location.getAccuracy(), now)) {
+                    lastGoodSatelliteAt = location.getTime();
+                }
+            }
+        }
         @Override public void onProviderEnabled(String provider) { reconcileProviders(); }
         @Override public void onProviderDisabled(String provider) { reconcileProviders(); }
     };
@@ -119,10 +130,19 @@ public class CourierTrackingService extends Service {
         try {
             boolean gps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED && manager.isProviderEnabled(LocationManager.GPS_PROVIDER);
             boolean network = manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
-            if(listening&&gps==listeningGps&&network==listeningNetwork)return;
+            long interval = TrackingPolicy.gpsInterval(lastGoodSatelliteAt,System.currentTimeMillis());
+            if(listening&&gps==listeningGps&&network==listeningNetwork){
+                // Updating the same provider/listener changes its request without stopping the receiver.
+                if(gps&&requestedGpsInterval!=interval){
+                    manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,interval,0,listener,Looper.getMainLooper());
+                    requestedGpsInterval=interval;
+                }
+                return;
+            }
             if(listening)manager.removeUpdates(listener);
             listeningGps=gps;listeningNetwork=network;
-            if (gps) manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000, 0, listener, Looper.getMainLooper());
+            if (gps) manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, interval, 0, listener, Looper.getMainLooper());
+            requestedGpsInterval=gps?interval:-1;
             if (network) manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10000, 0, listener, Looper.getMainLooper());
             listening = gps || network;
         } catch (SecurityException error) { DeviceStore.consent(this, false); stopSelf(); }
@@ -133,7 +153,7 @@ public class CourierTrackingService extends Service {
         if (manager != null) manager.removeUpdates(listener); listening = false;
         if (approved) startListening();
     }
-    private void stopListening() { if (manager != null) manager.removeUpdates(listener); listening = false; listeningGps=false;listeningNetwork=false; latest = null; }
+    private void stopListening() { if (manager != null) manager.removeUpdates(listener); listening = false; listeningGps=false;listeningNetwork=false; requestedGpsInterval=-1; lastGoodSatelliteAt=null; latest = null; }
     @Override public IBinder onBind(Intent intent) { return null; }
     @Override public void onDestroy() {
         destroyed = true; approved = false; stopListening(); worker.shutdown(); main.removeCallbacksAndMessages(null);

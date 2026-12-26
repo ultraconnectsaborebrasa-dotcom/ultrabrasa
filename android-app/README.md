@@ -1,3 +1,9 @@
+## v12 (1.11.0)
+- Login Google: o site reconhece a v1.3 e as versões posteriores do aplicativo e confirma a saída de conta. Publicação web separada do APK.
+- GPS prioriza satélite recente com precisão de até 30 m; aceita fallback até 60 m quando necessário e rejeita leituras piores. Intervalo de coleta GPS de 2 s na aquisição e 5 s com sinal estável; envio continua limitado a 5–10 s e sujeito a turno e consentimento.
+- Voltar sem histórico minimiza; remover o task dos recentes ainda encerra o GPS. O aviso de localização aproximada apresenta acesso às configurações.
+- A assinatura original é necessária para atualizar por cima; a precisão física, retorno Google e instalação exigem teste no aparelho real.
+
 # Ultraconnect Entregas — Android
 
 ## v11 (1.10.0)
@@ -30,7 +36,7 @@ Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema U
 - Internet necessária. A sessão de email e senha fica no WebView do aparelho, separada da sessão do navegador.
 - GPS nativo autorizado e vinculado ao próprio entregador, obrigatório durante o turno aberto. O serviço tem aviso permanente sem ação de pausa; o navegador, o fragmento antigo e a função protegida rejeitam pausa enquanto houver turno aberto. A desativação manual aparece somente depois da saída. Fechar o aplicativo continua interrompendo o GPS.
 - Sem ponte JavaScript, acesso a arquivos ou tráfego sem HTTPS. Links externos de navegação, telefone e WhatsApp abrem no aplicativo correspondente.
-- Nome: Ultraconnect Entregas. Pacote: br.com.ultraconnect.entregas. Android 8 (API 26) ou superior; versão atual 1.10.0 (versionCode 11).
+- Nome: Ultraconnect Entregas. Pacote: br.com.ultraconnect.entregas. Android 8 (API 26) ou superior; versão atual 1.11.0 (versionCode 12).
 - O pacote é separado do APK geral anterior, portanto pode ser instalado sem desinstalar o Ultraconnect antigo.
 
 ## Gerar APK no Android Studio
@@ -59,7 +65,7 @@ O projeto inclui `app/google-services.json` do Firebase cadastrado para o pacote
 3. Autorize localização precisa e notificações. Android 13+ pede separadamente. Localização Enquanto usa o app permite o serviço visível continuar em segundo plano; não é solicitada coleta oculta permanente.
 4. Registre a entrada. A página envia ativação explícita ao aparelho; o serviço confere turno e autorização antes de coletar e não guarda uma fila de posições antigas.
 5. Durante o turno, não existe Pausar GPS no aviso nem Desativar localização na página. Tentativas por versões antigas são conferidas no servidor e não interrompem a coleta. A saída desativa os aparelhos e remove a posição; depois dela, a desativação manual fica disponível.
-6. O GPS nativo é solicitado a cada cinco segundos e a rede a cada dez; uma leitura de rede menos precisa não substitui uma posição GPS recente melhor. Frequência de envio continua limitada pelas regras existentes. A precisão real depende do aparelho e do ambiente.
+6. O GPS nativo é solicitado a cada dois segundos na aquisição e cinco segundos com sinal estável; a rede a cada dez; uma leitura de rede menos precisa não substitui uma posição GPS recente melhor. Frequência de envio continua limitada pelas regras existentes. A precisão real depende do aparelho e do ambiente.
 7. Vínculos duram até 30 dias. A credencial local fica criptografada no Android Keystore e só permite GPS, não pedidos ou finanças. Fechar o aplicativo mantém a parada exigida; reabrir durante o turno retoma a recuperação.
 
 Android pode interromper serviços após Forçar parada, reiniciar o celular ou por restrições de bateria. Reabra o aplicativo nesses casos; não há coleta invisível nem reinício após boot.

@@ -27,3 +27,10 @@ export async function androidReturnIntent(request: z.infer<typeof androidLoginRe
   const envelope = [input.state, encodeAndroidBytes(new Uint8Array(wrapped)), encodeAndroidBytes(iv), encodeAndroidBytes(new Uint8Array(data))].join('.');
   return `intent://login#Intent;scheme=ultraconnect-entregas;package=br.com.ultraconnect.entregas;S.envelope=${envelope};end`;
 }
+/** Recognize the native handoff-capable app, including future versions. Not an authorization check. */
+export function supportsNativeAndroidLogin(userAgent: string): boolean {
+  const version = /(?:^|\s)UltraconnectEntregas\/(\d+)\.(\d+)(?:\.\d+)?(?=\s|$)/.exec(userAgent);
+  if (!version) return false;
+  const major = Number(version[1]), minor = Number(version[2]);
+  return major > 1 || (major === 1 && minor >= 3);
+}
