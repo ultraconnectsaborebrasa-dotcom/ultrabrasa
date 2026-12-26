@@ -54,7 +54,7 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
   if(busy)return false;
   setBusy(true);
   try{
-   const {error}=await supabase.rpc('reorder_delivery_route',{p_route_id:routeId,p_expected_order:expected,p_new_order:next});
+   const {error}=await supabase.rpc('reorder_delivery_route' as never,{p_route_id:routeId,p_expected_order:expected,p_new_order:next} as never);
    if(error)throw new Error(error.message);
    const result=await query.refetch();
    if(result.error)toast.warning('Ordem salva. Atualize a lista para conferir.');
