@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourierDeliveryExperience } from '@/components/pdv/CourierDeliveryExperience';
 import { emptyDelivery, type Delivery, type DeliveryRoute } from '@/lib/delivery';
@@ -25,7 +25,7 @@ function renderExperience(status: Delivery['status'] = 'Pronto para entrega') {
 }
 
 describe('aplicativo de entregas do motoboy', () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
 
   it('mostra o pedido designado e as paradas antes de iniciar', () => {
     const { onStart } = renderExperience();
@@ -43,6 +43,38 @@ describe('aplicativo de entregas do motoboy', () => {
     const card = screen.getByRole('button', { name: /#101 · Cliente a/ });
     expect(card).toHaveTextContent('Rua a, 1, Casa B, Centro, Eunápolis, BA, 45820-000');
     expect(card).toHaveTextContent('Referência: Portão preto');
+  });
+
+  it('mostra o horário de criação e atualiza a espera localmente', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-19T12:20:00Z'));
+    renderExperience();
+    const first = screen.getByRole('button', { name: /#101 · Cliente a/ });
+    expect(first).toHaveTextContent('Pedido às 09:00');
+    expect(first).toHaveTextContent('Há 20 min');
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(first).toHaveTextContent('Há 21 min');
+  });
+
+  it('ordena por horário e permite reorganizar manualmente sem alterar a rota da loja', () => {
+    const onDeliver = vi.fn(), onStart = vi.fn();
+    const recent = { ...delivery('a', 1, 'Em rota'), created_at: '2026-11-19T12:10:00Z' };
+    const older = { ...delivery('b', 2, 'Em rota'), created_at: '2026-11-19T12:00:00Z' };
+    const props = { routes:[route], couriers:[], busy:false, loading:false, refreshing:false, error:'', onRefresh:vi.fn(), onStart, onDeliver, onProblem:vi.fn(async () => true) };
+    const { rerender } = render(<CourierDeliveryExperience {...props} deliveries={[recent,older]}/>);
+    const sort = screen.getByRole('combobox', { name: 'Organizar lista' });
+    fireEvent.change(sort, { target: { value: 'oldest' } });
+    expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');
+    fireEvent.change(sort, { target: { value: 'manual' } });
+    fireEvent.click(screen.getByRole('button',{name:'Subir pedido #101'}));
+    expect(screen.getByRole('button',{name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
+    rerender(<CourierDeliveryExperience {...props} deliveries={[{...recent},{...older}]}/>);
+    expect(screen.getByRole('button',{name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onDeliver).not.toHaveBeenCalled();
+    rerender(<CourierDeliveryExperience {...props} deliveries={[recent,{...older,arrived_at:'2026-11-19T12:15:00Z'}]}/>);
+    expect(screen.getByRole('combobox',{name:'Organizar lista'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');
   });
 
   it('mantém a baixa manual na parada escolhida', async () => {
