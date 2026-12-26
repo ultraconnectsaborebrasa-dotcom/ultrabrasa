@@ -5,7 +5,7 @@ export function parseRecoveryWork(value: unknown): RecoveryWork {
   if(!value||typeof value!=='object')return {...allWork};
   const row=value as Record<string,unknown>;
   if(Object.keys(allWork).some(k=>typeof row[k]!=='boolean'))return {...allWork};
-  return {webhooks:row.webhooks as boolean,flows:row.flows as boolean,push:row.push as boolean,service_returns:row.service_returns as boolean,jobs:row.jobs as boolean};
+  return {webhooks:row['webhooks'] as boolean,flows:row['flows'] as boolean,push:row['push'] as boolean,service_returns:row['service_returns'] as boolean,jobs:row['jobs'] as boolean};
 }
 export async function readRecoveryWork(probe:()=>PromiseLike<{data:unknown;error:unknown}>):Promise<RecoveryWork>{
   try { const result=await probe();return result.error?{...allWork}:parseRecoveryWork(result.data); }

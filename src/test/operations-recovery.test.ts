@@ -17,8 +17,8 @@ describe('recuperação de automações sem consultas inúteis',()=>{
  it('webhook recuperado ainda dispara tarefas dependentes e não perde push',async()=>{
   const c=callbacks();await runRecoveryWork({...idle,webhooks:true},c);
   for(const fn of Object.values(c))expect(fn).toHaveBeenCalledTimes(1);
-  expect(c.recoverWebhooks.mock.invocationCallOrder[0]).toBeLessThan(c.prepareReturns.mock.invocationCallOrder[0]);
-  expect(c.prepareReturns.mock.invocationCallOrder[0]).toBeLessThan(c.processJobs.mock.invocationCallOrder[0]);
+  expect(c.recoverWebhooks.mock.invocationCallOrder[0]!).toBeLessThan(c.prepareReturns.mock.invocationCallOrder[0]!);
+  expect(c.prepareReturns.mock.invocationCallOrder[0]!).toBeLessThan(c.processJobs.mock.invocationCallOrder[0]!);
  });
  it('retorno agendado processa os novos jobs mesmo que antes estivesse vazio',async()=>{
   const c=callbacks();await runRecoveryWork({...idle,service_returns:true},c);
