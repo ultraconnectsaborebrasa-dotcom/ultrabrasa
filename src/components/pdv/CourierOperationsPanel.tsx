@@ -273,7 +273,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
                     {onReorder&&ids.includes(delivery.id)&&<RouteOrderHandle id={delivery.id} number={delivery.number} scope={driver.id} ids={ids} disabled={busy||queued.some(d=>Boolean(d.arrived_at))} onReorder={onReorder}/>}
                     <button type="button" onClick={() => focusDelivery(delivery)} className="w-full text-left">
                       <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{index + 1}ª entrega · #{delivery.number} · {delivery.customer}</b><span className="text-xs text-warning">{delivery.status === 'Em rota' ? 'Na rua' : delivery.status}</span></span>
-                      <OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/>
+                      <OrderAttentionBadges showMarmitaCount createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/>
                       <span className="mt-1 block text-xs font-medium text-primary">{zone?.name ?? 'Distrito a confirmar'} · {delivery.address.neighborhood || 'Bairro não informado'}</span>
                       <span className="mt-1 flex items-start gap-1.5 text-sm"><MapPin size={14} className="mt-0.5 shrink-0 text-primary" /><span className="min-w-0 break-words font-medium">{addressText(delivery.address) || 'Endereço não informado'}</span></span>
                       {delivery.address.reference && <span className="mt-0.5 block text-xs text-muted-foreground">Referência: {delivery.address.reference}</span>}
