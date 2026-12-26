@@ -1471,6 +1471,13 @@
       "when": 1798213107469,
       "tag": "0209_special_marmita_delivery_qr",
       "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1798213107470,
+      "tag": "0210_marmita_with_soft_drink_delivery_qr",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,13 @@ BEGIN
  IF public.delivery_qr_special_marmita('{"type":"Delivery","note":"Sem cebola","items":[{"name":"Lanche","qty":1}]}'::jsonb) THEN
   RAISE EXCEPTION 'Non-marmita qualified';
  END IF;
+ IF NOT public.delivery_qr_special_marmita('{"type":"Delivery","items":[{"name":"Marmita","qty":1},{"name":"Guaraná 350 ml","qty":1}]}'::jsonb) THEN
+  RAISE EXCEPTION 'Marmita with soda did not qualify';
+ END IF;
+ IF public.delivery_qr_special_marmita('{"type":"Delivery","items":[{"name":"Marmita","qty":1},{"name":"Água","qty":1}]}'::jsonb) OR
+    public.delivery_qr_special_marmita('{"type":"Delivery","items":[{"name":"Coca-Cola","qty":1}]}'::jsonb) THEN
+  RAISE EXCEPTION 'Water or soda alone qualified';
+ END IF;
  IF public.delivery_qr_special_marmita('{"type":"Retirada","note":"Sem feijão","items":[{"name":"Marmita","qty":1}]}'::jsonb) THEN
   RAISE EXCEPTION 'Pickup qualified';
  END IF;

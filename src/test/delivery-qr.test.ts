@@ -19,6 +19,15 @@ describe('QR das entregas noturnas', () => {
     expect(isDeliveryQrEligible({...base,note:'Sem salada',type:'Retirada'})).toBe(false);
     expect(isDeliveryQrEligible({...base,note:'Sem cebola',items:[{name:'Lanche',qty:1}]})).toBe(false);
   });
+  it('inclui marmita com refrigerante mesmo sem observação, sem incluir bebida sozinha', () => {
+    const base = {type:'Delivery',createdAt:Date.parse('2026-12-23T14:00:00Z'),items:[{name:'Marmita completa',qty:1},{name:'Guaraná 350 ml',qty:1}]};
+    expect(isDeliveryQrEligible(base)).toBe(true);
+    expect(isDeliveryQrEligible({...base,note:'Pagamento: Pix'})).toBe(true);
+    expect(isDeliveryQrEligible({...base,items:[{name:'Marmita',qty:1},{name:'Coca-Cola',qty:0}]})).toBe(false);
+    expect(isDeliveryQrEligible({...base,items:[{name:'Marmita',qty:1},{name:'Água',qty:1}]})).toBe(false);
+    expect(isDeliveryQrEligible({...base,items:[{name:'Coca-Cola',qty:1}]})).toBe(false);
+    expect(isDeliveryQrEligible({...base,type:'Retirada'})).toBe(false);
+  });
   it('não inclui balcão ou mesa e aceita o horário da projeção de entrega', () => {
     expect(isNightDeliveryQr({type:'Balcão',createdAt:Date.parse('2026-12-23T22:00:00Z')})).toBe(false);
     expect(isNightDeliveryQr({created_at:'2026-12-23T22:00:00Z'})).toBe(true);

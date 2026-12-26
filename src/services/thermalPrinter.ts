@@ -3,7 +3,7 @@ import { totals, getState, isSaving } from '@/lib/pdv-store';
 import { kitchenPrintLines } from '@/lib/kitchen-number';
 import { addressText, type Delivery, type DeliveryAddress } from '@/lib/delivery';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
-import { receiptOrderWithDelivery, isDeliveryOrder } from './deliveryReceipt';
+import { receiptOrderWithDelivery, isDeliveryOrder, hasReceiptAddress } from './deliveryReceipt';
 import { paperWidthForPrinter, parsePrinterModel, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
 import { printBrowserReceipt } from './browserPrinter';
 import { receiptDeliveryQr } from './deliveryQr';
@@ -52,6 +52,20 @@ function receiptLayout(columns: PrintColumns) {
  }
  return { line, center, pair, wrap };
 }
+// Structured destination lines keep the entire address readable on 58mm and 80mm.
+function receiptAddressLines(address: DeliveryAddress, { center, wrap }: ReturnType<typeof receiptLayout>): string[] {
+ const city = [address.city, address.state].filter(Boolean).join(' - ');
+ return [
+  center('ENTREGAR EM:'),
+  ...wrap(districtLabel(address)),
+  ...wrap([address.street, address.number].filter(Boolean).join(', ')),
+  ...(address.neighborhood ? wrap('BAIRRO: ' + address.neighborhood) : []),
+  ...(address.complement ? wrap('COMPL.: ' + address.complement) : []),
+  ...(city ? wrap('CIDADE: ' + city) : []),
+  ...(address.postalCode ? wrap('CEP: ' + address.postalCode) : []),
+  ...(address.reference ? wrap('REF: ' + address.reference) : []),
+ ];
+}
 // Use apenas caracteres ASCII no valor monetário para evitar que a codificação
 // da impressora térmica altere o símbolo da moeda ou os separadores decimais.
 const money = (value: number) => {
@@ -76,8 +90,7 @@ export function formatReceipt(order: Order, serviceFeePct: number, columns: Prin
  if (order.customer) lines.push(...wrap('CLIENTE: ' + order.customer));
   if (isDeliveryOrder(order) && order.delivery?.address) {
    if (order.customerPhone) lines.push(...wrap('WHATSAPP: ' + order.customerPhone));
-   lines.push(line, ...wrap(districtLabel(order.delivery.address)), center('ENTREGAR EM:'), ...wrap(addressText(order.delivery.address)));
-   if (order.delivery.address.reference) lines.push(...wrap('REF: ' + order.delivery.address.reference));
+   lines.push(line, ...receiptAddressLines(order.delivery.address, { line, center, pair, wrap }));
   }
  lines.push(line);
  if (customerObservation(order.note) || order.items.some(item => customerObservation(item.note))) lines.push(center('ATENCAO: TEM OBSERVACAO'));
@@ -117,8 +130,7 @@ export function formatDeliveryTicket(delivery: Delivery, columns: PrintColumns =
   'DATA: ' + date.toLocaleDateString('pt-BR'), 'HORA: ' + date.toLocaleTimeString('pt-BR'), line];
  if (delivery.customer) lines.push(...wrap('CLIENTE: ' + delivery.customer));
  if (delivery.phone) lines.push(...wrap('WHATSAPP: ' + delivery.phone));
- lines.push(line, ...wrap(districtLabel(delivery.address)), center('ENTREGAR EM:'), ...wrap(addressText(delivery.address)));
- if (delivery.address.reference) lines.push(...wrap('REF: ' + delivery.address.reference));
+ lines.push(line, ...receiptAddressLines(delivery.address, { line, center, pair, wrap }));
  lines.push(line);
  if (customerObservation(delivery.note) || delivery.items.some(item => customerObservation(item.note))) lines.push(center('ATENCAO: TEM OBSERVACAO'));
  if (customerObservation(delivery.note)) lines.push(...wrap('OBS: ' + customerObservation(delivery.note)));
@@ -207,6 +219,7 @@ async function drain() {
        const saved = getState().orders.find(order => order.id === job.order.id);
        if (saved?.kitchen) job.order = { ...job.order, kitchen: saved.kitchen };
      }
+     if (job.qrDelivery && !hasReceiptAddress(job.qrDelivery.address)) throw new Error('Pedido Delivery sem endereço completo (rua, número e bairro). Confira em Rotas antes de imprimir.');
      const receiptOrder = job.text ? job.order : await receiptOrderWithDelivery(job.order);
      await connectPrinter();
     const printerName = await ensurePrinter(job.target);
