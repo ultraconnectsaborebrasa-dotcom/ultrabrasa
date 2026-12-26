@@ -458,7 +458,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   }, [api,mapVersion, base, locations, deliveries, couriers, showMarmitas, route, focus, selectedDeliveryId, selectedDeliveryIds, orderNumbers, editingLocation, onSelectCourier, onSelectDelivery, onDeliveryPositionChange,config.districts,config.revision]);
 
   if (!base) return <p className="rounded-lg border p-4 text-sm text-muted-foreground">A base ainda não foi configurada.</p>;
-  return <div className="space-y-2">
+  return <div className="flex flex-col gap-2">
     <div className="flex flex-wrap items-center gap-1.5 rounded-xl border bg-card p-2">
       <Button size="sm" variant={!freeNavigation&&(!focus||focus.type==='all')?'default':'outline'} disabled={!api||Boolean(error)||Boolean(contourDraft)||Boolean(editingLocation)} onClick={()=>{if(onFocusDistrict)onFocusDistrict('');else restoreUrbanView();}}><Crosshair size={15}/>Área atendida</Button>
       <Button size="sm" variant={freeNavigation?'secondary':'outline'} aria-pressed={freeNavigation} disabled={!api||Boolean(error)||(freeNavigation&&Boolean(contourDraft||editingLocation))} onClick={()=>applyNavigationMode(!freeNavigation)}>{freeNavigation?<Lock size={15}/>:<LockOpen size={15}/>} {freeNavigation?'Travar zoom do mouse':'Liberar zoom do mouse'}</Button>
@@ -484,7 +484,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       <Button size="sm" variant="outline" disabled={savingLocation} onClick={onCancelDeliveryPosition}><X size={14} />Cancelar</Button>
       <Button size="sm" disabled={!editingLocation.touched || savingLocation} onClick={onSaveDeliveryPosition}>{savingLocation ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}{savingLocation ? 'Salvando…' : 'Salvar ponto'}</Button>
     </div>}
-    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="mx-auto h-[500px] w-full max-w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm md:h-[max(320px,calc(100dvh-270px))]" aria-label="Mapa da base, entregadores e entregas" />}
+    {error ? <div role="alert" className="order-first grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="order-first mx-auto h-[500px] w-full max-w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm md:h-[max(320px,calc(100dvh-270px))]" aria-label="Mapa da base, entregadores e entregas" />}
   </div>;
 }
 

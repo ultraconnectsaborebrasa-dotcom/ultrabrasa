@@ -842,3 +842,8 @@
 - [x] Separar cartões numerados, compactar informações e mostrar WhatsApp somente como botão.
 - [x] Reunir detalhes e ações em abertura individual, preservando contato, horários, avisos e sequência.
 - [x] Computador e celular conferidos com entregas reais, detalhes abertos sem alterações; nove testes aprovados e checagem sem erros. Nada publicado.
+
+## Pedidos prontos e posição do mapa
+- [x] Compactar cartões mantendo distrito, endereço, horários, avisos e ações.
+- [x] Colocar mapa acima dos controles e informações.
+- [x] Treze testes passaram; computador e celular conferidos com distrito e contato visíveis, mapa acima dos controles e sem alterar dados reais. Checagem sem erros.
