@@ -1,12 +1,12 @@
 import { appendContourPoint, canSaveContours, changeDistrictContour, undoContourPoint } from '@/lib/district-contour-edit';
 import { DEFAULT_DISTRICTS, neighborhoodKey, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
-import { boundsForMapPoints, cityMapAspectRatio, cityMapConstraints, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
+import { boundsForMapPoints, cityMapConstraints, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
 import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
 import { courierMapColor } from '@/lib/courier-map-color';
 import { toast } from 'sonner';
 import { addressText } from '@/lib/delivery';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Crosshair, Layers, LoaderCircle, MapPinned, Pencil, X } from 'lucide-react';
+import { Check, Crosshair, Layers, LoaderCircle, MapPinned, MousePointer2, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { deliveryCoordinates, deliveryMarmitaQuantity, isCourierAvailable, type Courier, type Delivery } from '@/lib/delivery';
 import { decodeRoutePolyline, isCourierLocationStale, type CourierLiveLocation, type DeliveryBase, type DeliveryRouteCalculation } from '@/lib/courier-operations';
@@ -79,6 +79,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   const config=useDistrictCatalog();
   const saveDistricts=useSaveDistricts();
   const [showContours,setShowContours]=useState(true);
+  const [scrollZoomEnabled,setScrollZoomEnabled]=useState(false);
   const [contourDraft,setContourDraft]=useState<{revision:number; districts:DeliveryDistrict[]}|null>(null);
   const [contourBusy,setContourBusy]=useState(false);
   const [districtId,setDistrictId]=useState('distrito-1');
@@ -118,6 +119,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
         center: { lat: (cityBounds.north+cityBounds.south)/2, lng: (cityBounds.east+cityBounds.west)/2 }, zoom: minZoom, clickableIcons: false,
         mapTypeControl: false, streetViewControl: false, fullscreenControl: true, zoomControl: true,
         gestureHandling: window.matchMedia('(pointer: coarse)').matches ? 'cooperative' : 'greedy',
+        scrollwheel: false,
         minZoom, restriction:{latLngBounds:restrictionBounds,strictBounds:true}, maxZoom: 19, isFractionalZoomEnabled: true, backgroundColor:'#161d25',
         styles: URBAN_MAP_STYLES,
       });
@@ -129,12 +131,30 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   }, [base?.id, base?.base_latitude, base?.base_longitude]);
 
   useEffect(()=>{
+    if(!api||!map.current||!container.current)return;
+    map.current.setOptions({scrollwheel:scrollZoomEnabled});
+    const element=container.current;
+    const blockWheel=(event:WheelEvent)=>{
+      if(!scrollZoomEnabled){event.stopImmediatePropagation();}
+    };
+    element.addEventListener('wheel',blockWheel,{capture:true});
+    return()=>element.removeEventListener('wheel',blockWheel,{capture:true});
+  },[api,mapVersion,scrollZoomEnabled]);
+
+  useEffect(()=>{
     if(!api||!map.current||!base||!container.current)return;
     const bounds=URBAN_CITY_BOUNDS;
+    let previousMin=map.current.get('minZoom');
     const apply=()=>{
       if(!map.current||!container.current)return;
+      const wholeCity=map.current.getZoom()<=previousMin+0.001;
       const {restrictionBounds,minZoom}=cityMapConstraints(bounds,container.current.clientWidth,container.current.clientHeight);
       map.current.setOptions({minZoom,restriction:{latLngBounds:restrictionBounds,strictBounds:true}});
+      if(wholeCity){
+        map.current.setCenter({lat:(bounds.north+bounds.south)/2,lng:(bounds.east+bounds.west)/2});
+        map.current.setZoom(minZoom);
+      }
+      previousMin=minZoom;
     };
     apply();
     if(typeof ResizeObserver==='undefined')return;
@@ -354,6 +374,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   return <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
       {onFocusDistrict&&<Button size="sm" variant={focus?.type==='all'?'default':'outline'} disabled={!api||Boolean(error)||Boolean(contourDraft)||Boolean(editingLocation)} onClick={()=>onFocusDistrict('')}><Crosshair size={15}/>Cidade inteira</Button>}
+      <Button size="sm" variant={scrollZoomEnabled?'secondary':'outline'} aria-pressed={scrollZoomEnabled} disabled={!api||Boolean(error)} onClick={()=>setScrollZoomEnabled(v=>!v)}><MousePointer2 size={15}/>{scrollZoomEnabled?'Travar zoom do mouse':'Liberar zoom do mouse'}</Button>
       {onFocusDistrict&&<label className="min-w-40 flex-1 text-xs text-muted-foreground"><span className="sr-only">Localizar distrito ou bairro</span><select aria-label="Localizar distrito ou bairro" className="field w-full" disabled={!api||Boolean(error)||Boolean(contourDraft)||Boolean(editingLocation)} value={focus?.type==='district'?JSON.stringify([focus.districtId,focus.neighborhood??'']):''} onChange={e=>{if(!e.target.value){onFocusDistrict('');return;}const [id,bairro]=JSON.parse(e.target.value) as [string,string];onFocusDistrict(id,bairro||undefined);}}><option value="">Localizar distrito ou bairro</option>{config.districts.map(z=><optgroup key={z.id} label={z.name}><option value={JSON.stringify([z.id,''])}>Todo o {z.name}</option>{z.neighborhoods.map(n=><option key={n} value={JSON.stringify([z.id,n])}>{n}</option>)}</optgroup>)}</select></label>}
       <Button size="sm" variant={showContours?'secondary':'outline'} aria-pressed={showContours} disabled={Boolean(contourDraft)} onClick={()=>setShowContours(v=>!v)}><Layers size={15}/>{showContours?"Ocultar contornos":"Mostrar contornos"}</Button>{admin&&!contourDraft&&<Button size="sm" variant="outline" disabled={!config.revision||Boolean(editingLocation)||!api||Boolean(error)} onClick={()=>{setShowContours(true);setDrawMode(false);setContourDraft({revision:config.revision,districts:structuredClone(config.districts)});}}>Editar contornos</Button>}
     </div>
@@ -376,7 +397,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       <Button size="sm" variant="outline" disabled={savingLocation} onClick={onCancelDeliveryPosition}><X size={14} />Cancelar</Button>
       <Button size="sm" disabled={!editingLocation.touched || savingLocation} onClick={onSaveDeliveryPosition}>{savingLocation ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}{savingLocation ? 'Salvando…' : 'Salvar ponto'}</Button>
     </div>}
-    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} style={{aspectRatio:cityMapAspectRatio(URBAN_CITY_BOUNDS)}} className="w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm" aria-label="Mapa da base, entregadores e entregas" />}
+    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[500px] w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm md:h-[max(560px,calc(100dvh-270px))]" aria-label="Mapa da base, entregadores e entregas" />}
   </div>;
 }
 

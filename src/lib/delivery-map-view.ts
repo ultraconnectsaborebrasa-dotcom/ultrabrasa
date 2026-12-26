@@ -34,16 +34,31 @@ export function expandMapBounds(bounds:MapBounds,ratio=0.08,minPad=0.004):MapBou
     west:Math.max(-180,bounds.west-lngPad),
   };
 }
-/** Never enlarge the city limits to accommodate a wide viewport. */
+function latitudeAtMercatorY(y:number):number {
+  return Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI;
+}
+/** Fit the entire city, including north and south; wide screens retain natural sides. */
 export function cityMapConstraints(bounds:MapBounds,width:number,height:number):{restrictionBounds:MapBounds;minZoom:number} {
   const w=Math.max(200,width||400),h=Math.max(200,height||460);
+  const padding=12;
   const latFrac=Math.max(1e-6,Math.abs(mercatorY(bounds.south)-mercatorY(bounds.north)));
   const lngFrac=Math.max(1e-6,(bounds.east-bounds.west)/360);
-  const zoomLat=Math.log2(h/(256*latFrac));
-  const zoomLng=Math.log2(w/(256*lngFrac));
+  const zoomLat=Math.log2((h-padding*2)/(256*latFrac));
+  const zoomLng=Math.log2((w-padding*2)/(256*lngFrac));
+  // Raster Google Maps rounds fractional minimums upward, which would crop the city.
+  const minZoom=Math.floor(Math.min(19,zoomLat,zoomLng));
+  const scale=256*2**minZoom;
+  const centerY=(mercatorY(bounds.north)+mercatorY(bounds.south))/2;
+  const centerLng=(bounds.east+bounds.west)/2;
+  // Strict Google bounds must accommodate the fitted viewport or it zooms in and clips it.
   return {
-    minZoom:Math.max(11,Math.min(19,Math.max(zoomLat,zoomLng))),
-    restrictionBounds:{...bounds},
+    minZoom,
+    restrictionBounds:{
+      north:latitudeAtMercatorY(centerY-h/(2*scale)),
+      south:latitudeAtMercatorY(centerY+h/(2*scale)),
+      east:centerLng+w*180/scale,
+      west:centerLng-w*180/scale,
+    },
   };
 }
 function pointOnEdge(p:DistrictPoint,a:DistrictPoint,b:DistrictPoint):boolean{

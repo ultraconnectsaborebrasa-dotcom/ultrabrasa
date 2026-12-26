@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {DEFAULT_DISTRICTS} from '@/lib/eunapolis-delivery';
-import {boundsForMapPoints,cityMapAspectRatio,cityMapConstraints,URBAN_CITY_BOUNDS,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,urbanFitPadding,districtOverlayAppearance,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
+import {boundsForMapPoints,cityMapConstraints,URBAN_CITY_BOUNDS,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,urbanFitPadding,districtOverlayAppearance,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
 describe('visão operacional da cidade',()=>{
  it('enquadra todos os distritos mesmo sem pedidos ou entregadores',()=>{
   const bounds=coverageBounds(DEFAULT_DISTRICTS)!;
@@ -46,25 +46,26 @@ describe('mapa urbano limpo',()=>{
    expect(districtOverlayAppearance(false,false)).toMatchObject({visible:false,fillOpacity:0});
    expect(districtOverlayAppearance(false,true)).toMatchObject({visible:true,fillOpacity:.13});
  });
- it('não aumenta os limites urbanos em telas largas ou no celular',()=>{
-   for(const [width,height] of [[880,620],[390,500],[1920,1080]] as const){
-     expect(cityMapConstraints(URBAN_CITY_BOUNDS,width,height).restrictionBounds).toEqual(URBAN_CITY_BOUNDS);
-   }
- });
- it('usa proporção estreita para caber toda a cidade sem sobrar laterais',()=>{
+ it('mostra Sapucaeira até o final sem cortar topo ou base em telas largas',()=>{
+   const y=(lat:number)=>0.5-Math.log((1+Math.sin(lat*Math.PI/180))/(1-Math.sin(lat*Math.PI/180)))/(4*Math.PI);
    const bounds=URBAN_CITY_BOUNDS;
-   const ratio=cityMapAspectRatio(bounds);
-   expect(ratio).toBeGreaterThan(0.7);expect(ratio).toBeLessThan(0.9);
-   for(const height of [500,640,1000]){
-     const width=height*ratio;
-     const {minZoom}=cityMapConstraints(bounds,width,height);
-     const visibleLongitude=width*360/(256*2**minZoom);
-     expect(visibleLongitude).toBeCloseTo(bounds.east-bounds.west,8);
+   for(const [width,height] of [[880,620],[390,500],[1920,1080]] as const){
+     const {minZoom,restrictionBounds}=cityMapConstraints(bounds,width,height);
+     expect(Number.isInteger(minZoom)).toBe(true);
+     const scale=256*2**minZoom;
+     expect((y(bounds.south)-y(bounds.north))*scale).toBeLessThanOrEqual(height-24+1e-8);
+     expect((bounds.east-bounds.west)/360*scale).toBeLessThanOrEqual(width-24+1e-8);
+     expect(restrictionBounds.north).toBeGreaterThan(bounds.north);
+     expect(restrictionBounds.south).toBeLessThan(bounds.south);
+     expect((y(restrictionBounds.south)-y(restrictionBounds.north))*scale).toBeCloseTo(height,7);
+     expect((restrictionBounds.east-restrictionBounds.west)/360*scale).toBeCloseTo(width,7);
    }
  });
- it('impede afastamento para além da largura da cidade mesmo em tela cheia',()=>{
-   const {minZoom}=cityMapConstraints(URBAN_CITY_BOUNDS,1920,1080);
-   expect(1920*360/(256*2**minZoom)).toBeLessThanOrEqual(URBAN_CITY_BOUNDS.east-URBAN_CITY_BOUNDS.west+1e-10);
+ it('mantém afastamento mínimo no enquadramento completo, não na largura da tela',()=>{
+   const narrow=cityMapConstraints(URBAN_CITY_BOUNDS,880,620);
+   const wide=cityMapConstraints(URBAN_CITY_BOUNDS,1920,620);
+   expect(wide.minZoom).toBeCloseTo(narrow.minZoom,8);
+   expect(wide.restrictionBounds.east-wide.restrictionBounds.west).toBeGreaterThan(narrow.restrictionBounds.east-narrow.restrictionBounds.west);
  });
  it('contornos editados não mudam o enquadramento urbano',()=>{
    const original=structuredClone(DEFAULT_DISTRICTS);

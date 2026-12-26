@@ -827,3 +827,8 @@
 - [x] Testes: 7 novos de tela/ordenação e teste de banco aprovado em banco temporário isolado (3 entregas em 3 lotes, novo pedido, transferência, conclusão, chegada, permissões).
 - [ ] Aplicar `.lovable/sql/courier_delivery_sequence.sql` no banco (aguarda aprovação do responsável); até lá a lista única aparece, mas arrastar não salva.
 - [ ] Publicar após validar; depende da aprovação e da publicação.
+
+## Mapa amplo com cidade inteira
+- [x] Restaurar proporção 30% lista / 70% mapa e enquadramento sem cortar Sapucaeira ou Dinah Borges; contornos manuais preservados.
+- [x] Rodinha começa travada, com botão para liberar e travar novamente.
+- [x] Computador e celular conferidos com cidade inteira, limite de afastamento e rodinha bloqueada/liberada; 12 testes aprovados e checagem sem erros. Sem publicar.
