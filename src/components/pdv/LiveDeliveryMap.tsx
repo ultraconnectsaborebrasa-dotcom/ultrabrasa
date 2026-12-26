@@ -1,3 +1,4 @@
+import { appendContourPoint, canSaveContours, changeDistrictContour, undoContourPoint } from '@/lib/district-contour-edit';
 import { DEFAULT_DISTRICTS, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
 import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
 import { courierMapColor } from '@/lib/courier-map-color';
@@ -52,7 +53,7 @@ function markerIcon(api: GoogleApi, kind: 'base' | 'courier' | 'circle', color: 
   return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(size, size), anchor: new api.maps.Point(size / 2, size / 2), labelOrigin: new api.maps.Point(size / 2, kind === 'courier' ? size * .27 : 72) };
 }
 
-export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin = false, orderNumbers, showMarmitas = true, route, focus, selectedDeliveryId, selectedDeliveryIds, editingLocation = null, savingLocation = false, onSelectCourier, onSelectDelivery, onDeliveryPositionChange, onSaveDeliveryPosition, onCancelDeliveryPosition }: {
+export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin = false, orderNumbers, showMarmitas = true, route, focus, selectedDeliveryId, selectedDeliveryIds, editingLocation = null, savingLocation = false, onSelectCourier, onSelectDelivery, onDeliveryPositionChange, onSaveDeliveryPosition, onCancelDeliveryPosition, onContourEditingChange }: {
   base: DeliveryBase | null;
   admin?: boolean;
   orderNumbers?: ReadonlyMap<string,number>;
@@ -71,12 +72,20 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   onDeliveryPositionChange?: (position: { latitude: number; longitude: number }) => void;
   onSaveDeliveryPosition?: () => void;
   onCancelDeliveryPosition?: () => void;
+  onContourEditingChange?: ((editing:boolean)=>void) | undefined;
 }) {
   const config=useDistrictCatalog();
   const saveDistricts=useSaveDistricts();
   const [showContours,setShowContours]=useState(true);
   const [contourDraft,setContourDraft]=useState<{revision:number; districts:DeliveryDistrict[]}|null>(null);
   const [contourBusy,setContourBusy]=useState(false);
+  const [districtId,setDistrictId]=useState('distrito-1');
+  const [drawMode,setDrawMode]=useState(false);
+  const [pointCount,setPointCount]=useState(0);
+  const [removeVertex,setRemoveVertex]=useState(0);
+  const drawing=Boolean(admin&&contourDraft&&drawMode);
+  const shownZones=contourDraft?.districts??config.districts;
+  const selectedDistrict=contourDraft?.districts.find(z=>z.id===districtId);
   const shapes=useRef<any[]>([]);
   const contourRefs=useRef<any[]>([]);
   const container = useRef<HTMLDivElement>(null);
@@ -116,23 +125,54 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
     return () => { active = false; };
   }, [base?.id, base?.base_latitude, base?.base_longitude]);
 
+  useEffect(()=>{onContourEditingChange?.(Boolean(contourDraft));return()=>onContourEditingChange?.(false);},[Boolean(contourDraft),onContourEditingChange]);
+  function snapshotDraft(){
+    if(!contourDraft)return null;
+    return {...contourDraft,districts:contourDraft.districts.map(z=>{
+      const shape=contourRefs.current.find(p=>p.id===z.id)?.polygon;
+      return {...z,contour:shape?shape.getPath().getArray().map((p:any)=>({lat:p.lat(),lng:p.lng()})):z.contour};
+    })};
+  }
+  function changeSelected(change:(z:DeliveryDistrict)=>Partial<Pick<DeliveryDistrict,'color'|'contour'>>){
+    const snap=snapshotDraft();if(!snap)return;
+    const districts=changeDistrictContour(snap.districts,districtId,change);
+    setContourDraft({...snap,districts});
+  }
   useEffect(()=>{
     if(!api||!map.current)return;
-    const zones=contourDraft?.districts??config.districts;
     const editing=Boolean(admin&&contourDraft);
     if(!showContours&&!editing)return;
     contourRefs.current=[];
-    for(const z of zones){
-      const polygon=new api.maps.Polygon({map:map.current,paths:z.contour,fillColor:z.color,fillOpacity:.10,strokeColor:z.color,strokeOpacity:editing ? 0.8 : 0,strokeWeight:2,editable:editing,clickable:editing});
-      const border=new api.maps.Polyline({map:map.current,path:[...z.contour,z.contour[0]],strokeOpacity:0,clickable:false,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:.9,strokeColor:z.color,scale:2},offset:'0',repeat:'12px'}]});
-      const center={lat:z.contour.reduce((a,p)=>a+p.lat,0)/z.contour.length,lng:z.contour.reduce((a,p)=>a+p.lng,0)/z.contour.length};
-      const label=new api.maps.Marker({map:map.current,position:center,clickable:false,icon:{path:api.maps.SymbolPath.CIRCLE,scale:0},label:{text:z.name,color:z.color,fontSize:'12px',fontWeight:'bold'}});
-      shapes.current.push(polygon,border,label);contourRefs.current.push({id:z.id,polygon});
-      if(editing){const path=polygon.getPath();for(const event of ['set_at','insert_at','remove_at'])path.addListener(event,()=>{const points=path.getArray();border.setPath([...points,points[0]]);});}
+    for(const z of shownZones){
+      const editable=editing&&!drawing&&z.id===districtId;
+      const polygon=new api.maps.Polygon({map:map.current,paths:z.contour,fillColor:z.color,fillOpacity:.10,strokeColor:z.color,strokeOpacity:editable?0.8:0,strokeWeight:2,editable,clickable:editable});
+      const pathLine=(points:any[])=>points.length>2?[...points,points[0]]:points;
+      const border=new api.maps.Polyline({map:map.current,path:pathLine(z.contour),strokeOpacity:0,clickable:false,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:.9,strokeColor:z.color,scale:2},offset:'0',repeat:'12px'}]});
+      shapes.current.push(polygon,border);contourRefs.current.push({id:z.id,polygon});
+      if(z.contour.length){
+       const center={lat:z.contour.reduce((a,p)=>a+p.lat,0)/z.contour.length,lng:z.contour.reduce((a,p)=>a+p.lng,0)/z.contour.length};
+       const label=new api.maps.Marker({map:map.current,position:center,clickable:false,icon:{path:api.maps.SymbolPath.CIRCLE,scale:0},label:{text:z.name,color:z.color,fontSize:'12px',fontWeight:'bold'}});
+       shapes.current.push(label);
+      }
+      if(editable){const path=polygon.getPath();setPointCount(path.getLength());
+       for(const event of ['set_at','insert_at','remove_at'])path.addListener(event,()=>{const points=path.getArray();border.setPath(pathLine(points));setPointCount(points.length);});
+       polygon.addListener('contextmenu',(event:any)=>{if(typeof event.vertex==='number'&&path.getLength()>3)path.removeAt(event.vertex);});
+      }else if(editing&&z.id===districtId)setPointCount(z.contour.length);
+      if(drawing&&z.id===districtId)z.contour.forEach((point,index)=>{const mark=new api.maps.Marker({map:map.current,position:point,clickable:false,label:{text:String(index+1),color:'#ffffff',fontSize:'10px'},icon:{path:api.maps.SymbolPath.CIRCLE,scale:6,fillColor:z.color,fillOpacity:1,strokeColor:'#fff',strokeWeight:1}});shapes.current.push(mark);});
     }
-    return()=>{shapes.current.forEach(shape=>shape.setMap(null));shapes.current=[];contourRefs.current=[];};
-  },[api,config,contourDraft,showContours,admin,base?.id,base?.base_latitude,base?.base_longitude]);
-  async function commitContours(){if(!contourDraft||!admin)return;setContourBusy(true);try{const districts=contourDraft.districts.map(z=>{const polygon=contourRefs.current.find(p=>p.id===z.id)?.polygon;return {...z,contour:polygon?polygon.getPath().getArray().map((p:any)=>({lat:p.lat(),lng:p.lng()})):z.contour};});await saveDistricts(districts,contourDraft.revision);setContourDraft(null);toast.success('Contornos salvos.');}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar');}finally{setContourBusy(false);}}
+    return()=>{shapes.current.forEach(shape=>{api.maps.event.clearInstanceListeners(shape);if(shape.getPath)api.maps.event.clearInstanceListeners(shape.getPath());shape.setMap(null);});shapes.current=[];contourRefs.current=[];};
+  },[api,shownZones,showContours,admin,Boolean(contourDraft),districtId,drawing,base?.id,base?.base_latitude,base?.base_longitude]);
+  useEffect(()=>{
+    if(!api||!map.current||!drawing||editingLocation)return;
+    map.current.setOptions({draggableCursor:'crosshair'});
+    const listener=map.current.addListener('click',(event:GoogleApi)=>{
+      const lat=event.latLng?.lat(),lng=event.latLng?.lng();
+      if(typeof lat!=='number'||typeof lng!=='number')return;
+      try{changeSelected(z=>({contour:appendContourPoint(z.contour,{lat,lng})}));}catch(e){toast.error(e instanceof Error?e.message:'Ponto inválido');}
+    });
+    return()=>{api.maps.event.removeListener(listener);map.current?.setOptions({draggableCursor:null});};
+  },[api,drawing,editingLocation,contourDraft,districtId]);
+  async function commitContours(){const snap=snapshotDraft();if(!snap||!admin)return;if(!canSaveContours(snap.districts)){toast.error('Cada distrito precisa de 3 a 200 pontos.');return;}setContourBusy(true);try{await saveDistricts(snap.districts,snap.revision);setContourDraft(null);setDrawMode(false);toast.success('Contornos e cores salvos.');}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar');}finally{setContourBusy(false);}}
   useEffect(() => {
     if (!api || !map.current || !editingLocation) return;
     map.current.setOptions({ draggableCursor: 'crosshair' });
@@ -254,8 +294,20 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
 
   if (!base) return <p className="rounded-lg border p-4 text-sm text-muted-foreground">A base ainda não foi configurada.</p>;
   return <div className="space-y-2">
-    <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={Boolean(contourDraft)} onClick={()=>setShowContours(v=>!v)}>{showContours?"Ocultar contornos":"Mostrar contornos"}</Button>{admin&&!contourDraft&&<Button size="sm" variant="outline" disabled={!config.revision||Boolean(editingLocation)} onClick={()=>{setShowContours(true);setContourDraft({revision:config.revision,districts:structuredClone(config.districts)});}}>Editar contornos</Button>}{contourDraft&&<><Button size="sm" disabled={contourBusy} onClick={()=>void commitContours()}>Salvar</Button><Button size="sm" variant="outline" disabled={contourBusy} onClick={()=>setContourDraft(null)}>Descartar</Button><Button size="sm" variant="outline" disabled={contourBusy} onClick={()=>setContourDraft({...contourDraft,districts:contourDraft.districts.map(z=>({...z,contour:structuredClone(DEFAULT_DISTRICTS.find(d=>d.id===z.id)!.contour)}))})}>Restaurar contorno inicial</Button></>}</div>
-    {contourDraft&&<p className="text-xs text-warning">Arraste os vértices das áreas. Os contornos iniciais são aproximados; o distrito do pedido é definido pelo bairro.</p>}
+    <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={Boolean(contourDraft)} onClick={()=>setShowContours(v=>!v)}>{showContours?"Ocultar contornos":"Mostrar contornos"}</Button>{admin&&!contourDraft&&<Button size="sm" variant="outline" disabled={!config.revision||Boolean(editingLocation)||!api||Boolean(error)} onClick={()=>{setShowContours(true);setDrawMode(false);setContourDraft({revision:config.revision,districts:structuredClone(config.districts)});}}>Editar contornos</Button>}</div>
+    {contourDraft&&selectedDistrict&&<section aria-label="Editor de contorno do distrito" className="space-y-2 rounded-lg border bg-card p-3">
+     <div className="flex flex-wrap items-end gap-2"><label className="flex-1 text-xs">Distrito<select aria-label="Distrito do contorno" className="field mt-1" value={districtId} disabled={contourBusy} onChange={e=>{const snap=snapshotDraft();if(snap)setContourDraft(snap);setDistrictId(e.target.value);setRemoveVertex(0);setDrawMode(false);}}>{contourDraft.districts.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label><label className="text-xs">Cor do distrito<input aria-label="Cor do distrito no mapa" className="block h-10 w-16" type="color" value={selectedDistrict.color} disabled={contourBusy} onChange={e=>changeSelected(()=>({color:e.target.value}))}/></label><span className="text-xs text-muted-foreground">{pointCount}/200 pontos</span></div>
+     <div className="flex flex-wrap gap-2">
+      <Button size="sm" variant={drawing?'default':'outline'} disabled={contourBusy} onClick={()=>{changeSelected(()=>({contour:[]}));setDrawMode(true);}}>Desenhar novo contorno</Button>
+      <Button size="sm" variant="outline" disabled={contourBusy||pointCount===0} onClick={()=>changeSelected(z=>({contour:undoContourPoint(z.contour)}))}>Desfazer último ponto</Button>
+      <Button size="sm" variant="outline" disabled={contourBusy} onClick={()=>{changeSelected(()=>({contour:[]}));setDrawMode(true);}}>Limpar desenho</Button>
+      <Button size="sm" variant={!drawing?'default':'outline'} disabled={contourBusy||pointCount<3} onClick={()=>{const snap=snapshotDraft();if(snap)setContourDraft(snap);setDrawMode(false);}}>Ajustar pontos</Button>
+      <Button size="sm" variant="outline" disabled={contourBusy} onClick={()=>{changeSelected(z=>({contour:structuredClone(DEFAULT_DISTRICTS.find(d=>d.id===z.id)!.contour)}));setDrawMode(false);}}>Restaurar contorno inicial</Button>
+     </div>
+     {!drawing&&pointCount>3&&<div className="flex flex-wrap items-center gap-2"><label className="text-xs">Vértice <select aria-label="Vértice para remover" className="field w-24" value={Math.min(removeVertex,pointCount-1)} onChange={e=>setRemoveVertex(Number(e.target.value))}>{Array.from({length:pointCount},(_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label><Button size="sm" variant="outline" disabled={contourBusy} onClick={()=>{changeSelected(z=>({contour:z.contour.filter((_,i)=>i!==Math.min(removeVertex,z.contour.length-1))}));setRemoveVertex(0);}}>Remover vértice</Button></div>}
+     <p className="text-xs text-muted-foreground">{drawing?'Clique no mapa para adicionar pontos ao redor da área.':'Arraste vértices, use os pontos intermediários para inserir e clique com o botão direito em um vértice para remover.'} O distrito do pedido continua definido pelo bairro.</p>
+     <div className="flex gap-2"><Button size="sm" disabled={contourBusy} onClick={()=>void commitContours()}>Salvar contornos e cores</Button><Button size="sm" variant="outline" disabled={contourBusy} onClick={()=>{setContourDraft(null);setDrawMode(false);}}>Descartar</Button></div>
+    </section>}
     {editingLocation && editingDelivery && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary bg-primary/10 p-3" role="region" aria-label={`Correção do ponto do pedido ${editingDelivery.number}`}>
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Pencil size={17} /></span>
       <div className="min-w-52 flex-1"><b className="text-sm">Corrigindo o ponto do pedido #{editingDelivery.number}</b><p className="text-xs text-muted-foreground">Toque no local correto ou arraste o alfinete. O endereço escrito não muda.</p></div>
