@@ -1,6 +1,6 @@
 import { appendContourPoint, canSaveContours, changeDistrictContour, undoContourPoint } from '@/lib/district-contour-edit';
 import { DEFAULT_DISTRICTS, neighborhoodKey, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
-import { boundsForMapPoints, cityMapConstraints, cityMapCenter, mapBoundsContains, urbanNavigationOptions, measuredUrbanMinimum, urbanMapHeight, urbanMapFrame, shouldRecenterOnResize, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
+import { boundsForMapPoints, cityMapConstraints, cityMapCenter, mapBoundsContains, urbanNavigationOptions, measuredUrbanMinimum, urbanMapFrame, shouldRecenterOnResize, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
 import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
 import { courierMapColor } from '@/lib/courier-map-color';
 import { toast } from 'sonner';
@@ -198,6 +198,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
     // shows it whole, whatever sits above it. Independent of the map's own position.
     const scroller=element.closest<HTMLElement>('main');
     const adjust=()=>{
+      element.style.removeProperty('width');
       if(document.fullscreenElement){element.style.removeProperty('height');return;}
       if(layout&&window.matchMedia('(min-width: 1024px)').matches){
         const size=urbanMapFrame(scroller?.clientHeight??window.innerHeight,8,layout.clientWidth-352);
@@ -206,8 +207,11 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
         return;
       }
       layout?.style.removeProperty('--delivery-map-width');
-      if(window.matchMedia('(min-width: 768px)').matches)element.style.height=urbanMapHeight(window.innerHeight,element.getBoundingClientRect().top)+'px';
-      else element.style.removeProperty('height');
+      if(window.matchMedia('(min-width: 768px)').matches){
+        // Single column on tablets: keep the served-area shape, centered, instead of a wide frame.
+        const size=urbanMapFrame(scroller?.clientHeight??window.innerHeight,8,element.parentElement?.clientWidth??element.clientWidth);
+        element.style.height=size.height+'px';element.style.width=size.width+'px';
+      }else element.style.removeProperty('height');
     };
     const frame=window.requestAnimationFrame(adjust);
     window.addEventListener('resize',adjust);
@@ -480,7 +484,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       <Button size="sm" variant="outline" disabled={savingLocation} onClick={onCancelDeliveryPosition}><X size={14} />Cancelar</Button>
       <Button size="sm" disabled={!editingLocation.touched || savingLocation} onClick={onSaveDeliveryPosition}>{savingLocation ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}{savingLocation ? 'Salvando…' : 'Salvar ponto'}</Button>
     </div>}
-    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[500px] w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm md:h-[max(320px,calc(100dvh-270px))]" aria-label="Mapa da base, entregadores e entregas" />}
+    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="mx-auto h-[500px] w-full max-w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm md:h-[max(320px,calc(100dvh-270px))]" aria-label="Mapa da base, entregadores e entregas" />}
   </div>;
 }
 
