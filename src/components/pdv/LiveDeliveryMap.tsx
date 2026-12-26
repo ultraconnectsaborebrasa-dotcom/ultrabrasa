@@ -1,6 +1,6 @@
 import { appendContourPoint, canSaveContours, changeDistrictContour, undoContourPoint } from '@/lib/district-contour-edit';
 import { DEFAULT_DISTRICTS, neighborhoodKey, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
-import { boundsForMapPoints, cityMapConstraints, cityMapCenter, mapBoundsContains, urbanNavigationOptions, measuredUrbanMinimum, urbanMapHeight, shouldRecenterOnResize, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
+import { boundsForMapPoints, cityMapConstraints, cityMapCenter, mapBoundsContains, urbanNavigationOptions, measuredUrbanMinimum, urbanMapHeight, urbanMapFrame, shouldRecenterOnResize, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
 import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
 import { courierMapColor } from '@/lib/courier-map-color';
 import { toast } from 'sonner';
@@ -193,15 +193,28 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   useEffect(()=>{
     const element=container.current;
     if(!element)return;
+    const layout=element.closest<HTMLElement>('[data-delivery-layout]');
+    // The page scrolls inside <main>; size the map to that visible area so one scroll
+    // shows it whole, whatever sits above it. Independent of the map's own position.
+    const scroller=element.closest<HTMLElement>('main');
     const adjust=()=>{
-      if(window.matchMedia('(min-width: 768px)').matches&&!document.fullscreenElement){
-        element.style.height=urbanMapHeight(window.innerHeight,element.getBoundingClientRect().top)+'px';
-      }else element.style.removeProperty('height');
+      if(document.fullscreenElement){element.style.removeProperty('height');return;}
+      if(layout&&window.matchMedia('(min-width: 1024px)').matches){
+        const size=urbanMapFrame(scroller?.clientHeight??window.innerHeight,8,layout.clientWidth-352);
+        layout.style.setProperty('--delivery-map-width',size.width+'px');
+        element.style.height=size.height+'px';
+        return;
+      }
+      layout?.style.removeProperty('--delivery-map-width');
+      if(window.matchMedia('(min-width: 768px)').matches)element.style.height=urbanMapHeight(window.innerHeight,element.getBoundingClientRect().top)+'px';
+      else element.style.removeProperty('height');
     };
     const frame=window.requestAnimationFrame(adjust);
     window.addEventListener('resize',adjust);
     document.addEventListener('fullscreenchange',adjust);
-    return()=>{window.cancelAnimationFrame(frame);window.removeEventListener('resize',adjust);document.removeEventListener('fullscreenchange',adjust);};
+    const observer=typeof ResizeObserver==='undefined'||!scroller?null:new ResizeObserver(adjust);
+    if(scroller)observer?.observe(scroller);
+    return()=>{observer?.disconnect();layout?.style.removeProperty('--delivery-map-width');window.cancelAnimationFrame(frame);window.removeEventListener('resize',adjust);document.removeEventListener('fullscreenchange',adjust);};
   },[mapVersion,Boolean(base),Boolean(error)]);
   useEffect(()=>{
     const instance=map.current,element=container.current;

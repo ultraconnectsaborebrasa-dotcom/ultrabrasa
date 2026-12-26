@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {DEFAULT_DISTRICTS} from '@/lib/eunapolis-delivery';
-import {boundsForMapPoints,cityMapConstraints,cityMapCenter,mapBoundsContains,urbanNavigationOptions,measuredUrbanMinimum,urbanMapHeight,shouldRecenterOnResize,URBAN_CITY_BOUNDS,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,urbanFitPadding,districtOverlayAppearance,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
+import {boundsForMapPoints,cityMapConstraints,cityMapCenter,mapBoundsContains,urbanNavigationOptions,measuredUrbanMinimum,urbanMapHeight,urbanMapFrame,cityMapAspectRatio,shouldRecenterOnResize,URBAN_CITY_BOUNDS,coverageBounds,insideContour,insideCoverage,shouldFitCityOnLoad,urbanFitPadding,districtOverlayAppearance,URBAN_MAP_STYLES} from '@/lib/delivery-map-view';
 describe('visão operacional da cidade',()=>{
  it('enquadra todos os distritos mesmo sem pedidos ou entregadores',()=>{
   const bounds=coverageBounds(DEFAULT_DISTRICTS)!;
@@ -131,5 +131,16 @@ describe('regressão: área vermelha sem corte',()=>{
    expect(urbanMapHeight(641,169)).toBe(456);
    expect(urbanMapHeight(900,240)).toBe(644);
    expect(urbanMapHeight(300,200)).toBe(320);
+ });
+ it('gives the desktop map the shape of the served area instead of a wide frame',()=>{
+   const frame=urbanMapFrame(768,200,1300);
+   expect(frame.height).toBe(552);
+   expect(Math.abs(frame.width/frame.height-cityMapAspectRatio(URBAN_CITY_BOUNDS))).toBeLessThan(0.01);
+   const fit=cityMapConstraints(URBAN_CITY_BOUNDS,frame.width,frame.height);
+   const spanLng=fit.restrictionBounds.east-fit.restrictionBounds.west;
+   expect(spanLng/(URBAN_CITY_BOUNDS.east-URBAN_CITY_BOUNDS.west)).toBeLessThan(1.12);
+   const tight=urbanMapFrame(768,200,420);
+   expect(tight.width).toBe(420);
+   expect(tight.height).toBeLessThanOrEqual(552);
  });
 });

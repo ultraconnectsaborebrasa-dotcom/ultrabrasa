@@ -87,6 +87,13 @@ export function measuredUrbanMinimum(bounds:MapBounds,width:number,height:number
 export function urbanMapHeight(viewportHeight:number,top:number):number {
   return Math.max(320,Math.floor(viewportHeight-Math.max(0,top)-16));
 }
+/** Desktop frame with the same shape as the served area, as tall as the screen allows,
+ * so neither the north/south ends are cut nor the surroundings fill the sides. */
+export function urbanMapFrame(viewportHeight:number,top:number,availableWidth:number,aspect=cityMapAspectRatio(URBAN_CITY_BOUNDS)):{width:number;height:number} {
+  const tall=urbanMapHeight(viewportHeight,top);
+  const width=Math.max(320,Math.min(Math.floor(availableWidth),Math.round(tall*aspect)));
+  return {width,height:Math.max(320,Math.min(tall,Math.round(width/aspect)))};
+}
 /** Only a deliberate resize at whole-city scale recenters the camera. */
 export function shouldRecenterOnResize(zoom:number|undefined,previousMin:number,free:boolean):boolean {
   return !free&&typeof zoom==='number'&&zoom<=previousMin+.015;
