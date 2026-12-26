@@ -26,4 +26,16 @@ public class TrackingPolicyTest {
         assertFalse(TrackingPolicy.preferLocationValues(900000, 1, 990000L, 8, 1000000));
         assertFalse(TrackingPolicy.preferLocationValues(995000, Float.NaN, 990000L, 8, 1000000));
     }
+    @Test public void shortOfflineGraceDoesNotRemovePermissionOrCollectForever() {
+        assertTrue(TrackingPolicy.canHoldOffline(true,1000,30000));
+        assertFalse(TrackingPolicy.canHoldOffline(false,1000,30000));
+        assertFalse(TrackingPolicy.canHoldOffline(true,1000,61001));
+    }
+    @Test public void sendsMovementAtFiveSecondsAndOtherFreshFixAtTen() {
+        assertTrue(TrackingPolicy.shouldSend(999000,990000,1000000,5000,20));
+        assertFalse(TrackingPolicy.shouldSend(999000,990000,1000000,4999,20));
+        assertTrue(TrackingPolicy.shouldSend(999000,990000,1000000,10000,0));
+        assertFalse(TrackingPolicy.shouldSend(999000,999000,1000000,10000,0));
+        assertFalse(TrackingPolicy.preferLocationValues(999000,999,null,Float.NaN,1000000));
+    }
 }

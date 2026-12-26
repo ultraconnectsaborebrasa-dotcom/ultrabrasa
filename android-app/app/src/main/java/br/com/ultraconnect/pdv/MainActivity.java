@@ -41,6 +41,10 @@ public class MainActivity extends Activity {
     private boolean showingError;
     private int gpsGeneration;
     private int permissionGeneration;
+    private boolean gpsPermissionInFlight;
+    private boolean resumeInFlight;
+    private boolean bindingInFlight;
+    private boolean pendingActivation;
     private final java.util.concurrent.ExecutorService gpsBinding = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final LoginHandoff login = new LoginHandoff();
     private String pendingLocationOrigin;
@@ -52,8 +56,9 @@ public class MainActivity extends Activity {
     private final Runnable gpsRecoveryTick = new Runnable() {
         @Override public void run() {
             if (isFinishing() || isDestroyed()) return;
-            startGpsService();
-            gpsRecovery.postDelayed(this, 30000);
+            if(pendingActivation && !bindingInFlight && hasLocationPermission() && !DeviceStore.consent(MainActivity.this)) activateGps();
+            else startGpsService();
+            gpsRecovery.postDelayed(this, 10000);
         }
     };
 
@@ -151,7 +156,7 @@ public class MainActivity extends Activity {
                 progress.setVisibility(value == 100 ? View.GONE : View.VISIBLE);
             }
             @Override public void onPermissionRequest(PermissionRequest request) {
-                if (!canGrantCamera(request) || pendingCameraRequest != null || cameraPermissionInFlight || pendingLocationCallback != null) {
+                if (!canGrantCamera(request) || pendingCameraRequest != null || cameraPermissionInFlight || gpsPermissionInFlight || pendingLocationCallback != null) {
                     request.deny();
                     return;
                 }
@@ -180,12 +185,13 @@ public class MainActivity extends Activity {
                     callback.invoke(origin, true, true);
                     return;
                 }
-                if (pendingLocationCallback != null || cameraPermissionInFlight) {
+                if (pendingLocationCallback != null || cameraPermissionInFlight || gpsPermissionInFlight || DeviceStore.prompted(MainActivity.this,"location")) {
                     callback.invoke(origin, false, false);
                     return;
                 }
                 pendingLocationOrigin = origin;
                 pendingLocationCallback = callback;
+                DeviceStore.markPrompted(MainActivity.this,"location");
                 requestPermissions(new String[] {
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION
@@ -201,7 +207,7 @@ public class MainActivity extends Activity {
                 String gpsFragment = GpsHandoff.fragment(uri.toString());
                 if (request.isForMainFrame() && trusted(Uri.parse(view.getUrl() == null ? HOME : view.getUrl())) && gpsFragment != null) {
                     if ("courier-gps=pause".equals(gpsFragment)) pauseGps();
-                    else if ("courier-gps=stop".equals(gpsFragment)) { gpsGeneration++;DeviceStore.consent(MainActivity.this, false);stopService(new Intent(MainActivity.this, CourierTrackingService.class)); }
+                    else if ("courier-gps=stop".equals(gpsFragment)) { gpsGeneration++;bindingInFlight=false;pendingActivation=false;DeviceStore.consent(MainActivity.this, false);stopService(new Intent(MainActivity.this, CourierTrackingService.class)); }
                     else bindAutomatically(gpsFragment.substring(15, 47), gpsFragment.endsWith("=1"));
                     return true;
                 }
@@ -280,15 +286,17 @@ public class MainActivity extends Activity {
             return;
         }
         if (requestCode == NATIVE_LOCATION_REQUEST) {
+            gpsPermissionInFlight = false;
             if (permissionGeneration != gpsGeneration) return;
             if (hasLocationPermission()) activateGps();
-            else { DeviceStore.paused(this, true);showError("A localização precisa é obrigatória durante o turno. Autorize o acesso ao GPS para continuar trabalhando."); }
+            else { pendingActivation=false; DeviceStore.paused(this, true);showError("A localização precisa é obrigatória durante o turno. Autorize o acesso ao GPS para continuar trabalhando."); }
             return;
         }
         if (requestCode == NOTIFICATION_REQUEST) {
+            gpsPermissionInFlight = false;
             if (permissionGeneration != gpsGeneration) return;
             if (getSystemService(NotificationManager.class).areNotificationsEnabled()) activateGps();
-            else { DeviceStore.paused(this, true);showError("Autorize os avisos nas configurações do aplicativo para manter o aviso permanente do GPS."); }
+            else { pendingActivation=false; DeviceStore.paused(this, true);showError("Autorize os avisos nas configurações do aplicativo para manter o aviso permanente do GPS."); }
             return;
         }
         if (requestCode != LOCATION_PERMISSION_REQUEST) return;
@@ -300,7 +308,7 @@ public class MainActivity extends Activity {
         if (DeviceStore.secret(this) == null) { showPair(); return; }
         new AlertDialog.Builder(this).setTitle("Localização do turno")
             .setMessage("A localização precisa ficar ativa durante todo o turno e não pode ser pausada. Registre a saída em Ponto e GPS para encerrar; depois da saída, a desativação fica disponível na sua conta.")
-            .setPositiveButton("Ativar ou verificar GPS", (dialog, which) -> activateGps())
+            .setPositiveButton("Ativar ou verificar GPS", (dialog, which) -> activateGps(true))
             .setNegativeButton("Fechar", null).show();
     }
     private void showPair() {
@@ -311,7 +319,7 @@ public class MainActivity extends Activity {
     private void bindAutomatically(String code, boolean explicit) {
         final int generation = ++gpsGeneration;
         boolean activate = GpsHandoff.shouldActivate(DeviceStore.paused(this), explicit);
-        DeviceStore.consent(this, false);stopService(new Intent(this, CourierTrackingService.class));
+        bindingInFlight = true;
         gpsBinding.execute(() -> {
             try {
                 byte[] random = new byte[32]; new SecureRandom().nextBytes(random);
@@ -319,34 +327,49 @@ public class MainActivity extends Activity {
                 NativeApi.post(new JSONObject().put("action", "pair").put("code", code).put("secret", secret.toString()), null);
                 runOnUiThread(() -> {
                     if (generation != gpsGeneration || isFinishing() || isDestroyed()) return;
-                    try { DeviceStore.save(this, secret.toString());CourierMessagingService.register(this);if (activate) activateGps(); }
-                    catch (Exception error) { showError("Não foi possível salvar a autorização do aparelho. Tente novamente."); }
+                    try { stopService(new Intent(this, CourierTrackingService.class)); DeviceStore.save(this, secret.toString()); bindingInFlight=false; pendingActivation=activate; CourierMessagingService.register(this);if (activate) activateGps(); }
+                    catch (Exception error) { bindingInFlight=false; showError("Não foi possível salvar a autorização do aparelho. Tente novamente."); }
                 });
-            } catch (Exception error) { runOnUiThread(() -> { if (generation == gpsGeneration) showError("Não foi possível conectar a localização. Confira a internet e toque em Ativar localização na sua conta."); }); }
+            } catch (Exception error) { runOnUiThread(() -> { if (generation == gpsGeneration) { bindingInFlight=false; showError("Não foi possível conectar a localização. Confira a internet e toque em Ativar localização na sua conta."); } }); }
         });
     }
-    private void activateGps() {
-        if (DeviceStore.secret(this) == null) { showPair(); return; }
+    private void activateGps() { activateGps(false); }
+    private void activateGps(boolean manual) {
+        if (bindingInFlight) return;
+        pendingActivation=true;
+        if (gpsPermissionInFlight) { permissionGeneration=gpsGeneration; return; }
+        if (DeviceStore.secret(this) == null) { pendingActivation=false;if(manual)showPair(); return; }
         if (cameraPermissionInFlight && (!hasLocationPermission() || (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED))) {
             deferredGpsGeneration = gpsGeneration; // Resume after Android closes the camera permission dialog.
             return;
         }
         if (pendingLocationCallback != null) { showError("Conclua primeiro a autorização de localização da página e depois ative o GPS do turno."); return; }
         if (!hasLocationPermission()) {
-            permissionGeneration = gpsGeneration;
+            if (!manual && DeviceStore.prompted(this,"location")) {pendingActivation=false;return;}
+            DeviceStore.markPrompted(this,"location");
+            permissionGeneration=gpsGeneration; gpsPermissionInFlight=true;
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, NATIVE_LOCATION_REQUEST); return;
         }
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            permissionGeneration = gpsGeneration;
+            if (!manual && DeviceStore.prompted(this,"notifications")) {pendingActivation=false;return;}
+            DeviceStore.markPrompted(this,"notifications");
+            permissionGeneration=gpsGeneration; gpsPermissionInFlight=true;
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST); return;
         }
-        if (!getSystemService(NotificationManager.class).areNotificationsEnabled()) { showError("Ative as notificações nas configurações do Android para manter o aviso permanente do GPS."); return; }
+        if (!getSystemService(NotificationManager.class).areNotificationsEnabled()) { if(manual) showNotice("Ative as notificações nas configurações do Android para manter o aviso permanente do GPS."); return; }
+        if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED&&!DeviceStore.prompted(this,"approximate")){
+            DeviceStore.markPrompted(this,"approximate");
+            new AlertDialog.Builder(this).setTitle("Localização aproximada").setMessage("Para maior precisão, abra Configurações > Permissões > Localização e ative Usar localização precisa.").setPositiveButton("Configurações",(d,w)->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))).setNegativeButton("Fechar",null).show();
+        }
+        if(DeviceStore.consent(this)){pendingActivation=false;startGpsService();return;}
+        if(resumeInFlight)return;
+        resumeInFlight=true;
         final int generation = gpsGeneration;
         new Thread(() -> {
             try {
                 NativeApi.post(new JSONObject().put("action", "resume"), DeviceStore.secret(this));
-                runOnUiThread(() -> { if (!isFinishing() && generation == gpsGeneration) { DeviceStore.paused(this, false);DeviceStore.consent(this, true); startGpsService(); } });
-            } catch (Exception error) { runOnUiThread(() -> showError(error instanceof NativeApi.Unauthorized ? error.getMessage() : "Não foi possível ativar o GPS. Confira sua internet e se o sistema já foi publicado.")); }
+                runOnUiThread(() -> { resumeInFlight=false; if (!isFinishing() && generation == gpsGeneration) { pendingActivation=false;DeviceStore.paused(this, false);DeviceStore.consent(this, true); startGpsService(); } });
+            } catch (Exception error) { runOnUiThread(() -> {resumeInFlight=false;if(generation==gpsGeneration&&manual)showNotice("Não foi possível ativar o GPS. Confira sua internet e tente novamente.");}); }
         }, "gps-activate").start();
     }
     private void showDeliveryNotifications() {
@@ -374,7 +397,7 @@ public class MainActivity extends Activity {
                 NativeApi.post(new JSONObject().put("action", "pause"), secret);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    gpsGeneration++;
+                    gpsGeneration++; pendingActivation=false;
                     DeviceStore.paused(this, true);DeviceStore.consent(this, false);
                     stopService(new Intent(this, CourierTrackingService.class));
                 });
@@ -390,7 +413,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Localização do turno").setMessage(message).setPositiveButton("Entendi", null).show();
     }
     private void startGpsService() {
-        if (!DeviceStore.consent(this) || !hasLocationPermission() || !getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
+        if (bindingInFlight || !DeviceStore.consent(this) || !hasLocationPermission() || !getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
         try { startForegroundService(new Intent(this, CourierTrackingService.class)); }
         catch (RuntimeException error) { /* Keep explicit consent; retry only while the activity is resumed. */ }
     }
@@ -400,7 +423,7 @@ public class MainActivity extends Activity {
         showingError = true;
         new AlertDialog.Builder(this).setTitle("Ultraconnect").setMessage(message)
             .setPositiveButton("Tentar novamente", (dialog, which) -> web.loadUrl(HOME))
-            .setNegativeButton("Fechar", (dialog, which) -> finish())
+            .setNegativeButton("Fechar", null)
             .setOnDismissListener(dialog -> showingError = false).show();
     }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }

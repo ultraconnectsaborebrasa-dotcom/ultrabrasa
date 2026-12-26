@@ -1,5 +1,12 @@
 # Ultraconnect Entregas — Android
 
+## v11 (1.10.0)
+- GPS nativo conserva o receptor em falhas breves de internet após confirmação de turno (até 60 s sem nova confirmação); não força reinício por demora do satélite; envia posições novas e filtradas em ciclos de 5–10 s conforme movimento e conexão. Não armazena fila offline.
+- Permissões do Android verificadas antes de solicitar, avisos de aproximação uma vez e botão Fechar não encerra o app. Se o sistema revogar ou usar Perguntar sempre, pode ser necessário autorizar manualmente no botão GPS/configurações.
+- Campainha própria de três batidas, 3 s PCM, canal courier-delivery-alerts-v2 de alta importância; respeita volume, Não perturbe e configurações do aparelho.
+- APK usa mesmo pacote e requer assinatura original. A confirmação de instalação sobre v10, GPS em movimento e notificações com tela bloqueada depende de aparelho real.
+
+
 Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema Ultraconnect já existente. A versão 1.9.0 (APK v10) adiciona câmera ao leitor de QR Code das comandas, mantém as regras de localização da v9 e o retorno seguro do Google. Instalação, Google externo, precisão e bateria continuam dependendo de aparelho real.
 
 ## O que o app usa
@@ -23,7 +30,7 @@ Aplicativo nativo para os entregadores acessarem ponto, GPS e rotas do sistema U
 - Internet necessária. A sessão de email e senha fica no WebView do aparelho, separada da sessão do navegador.
 - GPS nativo autorizado e vinculado ao próprio entregador, obrigatório durante o turno aberto. O serviço tem aviso permanente sem ação de pausa; o navegador, o fragmento antigo e a função protegida rejeitam pausa enquanto houver turno aberto. A desativação manual aparece somente depois da saída. Fechar o aplicativo continua interrompendo o GPS.
 - Sem ponte JavaScript, acesso a arquivos ou tráfego sem HTTPS. Links externos de navegação, telefone e WhatsApp abrem no aplicativo correspondente.
-- Nome: Ultraconnect Entregas. Pacote: br.com.ultraconnect.entregas. Android 8 (API 26) ou superior; versão atual 1.9.0 (versionCode 10).
+- Nome: Ultraconnect Entregas. Pacote: br.com.ultraconnect.entregas. Android 8 (API 26) ou superior; versão atual 1.10.0 (versionCode 11).
 - O pacote é separado do APK geral anterior, portanto pode ser instalado sem desinstalar o Ultraconnect antigo.
 
 ## Gerar APK no Android Studio
