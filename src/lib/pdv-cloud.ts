@@ -46,7 +46,7 @@ export function watchCloud(){
  const poll=startAdaptivePolling(refresh,()=>realtime?30000:3000,{online:()=>navigator.onLine,immediate:false});
  const unsubscribe=subscribeState(()=>{if(pending&&!isSaving()){const next=pending;pending=null;receive(next);}});
  const channel=supabase.channel('pdv-live-devices').on('postgres_changes',{event:'*',schema:'public',table:'pdv_state',filter:'id=eq.1'},p=>{
-  if('revision' in p.new&&typeof p.new.revision==='number'&&'data' in p.new){
+  if('revision' in p.new&&typeof p.new['revision']==='number'&&'data' in p.new){
    const snapshot=p.new as SharedSnapshot;
    if(snapshot.revision<=revision)return;
    if(mergeSnapshot(getState(),snapshot,revision)){receive(snapshot);return;}

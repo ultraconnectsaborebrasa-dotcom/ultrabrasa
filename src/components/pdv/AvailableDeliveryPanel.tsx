@@ -139,7 +139,7 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
       <label className="relative block w-full"><Search size={15} className="absolute left-3 top-3 text-muted-foreground" /><input aria-label="Buscar saída atual" className="field pl-9" placeholder="Número, cliente ou endereço" value={query} onChange={event => { setQuery(event.target.value); setLimit(6); }} /></label>
     </div>
 
-    {!deliveries.length ? <p className="rounded-lg border border-dashed bg-background/50 p-4 text-center text-sm text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div className="grid gap-2">
+    {!deliveries.length ? <p className="rounded-lg border border-dashed bg-background/50 p-4 text-center text-sm text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div role="region" aria-label="Lista de pedidos prontos" tabIndex={0} className="grid max-h-[min(42dvh,360px)] content-start gap-2 overflow-y-auto pr-1 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--primary)_var(--muted)]">
       {filtered.slice(0, limit).map(delivery => {
         const selectedCard = selectedIds.includes(delivery.id);
         const hasPoint = Boolean(deliveryCoordinates(delivery));

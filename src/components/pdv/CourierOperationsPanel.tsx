@@ -248,7 +248,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
 
       {canManage && <div className="space-y-3 rounded-xl border bg-card p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-base font-bold"><Motorbike size={19} className="text-primary"/> Entregadores <span className="text-sm text-muted-foreground">({visibleCouriers.length})</span></h3>{unavailableCourierCount > 0 && <Button size="sm" variant="outline" aria-pressed={showUnavailable} onClick={() => setShowUnavailable(current => !current)}>{showUnavailable ? <EyeOff size={15} /> : <Eye size={15} />}{showUnavailable ? 'Ocultar indisponíveis' : `Mostrar indisponíveis · ${unavailableCourierCount}`}</Button>}</div>
-        <div className="grid gap-2">
+        <div role="region" aria-label="Lista de entregadores" tabIndex={0} className="grid max-h-[min(48dvh,440px)] content-start gap-2 overflow-y-auto pr-1 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--primary)_var(--muted)]">
           {visibleCouriers.map(driver => {
             const location = operations.locations.find(item => item.courier_id === driver.id);
             const stale = location ? isCourierLocationStale(location.located_at) : false;
