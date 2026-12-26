@@ -7,20 +7,21 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
-import android.media.RingtoneManager;
+import android.net.Uri;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 import org.json.JSONObject;
 
 public class CourierMessagingService extends FirebaseMessagingService {
-    static final String CHANNEL = "courier-delivery-alerts-v1";
+    static final String CHANNEL = "courier-delivery-alerts-v2";
     static final String OPEN = "br.com.ultraconnect.pdv.OPEN_DELIVERIES";
     static void channel(Context context) {
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Novas entregas · som e aviso na tela", NotificationManager.IMPORTANCE_HIGH);
         channel.setDescription("Pedidos designados ao seu aparelho");
         channel.enableVibration(true);
-        channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+        channel.setVibrationPattern(new long[]{0,220,120,250,140,400});
+        channel.setSound(Uri.parse("android.resource://" + context.getPackageName() + "/raw/delivery_bell"), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
         channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         context.getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }

@@ -36,6 +36,8 @@ final class DeviceStore {
             return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
         } catch (Exception error) { return null; }
     }
+    static boolean prompted(Context context,String key){return context.getSharedPreferences("native-device",Context.MODE_PRIVATE).getBoolean("prompted-"+key,false);}
+    static void markPrompted(Context context,String key){context.getSharedPreferences("native-device",Context.MODE_PRIVATE).edit().putBoolean("prompted-"+key,true).apply();}
     static boolean consent(Context context) { return context.getSharedPreferences("native-device", Context.MODE_PRIVATE).getBoolean("consent", false); }
     static boolean paused(Context context) { return context.getSharedPreferences("native-device", Context.MODE_PRIVATE).getBoolean("paused", false); }
     static void paused(Context context, boolean paused) { context.getSharedPreferences("native-device", Context.MODE_PRIVATE).edit().putBoolean("paused", paused).apply(); }
