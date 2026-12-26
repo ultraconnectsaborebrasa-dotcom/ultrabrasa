@@ -72,11 +72,10 @@ export function mapBoundsContains(outer:MapBounds,inner:MapBounds):boolean {
   return inner.north<=outer.north&&inner.south>=outer.south&&inner.east<=outer.east&&inner.west>=outer.west;
 }
 export function urbanNavigationOptions(bounds:MapBounds,width:number,height:number,free:boolean,fractional=true) {
-  if(free)return {minZoom:0,restriction:null,scrollwheel:true};
   const {minZoom,restrictionBounds}=cityMapConstraints(bounds,width,height,fractional);
   // strictBounds can force a higher zoom to fit the restriction, cutting the city.
   // The minimum zoom and home-center guard enforce the intended overview instead.
-  return {minZoom,restriction:{latLngBounds:restrictionBounds,strictBounds:false},scrollwheel:false};
+  return {minZoom,restriction:{latLngBounds:restrictionBounds,strictBounds:false},scrollwheel:free};
 }
 /** Prefer the actual renderer's fit; if its reported viewport clips any side,
  * use the conservative integer level rather than locking a cropped camera. */

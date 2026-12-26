@@ -97,12 +97,12 @@ describe('controle de navegação urbana',()=>{
      expect(mapBoundsContains(fine.restrictionBounds,URBAN_CITY_BOUNDS)).toBe(true);
    }
  });
- it('libera limite geográfico e roda do mouse, e restaurar volta aos limites da cidade',()=>{
+ it('libera apenas a rodinha sem permitir afastamento além da área vermelha',()=>{
    const locked=urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,false);
    expect(locked.minZoom).toBeGreaterThan(10);
    expect(locked.restriction?.strictBounds).toBe(false);
    expect(locked.scrollwheel).toBe(false);
-   expect(urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,true)).toEqual({minZoom:0,restriction:null,scrollwheel:true});
+   expect(urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,true)).toEqual({...locked,scrollwheel:true});
    expect(urbanNavigationOptions(URBAN_CITY_BOUNDS,900,600,false)).toEqual(locked);
    expect(cityMapCenter(URBAN_CITY_BOUNDS).lat).toBeLessThan(URBAN_CITY_BOUNDS.north);
  });

@@ -832,3 +832,8 @@
 - [x] Restaurar proporção 30% lista / 70% mapa e enquadramento sem cortar Sapucaeira ou Dinah Borges; contornos manuais preservados.
 - [x] Rodinha começa travada, com botão para liberar e travar novamente.
 - [x] Computador e celular conferidos com cidade inteira, limite de afastamento e rodinha bloqueada/liberada; 12 testes aprovados e checagem sem erros. Sem publicar.
+
+## Área vermelha do mapa
+- [x] Preservar mapa amplo e contornos; escurecer a região externa sem cortar a área atendida.
+- [x] Liberar somente a rodinha, preservando o zoom mínimo mesmo com o botão ativo.
+- [x] Computador (inclusive tamanho da captura) e celular conferidos; rodinha aproxima e não afasta além da área. 19 testes passaram e checagem sem erros; nenhuma entrega alterada e nada publicado.
