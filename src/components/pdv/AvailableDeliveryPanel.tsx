@@ -1,3 +1,5 @@
+import { deliveryZone } from '@/lib/eunapolis-delivery';
+import { useDistrictCatalog } from '@/lib/delivery-district-cloud';
 import { OrderContactInfo } from './OrderContactInfo';
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -28,6 +30,7 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
   onAssign: (courierId: string, baseAddress: string, deliveryIds?: string[]) => void;
   onDeliverUnassigned?: ((deliveryId: string) => void) | undefined;
 }) {
+  const config=useDistrictCatalog();
   const client = useQueryClient();
   const locate = useServerFn(locateDeliveryOnMap);
   const estimate = useServerFn(estimateCourierDelivery);
@@ -37,7 +40,7 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
   const [limit, setLimit] = useState(6);
   const [locatingId, setLocatingId] = useState<string | null>(null);
   const filtered = deliveries.filter(delivery => `${delivery.number} ${delivery.customer} ${addressText(delivery.address)}`.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
-  const districts = useMemo(() => groupDeliveriesByDistrict(deliveries), [deliveries]);
+  const districts = useMemo(() => groupDeliveriesByDistrict(deliveries), [deliveries,config]);
   const selectedIds = selectedDeliveryIds ?? (selectedDeliveryId ? [selectedDeliveryId] : []);
   const selectedDeliveries = selectedIds.map(id => deliveries.find(delivery => delivery.id === id)).filter((delivery): delivery is Delivery => Boolean(delivery && delivery.status === 'Pronto para entrega' && !delivery.route_id));
   const selected = deliveries.find(delivery => delivery.id === selectedDeliveryId) ?? selectedDeliveries[0] ?? null;
@@ -104,7 +107,9 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
   }
 
   return <section className="space-y-4 rounded-xl border bg-background p-4" aria-label="Saídas atuais e designação por proximidade">
-    {hasAvailableDeliveries && (!selected || selectionReady) ? <div className="grid gap-2 sm:grid-cols-3">
+    <h3 className="flex items-center gap-2 font-bold"><Package size={19} className="text-primary"/>Pedidos prontos ({deliveries.length})</h3>
+    <details className="rounded-lg border p-2"><summary className="cursor-pointer text-xs font-semibold">Agrupar por distrito e bairro</summary>
+    {hasAvailableDeliveries && (!selected || selectionReady) ? <div className="grid gap-2">
       <Step number={1} title="Escolha saída, bairro ou distrito" active={!selectionReady} done={selectionReady} />
       <Step number={2} title="Compare os motoboys" active={selectionReady} done={Boolean(recommendedId)} />
       <Step number={3} title="Revise e designe" active={selectionReady} />
@@ -112,7 +117,7 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
 
     {districts.length > 0 && <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 font-semibold"><Layers3 size={17} className="text-primary" />Distritos e bairros próximos</h3><p className="text-xs text-muted-foreground">Selecione o distrito inteiro ou somente um bairro para designar em conjunto.</p></div>{selectedDeliveries.length > 1 && <Button size="sm" variant="ghost" onClick={() => onSelectDeliveries?.([])}><X size={14} />Limpar seleção</Button>}</div>
-      <div className="grid gap-3 lg:grid-cols-2">{districts.map(district => {
+      <div className="grid gap-2">{districts.map(district => {
         const districtActive = district.deliveries.length === selectedDeliveries.length && district.deliveries.every(delivery => selectedIds.includes(delivery.id));
         return <section key={district.id} aria-label={district.name} className={`rounded-xl border p-3 transition-colors ${districtActive ? 'border-primary bg-primary/10' : 'bg-card'}`}>
           <button type="button" aria-pressed={districtActive} aria-label={`${district.name} · Selecionar distrito`} onClick={() => chooseGroup(district)} className="flex w-full items-center justify-between gap-3 text-left">
@@ -127,12 +132,13 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
       })}</div>
     </div>}
 
-    <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-4">
+    </details>
+    <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h3 className="flex items-center gap-2 text-lg font-bold"><Package size={19} className="text-primary" />Entregas para designar <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{deliveries.length}</span></h3><p className="text-xs text-muted-foreground">Escolha um pedido abaixo ou selecione um bairro para designar várias entregas.</p></div>
       <label className="relative block w-full sm:w-72"><Search size={15} className="absolute left-3 top-3 text-muted-foreground" /><input aria-label="Buscar saída atual" className="field pl-9" placeholder="Número, cliente ou endereço" value={query} onChange={event => { setQuery(event.target.value); setLimit(6); }} /></label>
     </div>
 
-    {!deliveries.length ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+    {!deliveries.length ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div className="grid gap-2">
       {filtered.slice(0, limit).map(delivery => {
         const selectedCard = selectedIds.includes(delivery.id);
         const hasPoint = Boolean(deliveryCoordinates(delivery));
@@ -140,9 +146,9 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
         return <article key={delivery.id} className={`rounded-xl border bg-card transition-all duration-200 hover:border-primary ${selectedCard ? 'border-primary shadow-glow ring-1 ring-primary' : ''}`}>
           <button type="button" aria-pressed={selectedCard} disabled={Boolean(locatingId)} onClick={() => void chooseDelivery(delivery)} className="group flex w-full items-start gap-3 rounded-t-xl p-3 text-left">
             <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${selectedCard ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>{loading ? <LoaderCircle size={18} className="animate-spin" /> : <MapPin size={18} />}</span>
-            <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b>#{delivery.number} · {delivery.customer}</b><span className="rounded-full bg-muted px-2 py-0.5 text-xs">{showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}{delivery.status === 'Em rota' ? 'Na rua' : 'Pronta'}</span></span><OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{addressText(delivery.address)}</span><span className={`mt-2 inline-flex items-center gap-1 text-xs font-medium ${hasPoint ? 'text-success' : 'text-primary'}`}>{loading ? 'Localizando endereço…' : hasPoint ? <><Check size={13} />No mapa · toque para destacar</> : <><Crosshair size={13} />Toque para localizar</>}</span></span>
+            <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b>#{delivery.number} · {delivery.customer}</b><span className="rounded-full bg-muted px-2 py-0.5 text-xs">{showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}{delivery.status === 'Em rota' ? 'Na rua' : 'Pronta'}</span></span><OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/><span className="mt-1 block break-words text-sm text-foreground">{addressText(delivery.address)}</span><span className="block text-xs text-muted-foreground">{deliveryZone(delivery.address)?.name??"Sem distrito"}</span><span className={`mt-2 inline-flex items-center gap-1 text-xs font-medium ${hasPoint ? 'text-success' : 'text-primary'}`}>{loading ? 'Localizando endereço…' : hasPoint ? <><Check size={13} />No mapa · toque para destacar</> : <><Crosshair size={13} />Toque para localizar</>}</span></span>
           </button>
-          <div className="px-3 pb-3"><OrderContactInfo phone={delivery.phone} claimedAt={paidClaims?.get(delivery.order_id)}/></div>
+          <div className="px-3 pb-3">{!selectedCard&&!delivery.route_id&&delivery.status==='Pronto para entrega'&&<Button className="mb-2 w-full" size="sm" disabled={busy||Boolean(locatingId)} onClick={()=>{onFocusDelivery(delivery);}}>Designar</Button>}<OrderContactInfo phone={delivery.phone} claimedAt={paidClaims?.get(delivery.order_id)}/></div>
           {onDeliverUnassigned && !delivery.route_id && !delivery.courier_id && canFinishDelivery(delivery.status) && <div className="flex justify-end border-t px-2 py-1"><Button size="sm" variant="outline" className="h-7 gap-1 rounded-full px-2.5 text-[11px] font-semibold" disabled={busy} aria-label={`Marcar entrega #${delivery.number} como entregue`} onClick={() => onDeliverUnassigned(delivery.id)}><Check size={12} />Entregue sem motoboy</Button></div>}
         </article>;
       })}
@@ -155,7 +161,7 @@ export function AvailableDeliveryPanel({ deliveries, couriers, locations, showMa
       {selectedDeliveries.length === 1 && onEditLocation && <Button size="sm" variant="outline" onClick={() => onEditLocation(selectedDeliveries[0]!)}><Pencil size={14} />Corrigir ponto no mapa</Button>}
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="flex items-center gap-2 font-semibold"><Navigation size={17} className="text-primary" />Motoboys recomendados</h4><p className="mt-1 text-xs text-muted-foreground">{showMarmitas ? (selectedDeliveries.length > 1 ? 'Considera estoque para o grupo, disponibilidade e encaixe na rota.' : 'Combina GPS, estoque compatível e entregas pendentes.') : 'Entregadores em turno e entregas pendentes'}</p></div>{selectedDeliveries.length === 1 && <Button size="sm" variant="outline" disabled={estimating || !candidates.some(candidate => locationQuality.get(candidate.courier.id) === 'live')} onClick={() => void calculateEstimates()}>{estimating ? <LoaderCircle size={14} className="animate-spin" /> : <Navigation size={14} />}{estimating ? 'Calculando…' : 'Calcular tempo real'}</Button>}</div>
       {selectedDeliveries.length > 1 && sortedCouriers[0] && <Button className="w-full" disabled={!baseAddress} onClick={() => assign(sortedCouriers[0]!.id)}><Navigation size={16} />Designar {selectedDeliveries.length} entregas para {sortedCouriers[0]!.name}<ArrowRight size={15} /></Button>}
-      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{sortedCouriers.map(driver => {
+      <div className="grid gap-2">{sortedCouriers.map(driver => {
         const location = locations.find(item => item.courier_id === driver.id);
         const stale = location ? isCourierLocationStale(location.located_at) : false;
         const distance = distanceByCourier.get(driver.id);

@@ -1,3 +1,4 @@
+import { useDistrictSync } from '@/lib/delivery-district-cloud';
 import { useState } from 'react';
 import { Clock3, CircleDollarSign, LogOut, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,7 @@ import { CourierSettlementPanel } from './CourierSettlementPanel';
 import { CourierLocationSharing } from './CourierLocationSharing';
 
 export function CourierDesk({ name, signOut }: { name: string; signOut: () => Promise<void> }) {
+ useDistrictSync();
   const [tab, setTab] = useState<'deliveries' | 'shift' | 'settlement'>('deliveries');
   return <div className="min-h-dvh bg-muted/20">
     <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur-md">

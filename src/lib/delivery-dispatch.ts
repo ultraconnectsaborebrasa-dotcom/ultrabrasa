@@ -72,7 +72,7 @@ export function groupDeliveriesByNeighborhood(deliveries: Delivery[]): DeliveryN
   })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
-/** Reúne bairros do mesmo distrito oficial para designar locais próximos em conjunto. */
+/** Reúne bairros do mesmo distrito operacional para designar locais próximos em conjunto. */
 export function groupDeliveriesByDistrict(deliveries: Delivery[]): DeliveryDistrictGroup[] {
   const groups = new Map<string, DeliveryDistrictGroup>();
   groupDeliveriesByNeighborhood(deliveries).forEach(neighborhood => {

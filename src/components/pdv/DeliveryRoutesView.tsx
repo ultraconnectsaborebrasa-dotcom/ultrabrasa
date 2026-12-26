@@ -78,7 +78,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
     return `${group.routes.map(route => route.name).join(' ')} ${courierName} ${group.stops.map(stop => `${stop.number} ${stop.customer} ${addressText(stop.address)}`).join(' ')}`.toLocaleLowerCase('pt-BR').includes(normalizedQuery);
   });
   const displayedGroups = visibleGroups.slice(0, limit);
-  const activeExpanded = expanded === undefined ? groups[0]?.key ?? null : expanded;
+  const activeExpanded = expanded ?? null;
 
   function openMaps(url: string | null) {
     if (url) window.open(url, '_blank', 'noopener,noreferrer');
@@ -93,16 +93,17 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
   }
 
   return <div className="space-y-5">
-    {admin && <div className="flex gap-2 rounded-xl border bg-card p-2" aria-label="Áreas de Rotas"><Button variant={section === 'routes' ? 'default' : 'ghost'} onClick={() => setSection('routes')}><RouteIcon size={16} />Entregas e mapa</Button><Button variant={section === 'payments' ? 'default' : 'ghost'} onClick={() => setSection('payments')}><CircleDollarSign size={16} />Pagamentos e pontos</Button></div>}
+    {admin && <div className="hidden flex gap-2 rounded-xl border bg-card p-2" aria-label="Áreas de Rotas"><Button variant={section === 'routes' ? 'default' : 'ghost'} onClick={() => setSection('routes')}><RouteIcon size={16} />Entregas e mapa</Button><Button variant={section === 'payments' ? 'default' : 'ghost'} onClick={() => setSection('payments')}><CircleDollarSign size={16} />Pagamentos e pontos</Button></div>}
     {admin && section === 'payments' ? <CourierMonthlyPayments couriers={couriers} /> : <>
 
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
       <div><h3 className="flex items-center gap-2 font-bold"><Map size={20} className="text-primary" />Mapa e designação</h3><p className="mt-1 text-xs text-muted-foreground">Selecione as entregas, escolha o motoboy e acompanhe a saída.</p></div>
       <Button variant="outline" size="sm" onClick={() => setMapOpen(open => !open)}>{mapOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{mapOpen ? 'Recolher mapa' : 'Abrir mapa e equipe'}</Button>
     </div>
-    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} onRelease={onRelease} />}
+    {mapOpen && <CourierOperationsPanel admin={admin} manager={manager} courier={courier} deliveries={currentDeliveries} routes={currentRoutes} couriers={couriers} marmitaProducts={marmitaProducts} busy={busy} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} onTransfer={onTransfer} onExchange={onExchange} onRelease={onRelease} onReorder={onReorder} />}
 
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <details className="rounded-xl border p-3" open={!mapOpen||!admin}><summary className="cursor-pointer font-semibold">Outras ações de entregas</summary>
+    <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div><h3 className="font-semibold">Entregas das saídas atuais <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{groups.length}</span></h3><p className="mt-1 text-xs text-muted-foreground">Uma lista única por entregador, na mesma ordem do aplicativo dele. As concluídas ficam no Histórico.</p></div>
       <label className="relative block sm:w-80"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><input aria-label="Buscar rotas" className="field pl-9" placeholder="Pedido, cliente ou entregador" value={query} onChange={event => { setQuery(event.target.value); setLimit(20); }} /></label>
     </div>
@@ -190,6 +191,7 @@ export function DeliveryRoutesView({ admin, manager = false, courier, deliveries
       </article>;
     })}</div>
     {visibleGroups.length > displayedGroups.length && <div className="text-center"><Button variant="outline" onClick={() => setLimit(current => current + 20)}>Mostrar mais · restam {visibleGroups.length - displayedGroups.length}</Button></div>}
+    </details>
     </>}
   </div>;
 }

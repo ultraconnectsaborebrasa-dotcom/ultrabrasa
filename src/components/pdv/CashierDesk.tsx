@@ -1,3 +1,4 @@
+import { useDistrictSync } from '@/lib/delivery-district-cloud';
 import { FiscalIssuancePanel } from './FiscalIssuancePanel';
 import { confirmAction } from '@/lib/confirm-action';
 import { useEffect, useMemo, useState } from 'react';
@@ -61,6 +62,7 @@ type CartItem = {productId:string;qty:number;note:string};
 const empty:CashierData={products:[],orders:[],paymentMethods:[]};
 
 export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void>}) {
+ useDistrictSync();
  const [data,setData]=useState<CashierData>(empty);
  const [tab,setTab]=useState<'sell'|'kitchen'|'payments'|'products'|'printer'|'routes'|'whatsapp'|'fiscal'>('sell');const [waPhone,setWaPhone]=useState<string|null>(null);const [waOpen,setWaOpen]=useState(0);const paidClaims=useCustomerPaidClaims();
  useEffect(()=>registerWhatsAppOpener(phone=>{setWaPhone(phone);setWaOpen(n=>n+1);setTab('whatsapp');}),[]);const [waLink,setWaLink]=useState<string|null>(null);

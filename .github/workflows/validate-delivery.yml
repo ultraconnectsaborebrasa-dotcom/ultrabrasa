@@ -1,0 +1,25 @@
+name: Validar Central de Entregas
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'docs/delivery-district-config.sql'
+      - '.github/workflows/validate-delivery.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: install
+        run: npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund --include=dev --include=optional --no-save @testing-library/dom@10 @zxing/library@0.21.3
+      - run: npm test -- src/test/eunapolis-delivery.test.ts src/test/delivery-district-groups.test.ts src/test/courier-map-color.test.ts src/test/available-delivery-panel.test.tsx src/test/delivery-print.test.ts src/test/delivery-receipt.test.ts src/test/courier-delivery-queue.test.tsx src/test/district-editor.test.tsx
+      - if: always() && steps.install.outcome == 'success'
+        run: npm run build
