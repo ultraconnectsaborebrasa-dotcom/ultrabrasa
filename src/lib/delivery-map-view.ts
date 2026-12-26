@@ -35,22 +35,33 @@ export function insideCoverage(p:DistrictPoint,districts:readonly DeliveryDistri
 export function shouldFitCityOnLoad(previous:string,next:string,cityFocus:boolean):boolean{
   return !previous||(previous==='fallback'&&next==='saved'&&cityFocus);
 }
+/** Use the smallest viewport dimension: on a wide display the city is north–south,
+ * so a horizontal-only margin unnecessarily shrinks the urban footprint. */
+export function urbanFitPadding(width:number,height:number):number {
+  return Math.max(8,Math.min(20,Math.round(Math.min(width||400,height||460)*.025)));
+}
+/** No mask or fill in view mode: streets remain visible even between districts. */
+export function districtOverlayAppearance(visible:boolean,editing:boolean){
+  return {visible:visible||editing,fillOpacity:editing ? .13 : 0,outlineOpacity:editing ? .95 : .82};
+}
 export const URBAN_MAP_STYLES=[
-  {elementType:'geometry',stylers:[{color:'#171b21'}]},
+  {elementType:'geometry',stylers:[{color:'#161d25'}]},
   {elementType:'labels.text.fill',stylers:[{color:'#c9d0d8'}]},
   {elementType:'labels.text.stroke',stylers:[{color:'#14181e'},{weight:2}]},
   {featureType:'administrative.locality',elementType:'labels.text.fill',stylers:[{color:'#ffffff'}]},
   {featureType:'administrative.neighborhood',elementType:'labels',stylers:[{visibility:'on'}]},
   {featureType:'administrative.neighborhood',elementType:'labels.text.fill',stylers:[{color:'#eef2f6'}]},
-  {featureType:'road',elementType:'labels.text.fill',stylers:[{color:'#d2d8df'}]},
-  {featureType:'road.local',elementType:'geometry.fill',stylers:[{color:'#353b45'}]},
-  {featureType:'road.local',elementType:'geometry.stroke',stylers:[{color:'#242a32'}]},
+  {featureType:'road',elementType:'labels.text.fill',stylers:[{color:'#e2e7ec'}]},
+  {featureType:'road',elementType:'labels.text.stroke',stylers:[{color:'#151b22'},{weight:2}]},
+  {featureType:'road.local',elementType:'geometry.fill',stylers:[{color:'#43505d'}]},
+  {featureType:'road.local',elementType:'geometry.stroke',stylers:[{color:'#262e38'}]},
   {featureType:'road.local',elementType:'labels',stylers:[{visibility:'on'}]},
-  {featureType:'road.arterial',elementType:'geometry.fill',stylers:[{color:'#57616e'}]},
+  {featureType:'road.arterial',elementType:'geometry.fill',stylers:[{color:'#627181'}]},
   {featureType:'road.highway',elementType:'geometry.fill',stylers:[{color:'#b49a65'}]},
   {featureType:'road.highway',elementType:'geometry.stroke',stylers:[{color:'#695937'}]},
   {featureType:'water',elementType:'geometry',stylers:[{color:'#182b39'}]},
-  {featureType:'landscape.natural',elementType:'geometry',stylers:[{color:'#171f21'}]},
+  {featureType:'landscape.natural',elementType:'geometry',stylers:[{color:'#182129'}]},
+  {featureType:'administrative.land_parcel',elementType:'labels',stylers:[{visibility:'off'}]},
   {featureType:'poi',stylers:[{visibility:'off'}]},
   {featureType:'transit',stylers:[{visibility:'off'}]},
 ];
