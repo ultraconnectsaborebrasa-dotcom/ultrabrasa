@@ -1,4 +1,4 @@
-import { DEFAULT_DISTRICTS, type DeliveryDistrict, type DistrictPoint } from './eunapolis-delivery';
+import { type DeliveryDistrict, type DistrictPoint } from './eunapolis-delivery';
 export type MapBounds = {north:number;south:number;east:number;west:number};
 export function validMapPoint(p:DistrictPoint):boolean {
   return Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
@@ -18,8 +18,9 @@ function mercatorY(lat:number):number {
   const sin=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);
   return 0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI);
 }
-/** Camera bounds are independent of manually edited district polygons. */
-export const URBAN_CITY_BOUNDS:MapBounds = coverageBounds(DEFAULT_DISTRICTS)!;
+/** Camera bounds are independent of district polygons: leave room above Sapucaeira
+ * and stop nearer Vivendas / Dinah Borges instead of centering the fallback rectangles. */
+export const URBAN_CITY_BOUNDS:MapBounds = {north:-16.318,south:-16.400,west:-39.62,east:-39.55};
 export function cityMapAspectRatio(bounds:MapBounds):number {
   return Math.max(1e-6,(bounds.east-bounds.west)/360)/Math.max(1e-6,Math.abs(mercatorY(bounds.south)-mercatorY(bounds.north)));
 }

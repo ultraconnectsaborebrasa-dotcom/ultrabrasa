@@ -71,7 +71,19 @@ describe('mapa urbano limpo',()=>{
    const original=structuredClone(DEFAULT_DISTRICTS);
    const edited=original.map(z=>({...z,contour:[{lat:0,lng:0},{lat:1,lng:0},{lat:1,lng:1}]}));
    expect(coverageBounds(edited)).not.toEqual(URBAN_CITY_BOUNDS);
-   expect(URBAN_CITY_BOUNDS).toEqual({north:-16.326,south:-16.408,west:-39.62,east:-39.55});
+   expect(URBAN_CITY_BOUNDS).toEqual({north:-16.318,south:-16.400,west:-39.62,east:-39.55});
    expect(DEFAULT_DISTRICTS).toEqual(original);
+ });
+ it('desloca a vista para norte, dando folga a Sapucaeira e reduzindo a sobra abaixo de Vivendas',()=>{
+   const previous=coverageBounds(DEFAULT_DISTRICTS)!;
+   expect(URBAN_CITY_BOUNDS.north-previous.north).toBeCloseTo(.008,8);
+   expect(URBAN_CITY_BOUNDS.south-previous.south).toBeCloseTo(.008,8);
+   for(const [width,height] of [[900,560],[880,620],[390,500]] as const){
+     const before=cityMapConstraints(previous,width,height);
+     const after=cityMapConstraints(URBAN_CITY_BOUNDS,width,height);
+     expect(after.minZoom).toBe(before.minZoom);
+     expect(after.restrictionBounds.north).toBeGreaterThan(before.restrictionBounds.north);
+     expect(after.restrictionBounds.south).toBeGreaterThan(before.restrictionBounds.south);
+   }
  });
 });
