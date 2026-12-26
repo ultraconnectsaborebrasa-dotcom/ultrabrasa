@@ -117,6 +117,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   const focusMap = useCallback((type: DeliveryMapFocus['type'], courierId?: string) => {
     setFocus(current => ({ type, courierId, token: current.token + 1 }));
   }, []);
+  const focusDistrict = useCallback((districtId:string,neighborhood?:string)=>{setFocus(current=>districtId?{type:'district',districtId,...(neighborhood?{neighborhood}:{}),token:current.token+1}:{type:'all',token:current.token+1});},[]);
   const selectCourier = useCallback((courierId: string) => {setExpandedCourier(courierId);focusMap('courier', courierId);}, [focusMap]);
   const focusDelivery = useCallback((delivery: Delivery) => {
     setLocationDraft(current => current?.deliveryId === delivery.id ? current : null);
@@ -235,7 +236,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     {courier && ownCourier && <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3"><span className="text-sm"><b>Minha disponibilidade</b><span className="block text-xs text-muted-foreground">Somente disponível recebe novas sugestões.</span></span><select aria-label="Minha disponibilidade" className="field w-auto" value={ownCourier.operational_status ?? 'available'} disabled={ownCourier.open_shift === false} onChange={event => void saveAvailability(ownCourier.id, event.target.value as 'available' | 'unavailable' | 'returning')}><option value="available">Disponível</option><option value="unavailable">Indisponível</option><option value="returning">Voltando à base</option></select></div>{showMarmitas && <CourierStockSummary driver={ownCourier} deliveries={deliveries} />}</div>}
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Carregando operação…</p> : <>
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(280px,34fr)_minmax(0,66fr)]"><aside className="min-w-0 space-y-3 lg:max-h-[max(650px,calc(100dvh-145px))] lg:overflow-y-auto lg:pr-1">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(270px,29fr)_minmax(0,71fr)]"><aside className="min-w-0 space-y-3 lg:max-h-[max(680px,calc(100dvh-130px))] lg:overflow-y-auto lg:pr-1">
       {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onEditAddress={onEditAddress} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
       {canManage && <div className="space-y-3">
@@ -309,7 +310,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
 
 </aside><div className="min-w-0 space-y-2">
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={focus.type === 'all' ? 'default' : 'outline'} onClick={() => focusMap('all')}><Crosshair size={15} />Visão geral</Button>
+        <Button size="sm" variant={focus.type === 'all' ? 'default' : 'outline'} disabled={editingContours||Boolean(locationDraft)} onClick={() => focusMap('all')}><Crosshair size={15} />Cidade inteira</Button>
         {focus.type === 'courier' && <span className="inline-flex items-center rounded-full bg-primary/10 px-3 text-xs font-medium text-primary">Localizando {couriers.find(driver => driver.id === focus.courierId)?.name ?? 'motoboy'} </span>}
         {focus.type === 'delivery' && <span className="inline-flex items-center rounded-full bg-primary/10 px-3 text-xs font-medium text-primary">Entrega #{activeDeliveries.find(delivery => delivery.id === focus.deliveryId)?.number ?? ''} em destaque</span>}
       </div>
@@ -337,7 +338,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
 
 
 
-      <LiveDeliveryMap onContourEditingChange={setEditingContours} admin={admin} orderNumbers={orderNumbers} base={operations.base} locations={mapLocations} deliveries={mapDeliveries} couriers={availableCouriers} showMarmitas={showMarmitas} route={showRouteTools?route:null} focus={focus} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} editingLocation={locationDraft} savingLocation={savingLocation} onSelectCourier={selectCourier} onSelectDelivery={selectDelivery} onDeliveryPositionChange={changeLocationDraft} onSaveDeliveryPosition={() => void saveLocation()} onCancelDeliveryPosition={() => setLocationDraft(null)} />
+      <LiveDeliveryMap onFocusDistrict={focusDistrict} onContourEditingChange={setEditingContours} admin={admin} orderNumbers={orderNumbers} base={operations.base} locations={mapLocations} deliveries={mapDeliveries} couriers={availableCouriers} showMarmitas={showMarmitas} route={showRouteTools?route:null} focus={focus} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} editingLocation={locationDraft} savingLocation={savingLocation} onSelectCourier={selectCourier} onSelectDelivery={selectDelivery} onDeliveryPositionChange={changeLocationDraft} onSaveDeliveryPosition={() => void saveLocation()} onCancelDeliveryPosition={() => setLocationDraft(null)} />
       {selectedDelivery && <div role="region" aria-label="Entrega selecionada no mapa" className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-primary">Pedido selecionado</p><h3 className="mt-1 break-words font-bold">#{selectedDelivery.number} · {selectedDelivery.customer}</h3><p className="mt-1 break-words text-sm text-muted-foreground">{addressText(selectedDelivery.address)}</p><p className="mt-1 text-xs">{selectedDelivery.courier_id ? `Com ${couriers.find(driver => driver.id === selectedDelivery.courier_id)?.name ?? 'motoboy'}` : 'Aguardando designação'} · {selectedDelivery.status}</p></div>
         <div className="flex flex-wrap items-center gap-2">{canManage && onRelease && <ReleaseDeliveryControl delivery={selectedDelivery} busy={busy} onRelease={onRelease} />}{canManage&&onEditAddress&&<Button size="sm" variant="outline" onClick={()=>onEditAddress(selectedDelivery)}>Editar endereço</Button>}{canManage && canCorrectDeliveryMapPin(selectedDelivery) && <Button size="sm" variant="outline" onClick={() => beginLocationEdit(selectedDelivery)}><Pencil size={14} />Marcar no mapa</Button>}</div>
