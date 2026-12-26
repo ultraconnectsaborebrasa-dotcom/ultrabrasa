@@ -1,5 +1,5 @@
 import { confirmAction, promptAction } from '@/lib/confirm-action';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -10,9 +10,25 @@ import {ReceiptRegistration} from './ReceiptRegistration';
 type Receipt=Database['public']['Tables']['payment_receipts']['Row'];
 export function ReceiptReview({orderId,viewOnly}:{orderId?:string;viewOnly?:boolean}={}) {
  const [rows,setRows]=useState<Receipt[]>([]);const [filter,setFilter]=useState('pending');const [busy,setBusy]=useState(false);
+ const [page,setPage]=useState(0),[total,setTotal]=useState(0);
+ const scope=JSON.stringify([orderId??null,filter,page]);const currentScope=useRef(scope);currentScope.current=scope;
+ const request=useRef(0);
  const [events,setEvents]=useState<Database['public']['Tables']['payment_receipt_events']['Row'][]>([]);
- async function load(){let q=supabase.from('payment_receipts').select('*');if(orderId)q=q.eq('order_id',orderId).in('state',['unverified','review']);const r=await q.order('received_at',{ascending:false}).limit(100);if(r.error){toast.error(r.error.message);return;}setRows(r.data);}
- useEffect(()=>startVisiblePolling(load,4000),[orderId]);
+ async function load(){
+  if(currentScope.current!==scope)return;
+  const id=++request.current;
+  let q=supabase.from('payment_receipts').select('*',{count:'exact'});
+  if(orderId)q=q.eq('order_id',orderId);
+  if(orderId||filter==='pending')q=q.in('state',['unverified','review']);
+  else if(filter!=='all')q=q.eq('state',filter);
+  const r=await q.order('received_at',{ascending:false}).order('id',{ascending:false}).range(page*100,page*100+99);
+  if(currentScope.current!==scope||id!==request.current)return;
+  if(r.error){toast.error(r.error.message);return;}
+  setTotal(r.count??r.data.length);
+  if(page>0&&!r.data.length){setPage(n=>Math.max(0,n-1));return;}
+  setRows(r.data);
+ }
+ useEffect(()=>{setRows([]);setTotal(0);const stop=startVisiblePolling(load,4000);return()=>{request.current++;stop();};},[scope]);
  async function review(r:Receipt,confirm:boolean){const reason=confirm?'Recebimento bancário conferido manualmente pela equipe':await promptAction('Motivo obrigatório: por que o pagamento não foi localizado?');if(!reason?.trim())return;setBusy(true);try{const result=await supabase.rpc('review_payment_receipt',{_id:r.id,_confirm:confirm,_reason:reason});if(result.error)throw result.error;toast.success(confirm?'Recebimento confirmado pela equipe':'Baixa corrigida; pagamento pendente');await load();}catch(e){toast.error(e instanceof Error?e.message:'Falha na conferência');}finally{setBusy(false);}}
  async function confirmPay(r:Receipt){
   if(busy)return;
@@ -34,11 +50,10 @@ export function ReceiptReview({orderId,viewOnly}:{orderId?:string;viewOnly?:bool
  }
  async function confirmAll(){
   if(busy||!batchRows.length)return;
-  const withoutOrder=pendingRows.filter(r=>!r.request_id&&!r.order_id).length;
+  const ids=batchRows.map(r=>r.id);const withoutOrder=batchRows.filter(r=>!r.request_id&&!r.order_id).length;
   if(!await confirmAction(`Dar baixa em ${batchRows.length} comprovante(s) como Pix?${withoutOrder?` ${withoutOrder} arquivo(s) sem pedido serão apenas confirmados, sem alterar vendas ou comandas.`:''}`,'Dar baixa em todos'))return;
   setBusy(true);
   try{
-   const ids=batchRows.map(r=>r.id);
    let res=await supabase.rpc('confirm_receipt_payments_batch',{_ids:ids,_method:'Pix'});
    if(res.error?.message.includes('CAIXA_FECHADO')){
     if(!await confirmAction('Não há caixa aberto. Abrir o caixa agora (troco inicial R$ 0,00) e concluir a baixa em lote?'))throw new Error('Caixa fechado: abra o caixa para concluir os pagamentos');
@@ -62,7 +77,8 @@ export function ReceiptReview({orderId,viewOnly}:{orderId?:string;viewOnly?:bool
  if(orderId)return rows.length?<div className="space-y-2 rounded-lg border border-warning p-2 text-sm">{rows.map(r=><div key={r.id} className="space-y-1"><p className="font-semibold text-warning">Comprovante recebido — aguardando conferência · {brl(r.amount)}</p><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void open(r)}>Ver comprovante</Button>{!viewOnly&&<Button size="sm" disabled={busy} onClick={()=>void confirmPay(r)}>{busy?'Confirmando…':'Conferir e dar baixa'}</Button>}<Button size="sm" variant="outline" disabled={busy} onClick={()=>void review(r,false)}>Divergência</Button></div></div>)}</div>:null;
  return <section className="space-y-3 border-t py-4"><h2 className="text-lg font-semibold">Conferência de comprovantes {rows.some(r=>r.state==='review')&&<span className="text-warning">· {rows.filter(r=>r.state==='review').length} precisam de conferência</span>}</h2>
  <ReceiptRegistration onSaved={()=>void load()}/>
- <div className="flex flex-wrap items-center gap-2"><select aria-label="Filtro de comprovantes" className="field" value={filter} onChange={e=>setFilter(e.target.value)}><option value="pending">Todos a conferir</option><option value="unverified">Comprovante recebido — aguardando conferência</option><option value="review">Arquivo recebido — verificar</option><option value="all">Todos e histórico</option></select><Button disabled={busy||!batchRows.length} onClick={()=>void confirmAll()}>{busy?'Processando…':`Dar baixa em todos (${batchRows.length})`}</Button></div>
+ <div className="flex flex-wrap items-center gap-2"><select aria-label="Filtro de comprovantes" className="field" value={filter} onChange={e=>{setRows([]);setTotal(0);setPage(0);setFilter(e.target.value);}}><option value="pending">Todos a conferir</option><option value="unverified">Comprovante recebido — aguardando conferência</option><option value="review">Arquivo recebido — verificar</option><option value="all">Todos e histórico</option></select><Button disabled={busy||!batchRows.length} onClick={()=>void confirmAll()}>{busy?'Processando…':`Dar baixa em todos (${batchRows.length})`}</Button></div>
+ <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{total} comprovante(s) no filtro · baixa em lote somente nesta página</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy||page===0} onClick={()=>{setRows([]);setPage(n=>n-1);}}>Anterior</Button><span className="self-center">Página {page+1}</span><Button size="sm" variant="outline" disabled={busy||(page+1)*100>=total} onClick={()=>{setRows([]);setPage(n=>n+1);}}>Próxima</Button></div></div>
  {pendingRows.some(r=>!r.request_id&&!r.order_id)&&<p className="text-xs text-muted-foreground">{pendingRows.filter(r=>!r.request_id&&!r.order_id).length} arquivo(s) sem pedido serão apenas confirmados como Pix, sem alterar vendas ou comandas.</p>}
  {rows.filter(r=>filter==='all'||r.state===filter||filter==='pending'&&['review','unverified'].includes(r.state)).map(r=><article key={r.id} className="space-y-2 border-b py-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><b>+{r.phone} · {brl(r.amount)}</b><span className={r.state==='confirmed'?'text-success':'text-warning'}>{r.state==='unverified'?'Comprovante recebido — aguardando conferência':r.state==='confirmed'?'Pago':r.state==='corrected'?'Pagamento pendente — divergência informada':(r.evidence as {isPixReceipt?:boolean})?.isPixReceipt?'Comprovante recebido — conferir':'Arquivo recebido — verificar'}</span></div><p>{r.reason}</p><p className="text-xs text-muted-foreground">{new Date(r.received_at).toLocaleString('pt-BR')} · {r.order_id??'Aguardando vínculo/aceite'}</p><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void open(r)}>Abrir comprovante</Button>{r.state==='review'&&<><Button size="sm" variant="outline" onClick={()=>void link(r)}>Vincular pedido</Button><ReceiptRegistration phone={r.phone} orderId={r.order_id??undefined} onSaved={()=>void load()}/></>}{['unverified','review'].includes(r.state)&&<Button size="sm" disabled={busy} onClick={()=>void confirmPay(r)}>{busy?'Confirmando…':'Conferir e dar baixa'}</Button>}{['unverified','confirmed','review'].includes(r.state)&&<Button size="sm" variant="outline" disabled={busy} onClick={()=>void review(r,false)}>Divergência — manter pendente</Button>}<Button size="sm" variant="ghost" onClick={()=>void history(r)}>Histórico</Button></div></article>)}
  {!rows.some(r=>filter==='all'||r.state===filter||filter==='pending'&&['review','unverified'].includes(r.state))&&<p className="text-sm text-muted-foreground">Nenhum comprovante neste filtro.</p>}
