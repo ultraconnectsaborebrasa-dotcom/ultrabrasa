@@ -71,14 +71,16 @@ describe('mapa urbano limpo',()=>{
    const original=structuredClone(DEFAULT_DISTRICTS);
    const edited=original.map(z=>({...z,contour:[{lat:0,lng:0},{lat:1,lng:0},{lat:1,lng:1}]}));
    expect(coverageBounds(edited)).not.toEqual(URBAN_CITY_BOUNDS);
-   expect(URBAN_CITY_BOUNDS).toEqual({north:-16.318,south:-16.413,west:-39.625,east:-39.545});
+   expect(URBAN_CITY_BOUNDS).toEqual({north:-16.311,south:-16.401,west:-39.63,east:-39.535});
    expect(DEFAULT_DISTRICTS).toEqual(original);
  });
  it('inclui a ponta norte, a ponta sul e os quatro distritos de referência',()=>{
-   const previous=coverageBounds(DEFAULT_DISTRICTS)!;
-   expect(mapBoundsContains(URBAN_CITY_BOUNDS,previous)).toBe(true);
-   expect(URBAN_CITY_BOUNDS.north).toBeGreaterThan(previous.north);
-   expect(URBAN_CITY_BOUNDS.south).toBeLessThan(previous.south);
+   // Extremos dos contornos desenhados pela loja (Sapucaeira ao norte, Vivendas/Dinah Borges ao sul).
+   const drawn={north:-16.3153,south:-16.3979,west:-39.6272,east:-39.5378};
+   expect(mapBoundsContains(URBAN_CITY_BOUNDS,drawn)).toBe(true);
+   expect(URBAN_CITY_BOUNDS.north-drawn.north).toBeGreaterThanOrEqual(0.004);
+   // A base fica próxima da marcação, sem sobra grande abaixo dela.
+   expect(drawn.south-URBAN_CITY_BOUNDS.south).toBeLessThanOrEqual(0.004);
    for(const [width,height] of [[916,447],[900,560],[880,620],[390,500],[1920,1080]] as const){
      const framing=cityMapConstraints(URBAN_CITY_BOUNDS,width,height);
      expect(mapBoundsContains(framing.restrictionBounds,URBAN_CITY_BOUNDS)).toBe(true);

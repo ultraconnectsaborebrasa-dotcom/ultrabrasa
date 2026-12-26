@@ -191,20 +191,6 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   },[api,mapVersion]);
 
   useEffect(()=>{
-    if(!api||!map.current)return;
-    const {north,south,east,west}=URBAN_CITY_BOUNDS;
-    // A separate geographic mask never edits or fills the saved district contours.
-    const outside=[
-      {north:north+2,south:north,west:west-2,east:east+2},
-      {north:south,south:south-2,west:west-2,east:east+2},
-      {north,south,west:west-2,east:west},
-      {north,south,west:east,east:east+2},
-    ].map(bounds=>new api.maps.Rectangle({map:map.current,bounds,strokeOpacity:0,
-      fillColor:'#10151b',fillOpacity:.8,clickable:false,zIndex:0}));
-    return()=>outside.forEach(shape=>shape.setMap(null));
-  },[api,mapVersion]);
-
-  useEffect(()=>{
     const element=container.current;
     if(!element)return;
     const adjust=()=>{

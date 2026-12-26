@@ -18,9 +18,9 @@ function mercatorY(lat:number):number {
   const sin=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);
   return 0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI);
 }
-/** Approximate envelope of the marked urban region. Include the whole reference
- * coverage, with margin at Sapucaeira and at the southern edge of Dinah Borges. */
-export const URBAN_CITY_BOUNDS:MapBounds = {north:-16.318,south:-16.413,west:-39.625,east:-39.545};
+/** Fixed camera envelope around the store's hand-drawn districts: a small margin
+ * above Sapucaeira and just below Vivendas Costa Azul / Dinah Borges. */
+export const URBAN_CITY_BOUNDS:MapBounds = {north:-16.311,south:-16.401,west:-39.63,east:-39.535};
 export function cityMapAspectRatio(bounds:MapBounds):number {
   return Math.max(1e-6,(bounds.east-bounds.west)/360)/Math.max(1e-6,Math.abs(mercatorY(bounds.south)-mercatorY(bounds.north)));
 }
