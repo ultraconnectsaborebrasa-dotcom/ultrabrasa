@@ -1,13 +1,12 @@
 import { appendContourPoint, canSaveContours, changeDistrictContour, undoContourPoint } from '@/lib/district-contour-edit';
 import { DEFAULT_DISTRICTS, neighborhoodKey, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
-import { boundsForMapPoints, coverageBounds, insideCoverage, shouldFitCityOnLoad, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
-import { createCoverageShade } from './delivery-map-coverage';
+import { boundsForMapPoints, coverageBounds, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
 import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
 import { courierMapColor } from '@/lib/courier-map-color';
 import { toast } from 'sonner';
 import { addressText } from '@/lib/delivery';
 import { useEffect, useRef, useState } from 'react';
-import { Check, LoaderCircle, MapPinned, Pencil, X } from 'lucide-react';
+import { Check, Crosshair, Layers, LoaderCircle, MapPinned, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { deliveryCoordinates, deliveryMarmitaQuantity, isCourierAvailable, type Courier, type Delivery } from '@/lib/delivery';
 import { decodeRoutePolyline, isCourierLocationStale, type CourierLiveLocation, type DeliveryBase, type DeliveryRouteCalculation } from '@/lib/courier-operations';
@@ -46,9 +45,9 @@ function markerIcon(api: GoogleApi, kind: 'base' | 'courier' | 'circle', color: 
     ? `<g fill="none" stroke="#111827" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="43" r="7"/><circle cx="47" cy="43" r="7"/><path d="M17 43l10-15 10 15H17m20 0 7-18h-8m-13 3h11"/></g>`
     : `<g fill="none" stroke="${foreground}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 29l17-13 17 13v21H15z"/><path d="M24 50V35h16v15M11 29h42"/></g>`;
   if (kind === 'circle') {
-    const width = selected ? 54 : 46;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64" viewBox="0 0 72 64"><path d="M8 5h56a5 5 0 0 1 5 5v32a5 5 0 0 1-5 5H43l-7 12-7-12H8a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z" fill="${(color.startsWith('hsl(')?color:tokenColor(color))}" stroke="${tokenColor('background')}" stroke-width="3"/></svg>`;
-    return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(width, width * 64 / 72), anchor: new api.maps.Point(width / 2, width * 59 / 72), labelOrigin: new api.maps.Point(width / 2, width * 26 / 72) };
+    const width = selected ? 50 : 42;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64" viewBox="0 0 72 64"><path d="M36 3C19 3 6 15 6 30c0 14 14 21 30 31 16-10 30-17 30-31C66 15 53 3 36 3Z" fill="${(color.startsWith('hsl(')?color:tokenColor(color))}" stroke="#111820" stroke-width="3"/></svg>`;
+    return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(width, width * 64 / 72), anchor: new api.maps.Point(width / 2, width * 59 / 72), labelOrigin: new api.maps.Point(width / 2, width * 29 / 72) };
   }
   const size = selected ? 49 : 42;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="${(color.startsWith('hsl(')?color:tokenColor(color))}" stroke="${tokenColor(selected ? 'warning' : 'background')}" stroke-width="${selected ? 5 : 3}"/>${drawing}</svg>`;
@@ -80,7 +79,6 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   const config=useDistrictCatalog();
   const saveDistricts=useSaveDistricts();
   const [showContours,setShowContours]=useState(true);
-  const [coverageOnly,setCoverageOnly]=useState(true);
   const [contourDraft,setContourDraft]=useState<{revision:number; districts:DeliveryDistrict[]}|null>(null);
   const [contourBusy,setContourBusy]=useState(false);
   const [districtId,setDistrictId]=useState('distrito-1');
@@ -118,7 +116,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
         center: { lat: base.base_latitude, lng: base.base_longitude }, zoom: 14, clickableIcons: false,
         mapTypeControl: false, streetViewControl: false, fullscreenControl: true, zoomControl: true,
         gestureHandling: window.matchMedia('(pointer: coarse)').matches ? 'cooperative' : 'greedy',
-        minZoom: 11, maxZoom: 19,
+        minZoom: 11, maxZoom: 19, isFractionalZoomEnabled: true, backgroundColor:'#161d25',
         styles: URBAN_MAP_STYLES,
       });
       fitted.current='';lastFocus.current=-1;lastRoute.current='';
@@ -144,13 +142,14 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
   useEffect(()=>{
     if(!api||!map.current)return;
     const editing=Boolean(admin&&contourDraft);
-    if(!showContours&&!editing)return;
+    const appearance=districtOverlayAppearance(showContours,editing);
+    if(!appearance.visible)return;
     contourRefs.current=[];
     for(const z of shownZones){
       const editable=editing&&!drawing&&z.id===districtId;
-      const polygon=new api.maps.Polygon({map:map.current,paths:z.contour,fillColor:z.color,fillOpacity:editing ? .13 : .045,strokeColor:z.color,strokeOpacity:editable?0.8:0,strokeWeight:1.5,editable,clickable:editable});
+      const polygon=new api.maps.Polygon({map:map.current,paths:z.contour,fillColor:z.color,fillOpacity:appearance.fillOpacity,strokeColor:z.color,strokeOpacity:editable?0.8:0,strokeWeight:1.5,editable,clickable:editable});
       const pathLine=(points:any[])=>points.length>2?[...points,points[0]]:points;
-      const border=new api.maps.Polyline({map:map.current,path:pathLine(z.contour),strokeOpacity:0,clickable:false,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:editing ? .95 : .78,strokeColor:z.color,scale:1.5},offset:'0',repeat:'9px'}]});
+      const border=new api.maps.Polyline({map:map.current,path:pathLine(z.contour),strokeOpacity:0,clickable:false,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:appearance.outlineOpacity,strokeColor:z.color,scale:1.5},offset:'0',repeat:'9px'}]});
       shapes.current.push(polygon,border);contourRefs.current.push({id:z.id,polygon});
       if(z.contour.length){
        const center={lat:z.contour.reduce((a,p)=>a+p.lat,0)/z.contour.length,lng:z.contour.reduce((a,p)=>a+p.lng,0)/z.contour.length};
@@ -165,10 +164,6 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
     }
     return()=>{shapes.current.forEach(shape=>{api.maps.event.clearInstanceListeners(shape);if(shape.getPath)api.maps.event.clearInstanceListeners(shape.getPath());shape.setMap(null);});shapes.current=[];contourRefs.current=[];};
   },[api,mapVersion,shownZones,showContours,admin,Boolean(contourDraft),districtId,drawing,base?.id,base?.base_latitude,base?.base_longitude]);
-  useEffect(()=>{
-    if(!api||!map.current||!coverageOnly||contourDraft||editingLocation)return;
-    return createCoverageShade(api,map.current,config.districts);
-  },[api,mapVersion,coverageOnly,config.districts,Boolean(contourDraft),editingLocation?.deliveryId]);
   useEffect(()=>{
     if(!api||!map.current||!drawing||editingLocation)return;
     map.current.setOptions({draggableCursor:'crosshair'});
@@ -285,14 +280,13 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       if(!bounds)return;
       if(bounds.north===bounds.south&&bounds.east===bounds.west){
         map.current.panTo({lat:bounds.north,lng:bounds.east});map.current.setZoom(zoom);
-      }else map.current.fitBounds(bounds,Math.min(42,Math.max(12,Math.round((container.current?.clientWidth??400)*.06))));
+      }else map.current.fitBounds(bounds,urbanFitPadding(container.current?.clientWidth??400,container.current?.clientHeight??460));
     };
     const reveal=(p:{lat:number;lng:number},zoom=16)=>{
       if(!validMapPoint(p))return;
-      if(!insideCoverage(p,config.districts))setCoverageOnly(false);
       map.current.panTo(p);map.current.setZoom(zoom);
     };
-    const city=()=>{setCoverageOnly(true);fit(coverageBounds(config.districts,basePosition),14);};
+    const city=()=>{fit(coverageBounds(config.districts,basePosition),14);};
     const focusChanged=Boolean(focus&&focus.token!==lastFocus.current);
     const routeChanged=Boolean(route&&lastRoute.current!==route.routeId);
     lastRoute.current=route?.routeId??'';
@@ -317,7 +311,6 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
         else if(focus.type==='district'){
           const zone=config.districts.find(z=>z.id===focus.districtId);
           if(zone){
-            setCoverageOnly(true);
             if(focus.neighborhood){
               const points=deliveries.filter(d=>neighborhoodKey(d.address.neighborhood)===neighborhoodKey(focus.neighborhood)).flatMap(d=>{const p=pointForDelivery(d);return p?[{lat:p.latitude,lng:p.longitude}]:[];}).filter(validMapPoint).filter(p=>insideCoverage(p,[zone]));
               if(points.length)fit(boundsForMapPoints(points));
@@ -325,7 +318,6 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
             }else fit(boundsForMapPoints(zone.contour));
           }
         }else if(routeChanged&&path.length){
-          if(path.some(p=>!insideCoverage(p,config.districts)))setCoverageOnly(false);
           fit(boundsForMapPoints(path));
         }else city();
         if(applied)lastFocus.current=focus.token;
@@ -338,10 +330,10 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
 
   if (!base) return <p className="rounded-lg border p-4 text-sm text-muted-foreground">A base ainda não foi configurada.</p>;
   return <div className="space-y-2">
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/80 p-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
+      {onFocusDistrict&&<Button size="sm" variant={focus?.type==='all'?'default':'outline'} disabled={!api||Boolean(error)||Boolean(contourDraft)||Boolean(editingLocation)} onClick={()=>onFocusDistrict('')}><Crosshair size={15}/>Cidade inteira</Button>}
       {onFocusDistrict&&<label className="min-w-40 flex-1 text-xs text-muted-foreground"><span className="sr-only">Localizar distrito ou bairro</span><select aria-label="Localizar distrito ou bairro" className="field w-full" disabled={!api||Boolean(error)||Boolean(contourDraft)||Boolean(editingLocation)} value={focus?.type==='district'?JSON.stringify([focus.districtId,focus.neighborhood??'']):''} onChange={e=>{if(!e.target.value){onFocusDistrict('');return;}const [id,bairro]=JSON.parse(e.target.value) as [string,string];onFocusDistrict(id,bairro||undefined);}}><option value="">Localizar distrito ou bairro</option>{config.districts.map(z=><optgroup key={z.id} label={z.name}><option value={JSON.stringify([z.id,''])}>Todo o {z.name}</option>{z.neighborhoods.map(n=><option key={n} value={JSON.stringify([z.id,n])}>{n}</option>)}</optgroup>)}</select></label>}
-      <Button size="sm" variant={coverageOnly?'default':'outline'} disabled={Boolean(contourDraft)||Boolean(editingLocation)} aria-pressed={coverageOnly} title={coverageOnly?'Mostrar também as regiões fora dos contornos cadastrados':'Escurecer as regiões fora dos contornos cadastrados'} onClick={()=>setCoverageOnly(v=>!v)}>{coverageOnly?'Área atendida':'Mapa livre'}</Button>
-      <Button size="sm" variant="outline" aria-pressed={showContours} disabled={Boolean(contourDraft)} onClick={()=>setShowContours(v=>!v)}>{showContours?"Ocultar contornos":"Mostrar contornos"}</Button>{admin&&!contourDraft&&<Button size="sm" variant="outline" disabled={!config.revision||Boolean(editingLocation)||!api||Boolean(error)} onClick={()=>{setShowContours(true);setDrawMode(false);setContourDraft({revision:config.revision,districts:structuredClone(config.districts)});}}>Editar contornos</Button>}
+      <Button size="sm" variant={showContours?'secondary':'outline'} aria-pressed={showContours} disabled={Boolean(contourDraft)} onClick={()=>setShowContours(v=>!v)}><Layers size={15}/>{showContours?"Ocultar contornos":"Mostrar contornos"}</Button>{admin&&!contourDraft&&<Button size="sm" variant="outline" disabled={!config.revision||Boolean(editingLocation)||!api||Boolean(error)} onClick={()=>{setShowContours(true);setDrawMode(false);setContourDraft({revision:config.revision,districts:structuredClone(config.districts)});}}>Editar contornos</Button>}
     </div>
     {contourDraft&&selectedDistrict&&<section aria-label="Editor de contorno do distrito" className="space-y-2 rounded-lg border bg-card p-3">
      <div className="flex flex-wrap items-end gap-2"><label className="flex-1 text-xs">Distrito<select aria-label="Distrito do contorno" className="field mt-1" value={districtId} disabled={contourBusy} onChange={e=>{const snap=snapshotDraft();if(snap)setContourDraft(snap);setDistrictId(e.target.value);setRemoveVertex(0);setDrawMode(false);}}>{contourDraft.districts.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label><label className="text-xs">Cor do distrito<input aria-label="Cor do distrito no mapa" className="block h-10 w-16" type="color" value={selectedDistrict.color} disabled={contourBusy} onChange={e=>changeSelected(()=>({color:e.target.value}))}/></label><span className="text-xs text-muted-foreground">{pointCount}/200 pontos</span></div>
@@ -362,7 +354,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       <Button size="sm" variant="outline" disabled={savingLocation} onClick={onCancelDeliveryPosition}><X size={14} />Cancelar</Button>
       <Button size="sm" disabled={!editingLocation.touched || savingLocation} onClick={onSaveDeliveryPosition}>{savingLocation ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}{savingLocation ? 'Salvando…' : 'Salvar ponto'}</Button>
     </div>}
-    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[460px] w-full overflow-hidden rounded-xl border border-border md:h-[max(600px,calc(100dvh-210px))]" aria-label="Mapa da base, entregadores e entregas" />}
+    {error ? <div role="alert" className="grid h-[360px] place-items-center rounded-xl border bg-muted p-6 text-center md:h-[480px]"><div><MapPinned className="mx-auto mb-3 text-muted-foreground" /><p className="max-w-lg text-sm text-muted-foreground">{error}</p><p className="mt-2 text-xs text-muted-foreground">Os endereços e os botões para abrir a navegação continuam disponíveis.</p></div></div> : <div ref={container} className="h-[500px] w-full overflow-hidden rounded-xl border border-border bg-[#161d25] shadow-sm md:h-[max(640px,calc(100dvh-165px))]" aria-label="Mapa da base, entregadores e entregas" />}
   </div>;
 }
 
