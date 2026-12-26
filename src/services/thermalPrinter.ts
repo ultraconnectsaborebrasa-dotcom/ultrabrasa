@@ -7,6 +7,8 @@ import { receiptOrderWithDelivery, isDeliveryOrder } from './deliveryReceipt';
 import { paperWidthForPrinter, parsePrinterModel, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
 import { printBrowserReceipt } from './browserPrinter';
 import { receiptDeliveryQr } from './deliveryQr';
+import { customerObservation } from '@/lib/order-observation';
+import { softDrinkItems } from '@/lib/order-beverages';
 
 const districtLabel = (address: DeliveryAddress) => `DISTRITO: ${(deliveryZone(address)?.name ?? 'A confirmar').replace('·', '-')}`;
 
@@ -78,6 +80,8 @@ export function formatReceipt(order: Order, serviceFeePct: number, columns: Prin
    if (order.delivery.address.reference) lines.push(...wrap('REF: ' + order.delivery.address.reference));
   }
  lines.push(line);
+ if (customerObservation(order.note) || order.items.some(item => customerObservation(item.note))) lines.push(center('ATENCAO: TEM OBSERVACAO'));
+ if (softDrinkItems(order.items).length) lines.push(center('ATENCAO: TEM REFRIGERANTE'));
  for (const item of order.items) {
   lines.push(...wrap(item.qty + 'x ' + item.name));
   if (item.note) lines.push(...wrap('OBS: ' + item.note));
@@ -116,6 +120,9 @@ export function formatDeliveryTicket(delivery: Delivery, columns: PrintColumns =
  lines.push(line, ...wrap(districtLabel(delivery.address)), center('ENTREGAR EM:'), ...wrap(addressText(delivery.address)));
  if (delivery.address.reference) lines.push(...wrap('REF: ' + delivery.address.reference));
  lines.push(line);
+ if (customerObservation(delivery.note) || delivery.items.some(item => customerObservation(item.note))) lines.push(center('ATENCAO: TEM OBSERVACAO'));
+ if (customerObservation(delivery.note)) lines.push(...wrap('OBS: ' + customerObservation(delivery.note)));
+ if (softDrinkItems(delivery.items).length) lines.push(center('ATENCAO: TEM REFRIGERANTE'));
  for (const item of delivery.items) {
   lines.push(...wrap(item.qty + 'x ' + item.name));
   if (item.note) lines.push(...wrap('OBS: ' + item.note));

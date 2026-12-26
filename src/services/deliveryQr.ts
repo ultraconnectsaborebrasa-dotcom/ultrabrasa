@@ -1,9 +1,8 @@
 import { supabase } from '@/integrations/supabase/client';
-import { isNightDeliveryQr } from '@/lib/delivery-qr';
-import type { KitchenNumbered } from '@/lib/kitchen-number';
+import { isDeliveryQrEligible, type DeliveryQrOrder } from '@/lib/delivery-qr';
 
-export async function receiptDeliveryQr(orderId: string, order: KitchenNumbered & { type?: string; created_at?: string }): Promise<string | undefined> {
-  if (!isNightDeliveryQr(order)) return undefined;
+export async function receiptDeliveryQr(orderId: string, order: DeliveryQrOrder): Promise<string | undefined> {
+  if (!isDeliveryQrEligible(order)) return undefined;
   const { data, error } = await supabase.rpc('issue_night_delivery_qr', { p_order_id: orderId });
   if (error) throw new Error(`Não foi possível preparar o QR code da entrega: ${error.message}`);
   if (!data) return undefined;

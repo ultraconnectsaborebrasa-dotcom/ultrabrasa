@@ -36,6 +36,7 @@ describe('avisos visíveis da comanda', () => {
     render(<OrderAttentionBadges note="Não tocar a campainha" items={[{ name: 'Coca-Cola 350 ml', qty: 2 }, { name: 'Guaraná 1 L', qty: 1 }, { name: 'Marmita completa', qty: 3 }]} />);
     expect(screen.getByText('Tem observação')).toBeVisible();
     expect(screen.getByText('Tem refrigerante · 3 un.')).toBeVisible();
+    expect(screen.getByText('2× Coca-Cola 350 ml · 1× Guaraná 1 L')).toBeVisible();
   });
   it('não ocupa espaço quando não há observação nem refrigerante', () => {
     const { container } = render(<OrderAttentionBadges note="   " items={[{ name: 'Água', qty: 1, note: ' ' }]} />);

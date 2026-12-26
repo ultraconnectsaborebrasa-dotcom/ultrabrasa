@@ -30,7 +30,6 @@ import { CourierOperationsPanel } from './CourierOperationsPanel';
 import { CourierDeliveryHistory } from './CourierDeliveryHistory';
 import { CourierDirectSaleDialog } from './CourierDirectSaleDialog';
 import { DeliveryPaymentDialog } from './DeliveryPaymentDialog';
-import { softDrinkItems } from '@/lib/order-beverages';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
 import { OrderTime } from './OrderTime';
 import { CourierQrScanner } from './CourierQrScanner';
@@ -233,7 +232,6 @@ export function CourierDeliveryExperience({
 
             <OrderAttentionBadges createdAt={selectedStop.created_at ?? null} note={selectedStop.note} items={selectedStop.items} className="mt-4" />
 
-            {softDrinkItems(selectedStop.items).length > 0 && <div role="status" className="mt-4 border-l-4 border-warning bg-warning/10 p-3 text-warning"><b className="block">Tem refrigerante · não esqueça de levar</b><ul className="mt-1 text-sm">{softDrinkItems(selectedStop.items).map((item, index) => <li key={index}>{item.qty}× {item.name}</li>)}</ul></div>}
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PackageCheck size={14} /> Itens do pedido</p><ul className="mt-2 space-y-1 text-sm">{selectedStop.items.map((item, index) => <li key={index}><b>{item.qty}×</b> {item.name}</li>)}</ul></div>
               {selectedStop.total !== null && <div className="rounded-lg bg-muted/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><CircleDollarSign size={14} /> Pagamento</p><p className="mt-2 text-sm font-semibold">{selectedStop.payment_method} · {selectedStop.payment_status === 'Pendente' ? 'receber na entrega' : selectedStop.payment_status ?? 'informado'}</p><p className={`mt-2 text-xs font-bold ${selectedStop.due != null && selectedStop.due > 0 ? 'text-warning' : selectedStop.payment_status === 'Pago' ? 'text-success' : 'text-muted-foreground'}`}>Valor a receber</p><p className="mt-1 text-2xl font-black">{selectedStop.due == null ? '—' : brl(selectedStop.due)} <span className="text-xs font-normal text-muted-foreground">de {brl(selectedStop.total)}</span></p>{(selectedStop.change ?? 0) > 0 && <p className="mt-1 text-sm font-bold text-warning">Troco: {brl(selectedStop.change ?? 0)}</p>}</div>}
