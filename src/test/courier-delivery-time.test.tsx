@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourierOperationsPanel } from '@/components/pdv/CourierOperationsPanel';
 import type { Delivery } from '@/lib/delivery';
@@ -30,8 +30,9 @@ describe('horário das entregas com motoboys disponíveis', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-23T15:08:00Z'));
     render(<CourierOperationsPanel admin deliveries={[delivery]} routes={[]} couriers={[{ id: 'driver-time', name: 'Motoboy Teste', phone: '', user_id: null, active: true, open_shift: true, operational_status: 'available' }]} onAssign={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', {name:/Motoboy Teste.*Disponível/}));
     expect(screen.getByText('Entregas com Motoboy Teste')).toBeTruthy();
-    expect(screen.getByText('Pedido às 11:40')).toBeTruthy();
+    expect(screen.getByText('11:40')).toBeTruthy();
     expect(screen.getByText('Há 28 min')).toBeTruthy();
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(screen.getByText('Há 29 min')).toBeTruthy();

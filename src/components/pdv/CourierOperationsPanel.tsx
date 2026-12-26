@@ -2,7 +2,8 @@ import { courierMapColor } from '@/lib/courier-map-color';
 import { useDistrictCatalog } from '@/lib/delivery-district-cloud';
 import { RouteOrderHandle, type ReorderRoute } from './RouteOrderHandle';
 import { useCustomerPaidClaims } from '@/lib/delivery-payment';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { cityMapAspectRatio, URBAN_CITY_BOUNDS } from '@/lib/delivery-map-view';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { OrderContactInfo } from './OrderContactInfo';
@@ -236,7 +237,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     {courier && ownCourier && <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3"><span className="text-sm"><b>Minha disponibilidade</b><span className="block text-xs text-muted-foreground">Somente disponível recebe novas sugestões.</span></span><select aria-label="Minha disponibilidade" className="field w-auto" value={ownCourier.operational_status ?? 'available'} disabled={ownCourier.open_shift === false} onChange={event => void saveAvailability(ownCourier.id, event.target.value as 'available' | 'unavailable' | 'returning')}><option value="available">Disponível</option><option value="unavailable">Indisponível</option><option value="returning">Voltando à base</option></select></div>{showMarmitas && <CourierStockSummary driver={ownCourier} deliveries={deliveries} />}</div>}
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Carregando operação…</p> : <>
-      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(300px,30fr)_minmax(0,70fr)]"><aside className="min-w-0 space-y-3 lg:max-h-[max(720px,calc(100dvh-105px))] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+      <div style={{'--city-map-ratio':cityMapAspectRatio(URBAN_CITY_BOUNDS)} as CSSProperties} className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(300px,1fr)_minmax(0,min(55%,calc(max(640px,100dvh_-_165px)*var(--city-map-ratio))))]"><aside className="min-w-0 space-y-3 lg:max-h-[max(720px,calc(100dvh-105px))] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
       {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onEditAddress={onEditAddress} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
       {canManage && <div className="space-y-3 rounded-xl border bg-card p-3">

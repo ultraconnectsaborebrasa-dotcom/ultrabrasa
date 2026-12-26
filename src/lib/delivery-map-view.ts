@@ -1,4 +1,4 @@
-import type { DeliveryDistrict, DistrictPoint } from './eunapolis-delivery';
+import { DEFAULT_DISTRICTS, type DeliveryDistrict, type DistrictPoint } from './eunapolis-delivery';
 export type MapBounds = {north:number;south:number;east:number;west:number};
 export function validMapPoint(p:DistrictPoint):boolean {
   return Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
@@ -18,6 +18,11 @@ function mercatorY(lat:number):number {
   const sin=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);
   return 0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI);
 }
+/** Camera bounds are independent of manually edited district polygons. */
+export const URBAN_CITY_BOUNDS:MapBounds = coverageBounds(DEFAULT_DISTRICTS)!;
+export function cityMapAspectRatio(bounds:MapBounds):number {
+  return Math.max(1e-6,(bounds.east-bounds.west)/360)/Math.max(1e-6,Math.abs(mercatorY(bounds.south)-mercatorY(bounds.north)));
+}
 /** Small margin around the urban footprint so pins on the border stay clickable. */
 export function expandMapBounds(bounds:MapBounds,ratio=0.08,minPad=0.004):MapBounds {
   const latPad=Math.max((bounds.north-bounds.south)*ratio,minPad);
@@ -29,31 +34,16 @@ export function expandMapBounds(bounds:MapBounds,ratio=0.08,minPad=0.004):MapBou
     west:Math.max(-180,bounds.west-lngPad),
   };
 }
-/** Locks pan and minimum zoom to the city area (with small edge margin),
- * matching the viewport aspect ratio so wide screens still show the full city. */
+/** Never enlarge the city limits to accommodate a wide viewport. */
 export function cityMapConstraints(bounds:MapBounds,width:number,height:number):{restrictionBounds:MapBounds;minZoom:number} {
-  const padded=expandMapBounds(bounds);
   const w=Math.max(200,width||400),h=Math.max(200,height||460);
-  const pad=urbanFitPadding(w,h);
-  const usableW=Math.max(120,w-pad*2),usableH=Math.max(120,h-pad*2);
-  const latFrac=Math.max(1e-6,Math.abs(mercatorY(padded.south)-mercatorY(padded.north)));
-  const lngFrac=Math.max(1e-6,(padded.east-padded.west)/360);
-  const zoomLat=Math.log2(usableH/(256*latFrac));
-  const zoomLng=Math.log2(usableW/(256*lngFrac));
-  const fitZoom=Math.max(11,Math.min(16,Math.min(zoomLat,zoomLng)));
-  const visLngSpan=(w*360)/(256*Math.pow(2,fitZoom));
-  const visLatSpan=Math.max(padded.north-padded.south,(h/w)*visLngSpan*Math.cos(((padded.north+padded.south)/2)*Math.PI/180));
-  const midLat=(padded.north+padded.south)/2,midLng=(padded.east+padded.west)/2;
-  const halfLat=Math.max((padded.north-padded.south)/2,visLatSpan/2);
-  const halfLng=Math.max((padded.east-padded.west)/2,visLngSpan/2);
+  const latFrac=Math.max(1e-6,Math.abs(mercatorY(bounds.south)-mercatorY(bounds.north)));
+  const lngFrac=Math.max(1e-6,(bounds.east-bounds.west)/360);
+  const zoomLat=Math.log2(h/(256*latFrac));
+  const zoomLng=Math.log2(w/(256*lngFrac));
   return {
-    minZoom:Number(Math.max(11,fitZoom-0.05).toFixed(2)),
-    restrictionBounds:{
-      north:Math.min(85,midLat+halfLat),
-      south:Math.max(-85,midLat-halfLat),
-      east:Math.min(180,midLng+halfLng),
-      west:Math.max(-180,midLng-halfLng),
-    },
+    minZoom:Math.max(11,Math.min(19,Math.max(zoomLat,zoomLng))),
+    restrictionBounds:{...bounds},
   };
 }
 function pointOnEdge(p:DistrictPoint,a:DistrictPoint,b:DistrictPoint):boolean{
