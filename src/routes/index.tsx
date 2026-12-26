@@ -1,9 +1,10 @@
 import { useDistrictSync } from '@/lib/delivery-district-cloud';
+import { SystemHealthPanel } from '@/components/pdv/SystemHealthPanel';
 import { CashierSessionsPanel } from '@/components/pdv/CashierSessionsPanel';
 import { FiscalIssuancePanel } from '@/components/pdv/FiscalIssuancePanel';
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Armchair, Bell, BellOff, ShoppingCart, ClipboardList, ChefHat, Package, Wallet, Settings, History, ShieldCheck, LogOut, Wifi, WifiOff, LoaderCircle, Users, MessageCircle, BookOpen, FileText } from "lucide-react";
+import { Armchair, Bell, BellOff, ShoppingCart, ClipboardList, ChefHat, Package, Wallet, Settings, History, ShieldCheck, LogOut, Wifi, WifiOff, LoaderCircle, Users, MessageCircle, BookOpen, FileText, Activity } from "lucide-react";
 import { brl, getState, updateDraft, useStore, useSaving } from "@/lib/pdv-store";
 import { paidSalesSince, received } from "@/lib/sales-history";
 import { AccountGate, AdminTeam } from "@/components/pdv/AccountGate";
@@ -59,6 +60,7 @@ const TABS = [
   { id: "ajustes", label: "Ajustes", icon: Settings, key: "6" },
   { id: "historico", label: "Vendas", icon: History, key: "7" },
   { id: "admin", label: "Admin", icon: ShieldCheck, key: "8" },
+  { id: "saude", label: "Saúde do sistema", icon: Activity, key: "s" },
   { id: "rotas", label: "Rotas", icon: ShoppingCart, key: "r" },
   { id: "clientes", label: "Clientes", icon: Users, key: "0" },
   { id: "whatsapp", label: "WhatsApp", icon: MessageCircle, key: "w" },
@@ -91,7 +93,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
   const saving = useSaving();
   const sync = useSyncStatus();
   const alerts = useOrderAlerts();
-  const tabs = TABS.filter(t=>admin || !['produtos','ajustes','admin','clientes','whatsapp','cardapio','fiscal'].includes(t.id));
+  const tabs = TABS.filter(t=>admin || !['produtos','ajustes','admin','clientes','whatsapp','cardapio','fiscal','saude'].includes(t.id));
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.altKey) { const t = tabs.find((x) => x.key === e.key); if (t) { e.preventDefault(); setTab(t.id); } }
@@ -148,7 +150,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
       </div>
       <main key={tab} className={tab==='rotas' ? 'min-w-0 flex-1 px-3 pt-3 sm:px-4 sm:pt-4' : 'pdv-view-enter min-h-0 flex-1 overflow-y-auto p-3 sm:p-4'}>
         {tab === "rotas" ? <DeliveryBoard admin={admin}/> : tab === "pdv" ? <div className={manualOrderPhone?'grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]':''}><SellView admin={admin} onDelivery={()=>setTab('rotas')}/>{manualOrderPhone&&<WhatsAppOrderConversation phone={manualOrderPhone} onBack={()=>setTab('whatsapp')} onClose={()=>setManualOrderPhone(null)}/>}</div> : tab === "mesas" ? <TablesView goSell={()=>setTab('pdv')}/> : tab === "comandas" ? <OrdersView admin={admin} /> : tab === "cozinha" ? <KitchenView />
-          : tab === "whatsapp" && admin ? <WhatsAppView openPhone={whatsappPhone} onBuildOrder={buildWhatsAppOrder}/> : tab === "cardapio" && admin ? <CatalogAdmin/> : tab === "clientes" && admin ? <CustomersView/> : tab === "fiscal" && admin ? <FiscalIssuancePanel/> : tab === "historico" ? <SalesHistory/> : tab === "admin" && admin ? <AdminTeam/> : tab === "produtos" && admin ? <ProductsView /> : tab === "caixa" ? <><CashView />{admin && <CashierSessionsPanel />}</> : admin ? <SettingsView goAdmin={() => setTab('admin')}/> : null}
+          : tab === "whatsapp" && admin ? <WhatsAppView openPhone={whatsappPhone} onBuildOrder={buildWhatsAppOrder}/> : tab === "cardapio" && admin ? <CatalogAdmin/> : tab === "clientes" && admin ? <CustomersView/> : tab === "fiscal" && admin ? <FiscalIssuancePanel/> : tab === "historico" ? <SalesHistory/> : tab === "saude" ? (admin ? <SystemHealthPanel/> : null) : tab === "admin" && admin ? <AdminTeam/> : tab === "produtos" && admin ? <ProductsView /> : tab === "caixa" ? <><CashView />{admin && <CashierSessionsPanel />}</> : admin ? <SettingsView goAdmin={() => setTab('admin')}/> : null}
       </main>
       {saving && <div role="status" className="fixed inset-0 z-50 flex items-center justify-center gap-3 bg-background/70 text-foreground"><LoaderCircle className="animate-spin"/>Salvando…</div>}
     </div>
