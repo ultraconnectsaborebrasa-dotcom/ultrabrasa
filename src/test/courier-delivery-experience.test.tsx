@@ -56,24 +56,22 @@ describe('aplicativo de entregas do motoboy', () => {
     expect(first).toHaveTextContent('Há 21 min');
   });
 
-  it('ordena por horário e permite reorganizar manualmente sem alterar a rota da loja', () => {
-    const onDeliver = vi.fn(), onStart = vi.fn();
+  it('solicita uma única ordem compartilhada e usa a sequência confirmada pelo servidor', () => {
+    const onDeliver = vi.fn(), onStart = vi.fn(), onReorder = vi.fn(async () => true);
     const recent = { ...delivery('a', 1, 'Em rota'), created_at: '2026-11-19T12:10:00Z' };
     const older = { ...delivery('b', 2, 'Em rota'), created_at: '2026-11-19T12:00:00Z' };
-    const props = { routes:[route], couriers:[], busy:false, loading:false, refreshing:false, error:'', onRefresh:vi.fn(), onStart, onDeliver, onProblem:vi.fn(async () => true) };
+    const props = { routes:[route], couriers:[], busy:false, loading:false, refreshing:false, error:'', onRefresh:vi.fn(), onStart, onDeliver, onReorder, onProblem:vi.fn(async () => true) };
     const { rerender } = render(<CourierDeliveryExperience {...props} deliveries={[recent,older]}/>);
-    const sort = screen.getByRole('combobox', { name: 'Organizar lista' });
-    fireEvent.change(sort, { target: { value: 'oldest' } });
+    expect(screen.queryByRole('combobox', { name: 'Organizar lista' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('button',{name:'Reordenar pedido #102'}), {key:'ArrowUp'});
+    expect(onReorder).toHaveBeenCalledWith(route.id, ['a','b'], ['b','a']);
+    expect(screen.getByRole('button',{name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
+    rerender(<CourierDeliveryExperience {...props} deliveries={[{...recent,position:2},{...older,position:1}]}/>);
     expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');
-    fireEvent.change(sort, { target: { value: 'manual' } });
-    fireEvent.click(screen.getByRole('button',{name:'Subir pedido #101'}));
-    expect(screen.getByRole('button',{name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
-    rerender(<CourierDeliveryExperience {...props} deliveries={[{...recent},{...older}]}/>);
-    expect(screen.getByRole('button',{name:/#101 · Cliente a/})).toHaveAttribute('aria-pressed','true');
     expect(onStart).not.toHaveBeenCalled();
     expect(onDeliver).not.toHaveBeenCalled();
     rerender(<CourierDeliveryExperience {...props} deliveries={[recent,{...older,arrived_at:'2026-11-19T12:15:00Z'}]}/>);
-    expect(screen.getByRole('combobox',{name:'Organizar lista'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:'Reordenar pedido #102'})).toBeDisabled();
     expect(screen.getByRole('button',{name:/#102 · Cliente b/})).toHaveAttribute('aria-pressed','true');
   });
 

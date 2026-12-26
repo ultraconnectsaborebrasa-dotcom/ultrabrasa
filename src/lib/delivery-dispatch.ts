@@ -44,8 +44,16 @@ export type DeliveryDistrictGroup = { id: string; name: string; neighborhoods: D
 
 /** Entregas ainda abertas que já pertencem ao motoboy, sem consultas externas. */
 export function courierActiveDeliveries(deliveries: Delivery[], courierId: string): Delivery[] {
-  return deliveries.filter(delivery => delivery.courier_id === courierId && canFinishDelivery(delivery.status))
+  const chronological = deliveries.filter(delivery => delivery.courier_id === courierId && canFinishDelivery(delivery.status))
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.number - b.number);
+  const groups = new Map<string, Delivery[]>();
+  for (const delivery of chronological) {
+    const key = delivery.route_id ?? delivery.id;
+    const group = groups.get(key) ?? [];
+    group.push(delivery);
+    groups.set(key, group);
+  }
+  return [...groups.values()].flatMap(group => group.sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
 }
 
 /** Agrupa somente saídas designáveis, sem consultar o Google nem alterar os endereços. */

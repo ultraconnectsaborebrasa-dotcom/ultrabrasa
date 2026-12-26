@@ -266,14 +266,14 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
               </div>)}
               <div className="rounded-lg border bg-card p-3">
                 <div className="flex items-center justify-between gap-2"><b className="text-sm">Entregas com {driver.name}</b><span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{assigned.length} entrega(s){showMarmitas && assignedMarmitas > 0 ? ` · ${assignedMarmitas} marmita(s)` : ''}</span></div>
-                {assigned.length ? <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto pr-1">{assigned.map(delivery => {
+                {assigned.length ? <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto pr-1">{assigned.map((delivery, index) => {
                   const zone = deliveryZone(delivery.address);
                   return <li key={delivery.id} className="space-y-2 rounded-lg border bg-background p-2.5">
                     <button type="button" onClick={() => focusDelivery(delivery)} className="w-full text-left">
-                      <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">#{delivery.number} · {delivery.customer}</b><span className="text-xs text-warning">{delivery.status === 'Em rota' ? 'Na rua' : delivery.status}</span></span>
+                      <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{assigned.slice(0, index).filter(d => d.route_id === delivery.route_id).length + 1}ª parada · #{delivery.number} · {delivery.customer}</b><span className="text-xs text-warning">{delivery.status === 'Em rota' ? 'Na rua' : delivery.status}</span></span>
                       <OrderAttentionBadges createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/>
                       <span className="mt-1 block text-xs font-medium text-primary">{zone?.name ?? 'Distrito a confirmar'} · {delivery.address.neighborhood || 'Bairro não informado'}</span>
-                      <span className="mt-1 flex items-start gap-1.5 text-sm"><MapPin size={14} className="mt-0.5 shrink-0 text-primary" /><span className="min-w-0 break-words font-medium">{[[delivery.address.street, delivery.address.number].filter(Boolean).join(', '), delivery.address.complement].filter(Boolean).join(' · ') || 'Endereço não informado'}</span></span>
+                      <span className="mt-1 flex items-start gap-1.5 text-sm"><MapPin size={14} className="mt-0.5 shrink-0 text-primary" /><span className="min-w-0 break-words font-medium">{addressText(delivery.address) || 'Endereço não informado'}</span></span>
                       {delivery.address.reference && <span className="mt-0.5 block text-xs text-muted-foreground">Referência: {delivery.address.reference}</span>}
                       <span className="mt-0.5 block text-xs text-muted-foreground">Toque para ver no mapa</span>
                     </button>
