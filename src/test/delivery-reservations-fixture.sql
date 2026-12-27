@@ -51,8 +51,7 @@ CREATE OR REPLACE FUNCTION public.delivery_staff()
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$ SELECT public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'cashier') OR public.has_role(auth.uid(),'operator') $function$
-
+AS $function$ SELECT public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'cashier') OR public.has_role(auth.uid(),'operator') $function$;
 CREATE OR REPLACE FUNCTION public.delivery_marmita_quantity(p_order_id text)
  RETURNS integer
  LANGUAGE sql
@@ -65,8 +64,7 @@ AS $function$
  jsonb_array_elements(coalesce(orders.value->'items','[]'::jsonb)) item
  WHERE state.id=1 AND orders.value->>'id'=p_order_id
  AND position('marmita' in lower(coalesce(item->>'name','')))>0;
-$function$
-
+$function$;
 REVOKE EXECUTE ON FUNCTION public.delivery_marmita_quantity(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.delivery_marmita_quantity(text) TO service_role;
 CREATE FUNCTION public.courier_has_open_shift(p_courier_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$ SELECT EXISTS(SELECT 1 FROM public.courier_time_entries WHERE courier_id=p_courier_id AND exit_at IS NULL); $$;
