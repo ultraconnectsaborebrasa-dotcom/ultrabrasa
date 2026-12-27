@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ReceiptReview } from '@/components/pdv/ReceiptReview';
+import { ReceiptReview, ReceiptReviewPanel } from '@/components/pdv/ReceiptReview';
 import { supabase } from '@/integrations/supabase/client';
-import { confirmAction } from '@/lib/confirm-action';
+import { confirmAction, promptAction } from '@/lib/confirm-action';
 import type { Database } from '@/integrations/supabase/types';
 
 type Receipt = Database['public']['Tables']['payment_receipts']['Row'];
@@ -90,5 +90,46 @@ describe('Baixa em lote na conferência de comprovantes', () => {
 
     await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith('confirm_receipt_without_order', { _id: 'r3', _method: 'Pix' }));
     expect(supabase.rpc).not.toHaveBeenCalledWith('confirm_receipt_payment', expect.anything());
+  });
+});
+
+describe('consultas da conferência em cartões e painéis recolhidos',()=>{
+  beforeEach(()=>{
+    rows=[receipt('r1',true)];
+    vi.clearAllMocks();
+    vi.mocked(supabase.from).mockImplementation(()=>query() as never);
+  });
+  afterEach(()=>{cleanup();vi.useRealTimers();});
+  it('não faz consultas próprias em cartões compartilhados e atualiza após divergência',async()=>{
+    const refresh=vi.fn().mockResolvedValue(undefined);
+    const linked={...receipt('r1',true),order_id:'o1'};
+    vi.mocked(promptAction).mockResolvedValue('Pagamento não localizado');
+    vi.mocked(supabase.rpc).mockResolvedValue({data:null,error:null} as never);
+    render(<><ReceiptReview orderId="o1" viewOnly shared={{rows:[linked],refresh}}/><ReceiptReview orderId="o2" viewOnly shared={{rows:[],refresh}}/></>);
+    expect(supabase.from).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button',{name:'Conferir e dar baixa'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Divergência'}));
+    await waitFor(()=>expect(refresh).toHaveBeenCalledTimes(1));
+    expect(supabase.rpc).toHaveBeenCalledWith('review_payment_receipt',{_id:'r1',_confirm:false,_reason:'Pagamento não localizado'});
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+  it('pausa leituras ao recolher o painel e volta a ler imediatamente quando aberto',async()=>{
+    vi.useFakeTimers();
+    const {container}=render(<ReceiptReviewPanel title="Histórico" className="" summaryClassName=""/>);
+    const details=container.querySelector('details')!;
+    await act(async()=>{await vi.advanceTimersByTimeAsync(12000);});
+    expect(supabase.from).not.toHaveBeenCalled();
+    details.open=true;
+    fireEvent(details,new Event('toggle'));
+    await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+    details.open=false;
+    fireEvent(details,new Event('toggle'));
+    await act(async()=>{await vi.advanceTimersByTimeAsync(12000);});
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+    details.open=true;
+    fireEvent(details,new Event('toggle'));
+    await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
+    expect(supabase.from).toHaveBeenCalledTimes(2);
   });
 });
