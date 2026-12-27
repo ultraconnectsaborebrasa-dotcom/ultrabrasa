@@ -3118,9 +3118,6 @@ export type Database = {
         Returns: number
       }
       wa_prune_history: { Args: Record<PropertyKey, never>; Returns: undefined }
-      wa_archive_job_review: { Args: { _id: string; _archive: boolean }; Returns: boolean }
-      wa_read_job_reviews: { Args: { _offset?: number; _limit?: number; _archived?: boolean }; Returns: Json }
-      wa_reconcile_job_reviews: { Args: Record<PropertyKey, never>; Returns: number }
       wa_reconcile: { Args: { _id: string }; Returns: undefined }
       wa_record_promotion_choice: {
         Args: { _inbound_id: string; _phone: string }
