@@ -2,6 +2,17 @@ name: Build Ultrabrasa Desktop (Windows)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "electron/**"
+      - "package.json"
+      - "package-lock.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "vite.electron.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/build-desktop.yml"
   push:
     branches:
       - main
@@ -39,7 +50,7 @@ jobs:
       - name: Verificar arquivos de configuração
         shell: pwsh
         run: |
-          $required = @("package.json", "package-lock.json", "vite.electron.config.ts", "electron/main.cjs", "electron/preload.cjs", "electron/icon.ico")
+          $required = @("package.json", "package-lock.json", "vite.electron.config.ts", "electron/main.cjs", "electron/preload.cjs", "electron/icon.ico", "electron/update-policy.cjs", "electron/stage-package.cjs")
           foreach ($file in $required) {
             if (!(Test-Path $file)) { throw "Arquivo obrigatório ausente: $file" }
           }
@@ -47,6 +58,9 @@ jobs:
 
       - name: Instalar dependências do projeto
         run: npm install --no-package-lock --legacy-peer-deps --force --no-audit --no-fund --include=dev --include=optional
+
+      - name: Validar dependências do leitor de códigos
+        run: node -e "require.resolve('@zxing/browser'); require.resolve('@zxing/library'); console.log('Dependências ZXing presentes')"
 
       - name: Validar dependência nativa do Lightning CSS
         shell: pwsh
@@ -60,41 +74,22 @@ jobs:
           npm run build -- --config vite.electron.config.ts --configLoader runner
           if ($LASTEXITCODE -ne 0) { throw "Build web falhou. Consulte as mensagens de erro acima." }
 
-      - name: Incluir logo local no aplicativo
+      - name: Validar build web atual
         shell: pwsh
         run: |
-          @'
-          const fs = require('fs');
-          const path = require('path');
-          const asset = JSON.parse(fs.readFileSync('src/assets/ultraconnect-logo.jpeg.asset.json', 'utf8'));
-          async function prepare() {
-            const response = await fetch(new URL(asset.url, 'https://ultrabrasa.lovable.app'));
-            if (!response.ok || !(response.headers.get('content-type') || '').startsWith('image/')) throw new Error('Não foi possível baixar a logo original.');
-            const destination = path.join('dist/client', asset.url);
-            fs.mkdirSync(path.dirname(destination), { recursive: true });
-            fs.writeFileSync(destination, Buffer.from(await response.arrayBuffer()));
-          }
-          prepare().catch(error => { console.error(error.message); process.exitCode = 1; });
-          '@ | node
-          if ($LASTEXITCODE -ne 0) { throw "Não foi possível incluir a logo local." }
+          if (!(Test-Path ".output/public/index.html")) { throw "Build não gerou .output/public/index.html." }
 
-      - name: Verificar arquivos gerados
+      - name: Preparar somente o aplicativo conectado
         shell: pwsh
         run: |
-          if (!(Test-Path "dist/client/index.html")) {
-            Write-Host "Conteúdo de dist:"
-            if (Test-Path "dist") { Get-ChildItem "dist" -Recurse | Select-Object -First 100 FullName }
-            throw "Build não gerou dist/client/index.html; o empacotamento foi interrompido."
-          }
-          if (!(Test-Path "electron/main.cjs")) { throw "Arquivo electron/main.cjs não encontrado." }
-          if (!(Test-Path "electron/preload.cjs")) { throw "Arquivo electron/preload.cjs não encontrado." }
-          if (!(Test-Path "electron/icon.ico")) { throw "Arquivo electron/icon.ico não encontrado." }
+          node electron/stage-package.cjs "$env:RUNNER_TEMP/ultrabrasa-stage"
+          if ($LASTEXITCODE -ne 0) { throw "Não foi possível preparar o pacote." }
 
       - name: Empacotar aplicativo Windows x64
         shell: pwsh
         run: |
           $electronVersion = node -p "require('electron/package.json').version"
-          npx @electron/packager . Ultrabrasa --platform=win32 --arch=x64 --electron-version=$electronVersion --out="$env:RUNNER_TEMP/ultrabrasa-release" --overwrite --icon=electron/icon.ico --ignore="^/(node_modules|src|public|dist/server|\.git|\.github|android-app)(/|$)" --ignore="^/\.env"
+          npx @electron/packager "$env:RUNNER_TEMP/ultrabrasa-stage" Ultrabrasa --platform=win32 --arch=x64 --electron-version=$electronVersion --out="$env:RUNNER_TEMP/ultrabrasa-release" --overwrite --no-asar --icon=electron/icon.ico
           if ($LASTEXITCODE -ne 0) { throw "Empacotamento do Electron falhou." }
 
       - name: Verificar aplicativo empacotado
@@ -102,8 +97,12 @@ jobs:
         run: |
           $app = "$env:RUNNER_TEMP/ultrabrasa-release/Ultrabrasa-win32-x64"
           if (!(Test-Path "$app/Ultrabrasa.exe")) { throw "Executável Ultrabrasa.exe não foi gerado." }
-          if (!(Test-Path "$app/resources/app/electron/main.cjs")) { throw "Código principal do Electron não foi incluído no pacote." }
-          if (!(Test-Path "$app/resources/app/dist/client/index.html")) { throw "Arquivos web não foram incluídos no pacote." }
+          $native = @("main.cjs", "preload.cjs", "update-policy.cjs", "icon.ico")
+          foreach ($file in $native) {
+            if (!(Test-Path "$app/resources/app/electron/$file")) { throw "Arquivo nativo ausente: $file" }
+          }
+          $unexpected = Get-ChildItem "$app/resources/app" -Force | Where-Object { $_.Name -notin @('electron', 'package.json') }
+          if ($unexpected) { throw "Arquivos inesperados no aplicativo: $($unexpected.Name -join ', ')" }
 
       - name: Criar ZIP portátil
         shell: pwsh
