@@ -9,7 +9,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   rpc: (name:string,args:unknown)=>name==='ultrabrasa_read_pdv_delta_v1'?{abortSignal:(signal:AbortSignal)=>mocks.rpc(name,args,signal)}:mocks.rpc(name,args),
   from: () => ({ select: (columns: string) => {
     mocks.selects.push(columns);
-    return { eq: () => ({ maybeSingle: () => mocks.read(columns) }) };
+    return { eq: () => ({ maybeSingle: () => mocks.read(columns), abortSignal: (signal:AbortSignal) => ({maybeSingle:()=>mocks.read(columns,signal)}) }) };
   } }),
   channel: () => ({ on: (_event: unknown, _filter: unknown, callback: typeof mocks.event) => {
     mocks.event = callback;
@@ -197,6 +197,24 @@ describe('PDV lightweight refresh', () => {
     mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:11}:{...snapshot,revision:11},error:null}));
     mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(8000);
     expect(mocks.selects).toEqual(['revision','data,revision']);stop();
+  });
+  it('times out a stalled revision read and resumes without a manual reload', async () => {
+    const {stop}=await start();
+    const cloud=await import('@/lib/pdv-cloud');const {result,unmount}=renderHook(()=>cloud.useSyncStatus());
+    let signal:AbortSignal|undefined;
+    mocks.read.mockImplementationOnce((_columns:string,s:AbortSignal)=>new Promise((_resolve,reject)=>{signal=s;s.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});}));
+    mocks.read.mockResolvedValue({data:{revision:10},error:null});
+    await act(async()=>{mocks.subscribed?.('SUBSCRIBED');await vi.advanceTimersByTimeAsync(14999);});
+    expect(mocks.selects).toEqual(['revision']);expect(signal?.aborted).toBe(false);
+    await act(async()=>{await vi.advanceTimersByTimeAsync(1);});expect(signal?.aborted).toBe(true);expect(result.current).toBe('offline');
+    await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(mocks.selects).toEqual(['revision','revision']);expect(result.current).toBe('live');
+    stop();unmount();
+  });
+  it('aborts an in-flight full snapshot on exit, preserving the local draft',async()=>{
+    const {stop}=await start();const store=await import('@/lib/pdv-store');const before=store.getState();let signal:AbortSignal|undefined;
+    mocks.read.mockImplementation((columns:string,s:AbortSignal)=>columns==='revision'?Promise.resolve({data:{revision:11},error:null}):new Promise((_resolve,reject)=>{signal=s;s.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});}));
+    await vi.advanceTimersByTimeAsync(3000);expect(mocks.selects).toEqual(['revision','data,revision']);expect(signal?.aborted).toBe(false);
+    stop();await vi.advanceTimersByTimeAsync(60000);expect(signal?.aborted).toBe(true);expect(store.getState()).toBe(before);expect(mocks.selects).toEqual(['revision','data,revision']);
   });
   it('does not overlap slow reads or poll after unmount', async () => {
     const { stop } = await start();
