@@ -1,3 +1,4 @@
+import { whatsappSendOutcome } from './whatsapp-send-outcome';
 // Server-only WhatsApp helpers. Import only inside server handlers.
 import { ATTACHMENT_ACK, isAttachment } from './whatsapp-attachments';
 import { businessSchema, conversationDraftSchema } from './whatsapp-business';
@@ -80,7 +81,7 @@ export async function sendText(db: Admin, phone: string, text: string, extra: { 
     return waId;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const failed = await db.from('whatsapp_messages').update({status:accepted||!msg.startsWith('WhatsApp [')?'unknown':'failed',error:msg,failed_at:new Date().toISOString()}).eq('id',reserved.data.id);
+    const failed = await db.from('whatsapp_messages').update({status:whatsappSendOutcome(e,accepted),error:msg,...(whatsappSendOutcome(e,accepted)==='failed'?{failed_at:new Date().toISOString()}:{})}).eq('id',reserved.data.id).in('status',['sending','accepted','unknown']);
     if(failed.error) console.error('WhatsApp outcome persistence failed');
     throw e;
   }
@@ -134,7 +135,7 @@ export async function sendLocation(db: Admin, phone: string, location: WhatsAppL
     return waId;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const failed = await db.from('whatsapp_messages').update({status:accepted||!msg.startsWith('WhatsApp [')?'unknown':'failed',error:msg,failed_at:new Date().toISOString()}).eq('id',reserved.data.id);
+    const failed = await db.from('whatsapp_messages').update({status:whatsappSendOutcome(e,accepted),error:msg,...(whatsappSendOutcome(e,accepted)==='failed'?{failed_at:new Date().toISOString()}:{})}).eq('id',reserved.data.id).in('status',['sending','accepted','unknown']);
     if(failed.error) console.error('WhatsApp outcome persistence failed');
     throw e;
   }
@@ -288,7 +289,7 @@ export async function sendTemplateMessage(db: Admin, phone: string, template: st
     return waId;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    await db.from('whatsapp_messages').update({status:accepted||!msg.startsWith('WhatsApp [')?'unknown':'failed',error:msg,failed_at:new Date().toISOString()}).eq('id',reserved.data.id);
+    await db.from('whatsapp_messages').update({status:whatsappSendOutcome(e,accepted),error:msg,...(whatsappSendOutcome(e,accepted)==='failed'?{failed_at:new Date().toISOString()}:{})}).eq('id',reserved.data.id).in('status',['sending','accepted','unknown']);
     throw e;
   }
 }

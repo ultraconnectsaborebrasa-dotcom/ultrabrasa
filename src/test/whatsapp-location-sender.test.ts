@@ -11,6 +11,7 @@ function mockDatabase() {
       const q = {
         select: () => q,
         eq: () => q,
+        in: () => q,
         insert: (row: Row) => { inserts.push(row); return q; },
         update: (row: Row) => { updates.push(row); return q; },
         upsert: async () => ({ data: null, error: null }),
@@ -68,6 +69,13 @@ describe('localização nativa da loja', () => {
     expect(updates).toContainEqual({ kind: 'text', body: STORE_LOCATION_MAPS_MESSAGE });
   });
 
+  it('registra HTTP 503 como desconhecido, sem fallback nem reenvio', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response('no healthy upstream', {status:503}));
+    const {db,updates}=mockDatabase();
+    await expect(sendLocation(db,'5573999999999',STORE_LOCATION,{fallbackText:STORE_LOCATION_MAPS_MESSAGE})).rejects.toThrow('WhatsApp [503]');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(updates).toContainEqual(expect.objectContaining({status:'unknown'}));
+  });
   it('não repete o envio em erro de permissão ou em falha ambígua', async () => {
     expect(shouldUseLocationFallback(new Error('WhatsApp [403]: permission denied'))).toBe(false);
     expect(shouldUseLocationFallback(new Error('NetworkError'))).toBe(false);

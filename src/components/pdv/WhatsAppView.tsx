@@ -1,3 +1,4 @@
+import { WhatsAppJobReview } from './WhatsAppJobReview';
 import { WhatsAppFlows } from './WhatsAppFlows';
 import { EditWhatsAppRequest } from './EditWhatsAppRequest';
 import { confirmAction, promptAction } from '@/lib/confirm-action';
@@ -83,7 +84,6 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   const [search, setSearch] = useState('');
   const [waitingOnly, setWaitingOnly] = useState(false);
   const [note, setNote] = useState('');
-  const [jobErrors, setJobErrors] = useState<{ id: string; phone: string; processing_error: string | null; state: string }[]>([]);
   const [notes, setNotes] = useState<{ id: string; body: string; author_name: string | null }[]>([]);
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -170,15 +170,13 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   async function loadRequestMetadata() {
     const seq=++metadataSequence.current;
     const start=storeDayStart();
-    const [rq,rc,jobs]=await Promise.all([
+    const [rq,rc]=await Promise.all([
       supabase.from('whatsapp_order_requests').select('phone,status,order_id').gte('created_at',start),
       supabase.from('payment_receipts').select('phone').eq('state','confirmed').gte('received_at',start),
-      supabase.from('whatsapp_jobs').select('id,phone,processing_error,state').in('state',['failed','unknown']).order('created_at',{ascending:false}).limit(10),
     ]);
     if(seq!==metadataSequence.current)return;
     if(!rq.error)setRecent(previous=>stableRefresh(previous,rq.data));
     if(!rc.error)setPaidPhones(previous=>stableRefresh(previous,rc.data.map(x=>x.phone)));
-    if(!jobs.error)setJobErrors(previous=>stableRefresh(previous,jobs.data));
   }
   async function loadRequests(){await Promise.all([loadPendingRequests(),loadRequestMetadata()]);}
   const checkStatus = () => statusFn().then(setStatus).catch((e: unknown) => setStatus({ connected: false, reason: String(e instanceof Error ? e.message : e) }));
@@ -343,7 +341,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
     {status && !status.connected && <p className="rounded-xl border-l-2 border-l-warning bg-warning/10 p-3 text-sm">O WhatsApp da loja não está conectado. A conexão é feita uma vez pela conta da Meta e fica salva. {status.reason}</p>}
     {isAdmin && showCfg && cfg && <WhatsAppBusinessSettings initial={cfg.business} enabled={cfg.auto_reply_enabled} quick={cfg.quick_replies} onSaved={() => { void loadCfg(); setShowCfg(false); }} />}
 
-    {(requests.length > 0 || jobErrors.length > 0) && <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid gap-3 lg:grid-cols-2">
       {requests.length > 0 && <details open className="rounded-xl border border-warning/30 bg-warning/5 p-3">
         <summary className="cursor-pointer text-sm font-semibold text-warning">Pedidos aguardando aceite · {requests.length}</summary>
         <div className="mt-3 space-y-2">{requests.filter(r => period === 'history' || isStoreToday(r.created_at)).map(r => <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2.5 text-sm">
@@ -352,11 +350,8 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
           <div className="ml-auto flex gap-2"><EditWhatsAppRequest key={r.id + r.quoted_total} id={r.id} request={r.request} whatsappName={convs.find(c => c.phone === r.phone)?.name} onSaved={() => void loadRequests()} /><Button size="sm" disabled={busy} onClick={() => void accept(r.id, true)}>Aceitar e enviar</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void accept(r.id, false)}>Recusar</Button></div>
         </div>)}</div>
       </details>}
-      {jobErrors.length > 0 && <details className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
-        <summary className="cursor-pointer font-semibold text-destructive">Envios que precisam de revisão · {jobErrors.length}</summary>
-        <div className="mt-2 space-y-1">{jobErrors.map(j => <div key={j.id} className="rounded-lg bg-card p-2"><Button variant="ghost" size="sm" onClick={() => openConversation(j.phone)}>+{j.phone}</Button><span className="text-xs text-muted-foreground">{j.state === 'unknown' ? 'Resultado desconhecido; confira antes de reenviar' : j.processing_error}</span></div>)}</div>
-      </details>}
-    </div>}
+      <WhatsAppJobReview onOpenConversation={openConversation} />
+    </div>
 
     <div className="wa-workspace relative flex min-h-[460px] flex-1 overflow-hidden rounded-xl border bg-wa-panel shadow-sm">
       <aside aria-label="Quadro de conversas" className="wa-conversations flex min-h-0 w-full min-w-0 flex-1 flex-col">

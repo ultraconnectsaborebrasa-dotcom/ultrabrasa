@@ -240,8 +240,10 @@ export async function processJobs(db:Admin,limit=2){
     }
     // Receive attachments even when automatic replies are paused. Sending stays gated separately.
     const claimed=check(await db.rpc('wa_claim_job'));const j=claimed?.[0];if(!j)return;
+    let payloadValidated=false;
     try{
       const p=jobPayload.parse(j.payload);
+      payloadValidated=true;
       const serviceReturn=isServiceReturnJob(j.dedup_key);
       if(serviceReturn&&(!p.automatic||!p.serviceReturnId||j.dedup_key!==`service-return:${p.serviceReturnId}`||check(await db.rpc('wa_service_return_allowed',{_id:p.serviceReturnId}))!==true)){
         checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
@@ -355,7 +357,7 @@ export async function processJobs(db:Admin,limit=2){
           continue;
         }
         const pre=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id,status').eq('reply_to',j.id).maybeSingle());
-        if(pre?.wa_message_id){checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
+        if(pre?.wa_message_id&&['accepted','sent','delivered','read','played'].includes(pre.status)){checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
         if(pre)throw new Error('Envio anterior requer revisão');
         let providerId:string|undefined;
         if(j.kind==='text'){
@@ -445,8 +447,9 @@ export async function processJobs(db:Admin,limit=2){
       }
       checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',completed_at:new Date().toISOString(),lease_until:null}).eq('id',j.id));
     }catch(e){
-      const reason=e instanceof Error?e.message:String(e);
-      const ambiguous=!['interpret','receipt'].includes(j.kind)||e instanceof GatewayError&&(e.outcome==='unknown'||['NetworkError','TimeoutError'].includes(e.name));
+      const detail=e instanceof Error?e.message:String(e);
+      const reason=payloadValidated?detail:'Validação interna antes do envio: '+detail;
+      const ambiguous=payloadValidated&&(!['interpret','receipt'].includes(j.kind)||e instanceof GatewayError&&(e.outcome==='unknown'||['NetworkError','TimeoutError'].includes(e.name)));
       checkEmpty(await db.from('whatsapp_jobs').update({state:ambiguous?'unknown':'failed',processing_error:reason.slice(0,1000),lease_until:null}).eq('id',j.id));
       // A recusa de moeda do provedor fica registrada no envio, mas não pausa o robô nem a conversa.
       if(j.kind!=='receipt'&&!/\b131042\b/.test(reason))await handoff(db,j.phone,reason);

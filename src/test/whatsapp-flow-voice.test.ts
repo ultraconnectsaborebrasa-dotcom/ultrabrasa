@@ -11,7 +11,7 @@ function fixture() {
       const query = {
         insert: (data: Record<string, unknown>) => { writes.push(data); return query; },
         update: (data: Record<string, unknown>) => { writes.push(data); return query; },
-        select: () => query, eq: () => query,
+        select: () => query, eq: () => query, in: () => query,
         single: async () => ({ data: { id: 'outbound-1' }, error: null }),
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
       };
