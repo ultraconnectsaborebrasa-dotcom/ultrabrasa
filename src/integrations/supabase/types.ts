@@ -1901,6 +1901,33 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_job_reviews: {
+        Row: {
+          job_id: string
+          reviewed_at: string
+          reviewed_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          job_id: string
+          reviewed_at?: string
+          reviewed_by: string
+        }
+        Update: {
+          job_id?: string
+          reviewed_at?: string
+          reviewed_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_job_reviews_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: true
+            referencedRelation: "whatsapp_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_jobs: {
         Row: {
           attempts: number
@@ -3019,6 +3046,10 @@ export type Database = {
         Args: { _at: string; _errors: Json; _id: string; _status: string }
         Returns: boolean
       }
+      wa_archive_job_review: {
+        Args: { _archive: boolean; _id: string }
+        Returns: boolean
+      }
       wa_auto_accept_request: { Args: { _id: string }; Returns: Json }
       wa_can_restart_shift: {
         Args: {
@@ -3118,7 +3149,15 @@ export type Database = {
         Returns: number
       }
       wa_prune_history: { Args: Record<PropertyKey, never>; Returns: undefined }
+      wa_read_job_reviews: {
+        Args: { _archived?: boolean; _limit?: number; _offset?: number }
+        Returns: Json
+      }
       wa_reconcile: { Args: { _id: string }; Returns: undefined }
+      wa_reconcile_job_reviews: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       wa_record_promotion_choice: {
         Args: { _inbound_id: string; _phone: string }
         Returns: boolean
