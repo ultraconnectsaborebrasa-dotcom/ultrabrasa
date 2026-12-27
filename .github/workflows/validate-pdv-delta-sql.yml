@@ -1,0 +1,31 @@
+name: Validar SQL incremental PDV
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/pdv-delta-rpc.sql'
+      - 'src/test/pdv-delta-*.sql'
+      - '.github/workflows/validate-pdv-delta-sql.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: SQL fixture, RPC and assertions
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          cat src/test/pdv-delta-fixture.sql docs/pdv-delta-rpc.sql src/test/pdv-delta-assertions.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1
