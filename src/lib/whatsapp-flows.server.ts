@@ -1,3 +1,4 @@
+import { whatsappSendOutcome } from './whatsapp-send-outcome';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { flowSchema, flowMaySend, nextFlowDue, flowKeywordMatches, type FlowStep } from './whatsapp-flows';
@@ -41,7 +42,7 @@ export async function sendMedia(db:DB,phone:string,step:FlowStep,key:string,acto
     return id as string;
   } catch(e) {
     const error=e instanceof Error?e.message:'Falha de envio';
-    checked(await db.from('whatsapp_messages').update({status:accepted||!error.startsWith('WhatsApp [')?'unknown':'failed',error}).eq('id',reserved.id));throw e;
+    checked(await db.from('whatsapp_messages').update({status:whatsappSendOutcome(e,accepted),error}).eq('id',reserved.id).in('status',['sending','accepted','unknown']));throw e;
   }
 }
 export async function processFlowRuns(db:DB,limit=2) {

@@ -1,0 +1,34 @@
+name: Validar revisão WhatsApp SQL
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'drizzle/migrations/0218_whatsapp_job_review.sql'
+      - 'src/test/whatsapp-job-review-*.sql'
+      - '.github/workflows/validate-whatsapp-review-sql.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fixture, migration and assertions (no provider)
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          {
+            cat src/test/whatsapp-job-review-fixture.sql
+            sed -n '/^CREATE OR REPLACE FUNCTION public.wa_apply_status/,/^GRANT EXECUTE ON FUNCTION public.wa_reconcile/p' drizzle/migrations/0026_whatsapp_inbox.sql
+            cat drizzle/migrations/0218_whatsapp_job_review.sql src/test/whatsapp-job-review-assertions.sql
+          } | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1
