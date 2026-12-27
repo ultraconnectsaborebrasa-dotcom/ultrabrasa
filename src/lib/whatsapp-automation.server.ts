@@ -11,7 +11,7 @@ import { personalizeRobotMessage } from './whatsapp-personalization';
 import { isOrderConfirmationJob, canSendOrderConfirmation, canSendPdvOrderConfirmation, orderConfirmedMessage } from './whatsapp-confirmation';
 import { pixPaymentMessage } from './whatsapp-payment';
 import { isStockExhaustedJob } from './whatsapp-stock-exhausted';
-import { SERVICE_RETURN_MESSAGE, isServiceReturnJob } from './whatsapp-service-return';
+import { isServiceReturnJob, serviceReturnMessage } from './whatsapp-service-return';
 import { nativeText, nativeKeyword, nativeKeywordReply, stockRobotMessage } from './whatsapp-native-flows';
 import { isMarmitaPriceQuestion, marmitaPriceMessage } from './whatsapp-rulebot';
 import { NIGHT_MENU_MESSAGE, NIGHT_REMINDER_MESSAGE, NIGHT_REMINDER_DELAY_MS, isNightOpeningJob, isNightReminderJob, personalizeNightMessage } from './whatsapp-rulebot';
@@ -19,7 +19,7 @@ import { brazilPhoneAlias, confirmedThisTurn } from './whatsapp-confirmed-turn.s
 export { brazilPhoneAlias } from './whatsapp-confirmed-turn.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
 type Job = {id:string;phone:string;kind:string;payload:unknown};
-const jobPayload=z.object({stockMedia:z.boolean().optional(),text:z.string().max(4000).optional(),serviceReturnId:z.string().uuid().optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().nullish().transform(value=>value??false),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
+const jobPayload=z.object({stockMedia:z.boolean().optional(),text:z.string().max(4000).optional(),serviceReturnId:z.string().uuid().optional(),shift:z.enum(['morning','evening']).optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().nullish().transform(value=>value??false),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
 const check = <T>(r:{data:T;error:{message:string}|null}):NonNullable<T> => {if(r.error) throw new Error(r.error.message);if(r.data===null||r.data===undefined)throw new Error('Dados não encontrados');return r.data;};
 const checkEmpty = <T>(r:{data:T;error:{message:string}|null}):T => {if(r.error)throw new Error(r.error.message);return r.data;};
 /** Uses the existing managed recovery schedule; never broadcasts to the contact directory. */
@@ -361,7 +361,7 @@ export async function processJobs(db:Admin,limit=2){
         if(pre)throw new Error('Envio anterior requer revisão');
         let providerId:string|undefined;
         if(j.kind==='text'){
-          let text=serviceReturn?SERVICE_RETURN_MESSAGE:confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
+          let text=serviceReturn?serviceReturnMessage(p.shift):confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
           if(p.automatic&&!serviceReturn&&!confirmation)text=nativeText(business.robotMessages,text);
           if(p.automatic&&(isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)||text.includes('{{primeiro_nome}}')))text=personalizeNightMessage(text,c.name);
           if(p.automatic&&isStockExhaustedJob(j.dedup_key))text=p.stockMedia?`[${stockRobotMessage(business.robotMessages).media?.kind??'arquivo'}]`:stockRobotMessage(business.robotMessages).text;
