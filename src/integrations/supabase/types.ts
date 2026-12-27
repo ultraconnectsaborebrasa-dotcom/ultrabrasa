@@ -2966,6 +2966,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      ultrabrasa_read_pdv_delta_v1: {
+        Args: { p_base_revision: number; p_inventory: Json }
+        Returns: Json
+      }
       ultrabrasa_read_recovery_work_v1: {
         Args: Record<PropertyKey, never>
         Returns: Json
