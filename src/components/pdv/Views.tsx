@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { printOrder } from '@/services/thermalPrinter';
 import { supabase } from '@/integrations/supabase/client';
 import { ReceiptReview } from './ReceiptReview';
+import { EMPTY_RECEIPTS, usePendingOrderReceipts } from '@/lib/pending-order-receipts';
 import { DeliveryDeparture } from './DeliveryDeparture';
 import { CancelOrderButton } from './CancelOrderButton';
 import { ManualPaymentDialog } from './ManualPaymentDialog';
@@ -50,6 +51,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
   const paidClaims = useCustomerPaidClaims(admin);
   // Comanda paga sai daqui; a etapa de cozinha/entrega continua nas telas próprias.
   const open = orders.filter((o) => o.status !== 'cancelado' && o.status !== 'pago' && o.status !== 'entrega' && o.paymentStatus !== 'pago' && totals(o,settings.serviceFeePct).total-paid(o)>0.004);
+  const pendingReceipts=usePendingOrderReceipts(open.map(o=>o.id));
   const visible=open.filter(o=>`${o.number} ${o.customer} ${tableLabel(o)}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
@@ -57,6 +59,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
       <Header title="Pagamentos pendentes" sub={`${open.length} pedidos · ${brl(open.reduce((sum,o)=>sum+Math.max(0,totals(o,settings.serviceFeePct).total-paid(o)),0))} a receber`} />
       <input aria-label="Buscar pagamento" className="field w-full sm:max-w-sm" placeholder="Pedido, cliente ou mesa" value={search} onChange={e=>setSearch(e.target.value)}/>
       {!visible.length && <Empty text="Nenhum pagamento pendente neste filtro." />}
+      {pendingReceipts.isError&&<p role="status" className="text-sm text-warning">Não foi possível atualizar os comprovantes. <Button size="sm" variant="outline" onClick={()=>void pendingReceipts.refresh()}>Tentar novamente</Button></p>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {visible.map((o) => {
           const t = totals(o, settings.serviceFeePct).total;
@@ -68,7 +71,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
               </div>
               <OrderAttentionBadges createdAt={o.createdAt ?? null} note={o.note} items={o.items} className="mt-3" />
               <div className="mt-3"><OrderContactInfo type={o.type} phone={o.customerPhone} address={o.delivery?.address} claimedAt={paidClaims.get(o.id)} /></div>
-              <ReceiptReview orderId={o.id} viewOnly/>
+              <ReceiptReview orderId={o.id} viewOnly shared={{rows:pendingReceipts.byOrder?.get(o.id)??EMPTY_RECEIPTS,refresh:pendingReceipts.refresh}}/>
               <ul className="my-3 space-y-0.5 text-sm">{o.items.map((i) => <li key={i.uid} className="flex justify-between"><span>{i.qty}× {i.name}</span><span className="font-mono text-muted-foreground">{brl(i.qty * i.price)}</span></li>)}</ul>
               <div className="flex justify-end border-t pt-3">
                 <span className="font-display text-xl font-bold">{brl(Math.max(0,t-paid(o)))}</span>
