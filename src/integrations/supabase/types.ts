@@ -2962,10 +2962,6 @@ export type Database = {
         Args: { delivery_id: string; new_courier_id: string }
         Returns: string
       }
-      ultrabrasa_read_pdv_delta_v1: {
-        Args: { p_base_revision: number; p_inventory: Json }
-        Returns: Json
-      }
       ultrabrasa_read_operational_health_v1: {
         Args: Record<PropertyKey, never>
         Returns: Json
