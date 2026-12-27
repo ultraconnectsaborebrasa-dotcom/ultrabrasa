@@ -7,6 +7,9 @@ import { startVisiblePolling } from '@/lib/visible-polling';
 import { stableRefresh } from '@/lib/stable-refresh';
 import { confirmAction } from '@/lib/confirm-action';
 
+// Temporário: estas funções ainda não constam nos tipos gerados até a migração 0218 ser aplicada.
+type UntypedRpc = (...a: [string] | [string, Record<string, unknown>]) => PromiseLike<{ data: unknown; error: Error | null }>;
+const untypedRpc: UntypedRpc = (...a) => (supabase.rpc as unknown as UntypedRpc).apply(supabase, a);
 const pageSize = 10;
 const schema = z.object({
   total: z.number().int().nonnegative(),
@@ -45,7 +48,7 @@ export function WhatsAppJobReview({onOpenConversation}:{onOpenConversation:(phon
   const visible=scope===loadedScope;
   const refresh=useCallback(async()=>{
     const seq=++sequence.current;
-    const result=await supabase.rpc('wa_read_job_reviews',{_offset:page*pageSize,_limit:expanded?pageSize:0,_archived:archived});
+    const result=await untypedRpc('wa_read_job_reviews',{_offset:page*pageSize,_limit:expanded?pageSize:0,_archived:archived});
     const parsed=schema.safeParse(result.data);
     if(seq!==sequence.current)return;
     if(result.error||!parsed.success){setError(true);return;}
@@ -68,14 +71,14 @@ export function WhatsAppJobReview({onOpenConversation}:{onOpenConversation:(phon
   async function review(id:string){
     if(busyRef.current||!await confirmAction(archived?'Reabrir este registro para revisão? Nenhuma mensagem será enviada.':'Arquivar este registro como revisado? Isso não confirma a entrega nem reenvia a mensagem.'))return;
     await run(async()=>{
-      const r=await supabase.rpc('wa_archive_job_review',{_id:id,_archive:!archived});
+      const r=await untypedRpc('wa_archive_job_review',{_id:id,_archive:!archived});
       if(r.error||!r.data)throw new Error('Registro indisponível');
       toast.success(archived?'Revisão reaberta':'Registro arquivado sem reenvio');
     });
   }
   async function reconcile(){
     await run(async()=>{
-      const r=await supabase.rpc('wa_reconcile_job_reviews');
+      const r=await untypedRpc('wa_reconcile_job_reviews');
       if(r.error)throw r.error;
       toast.success(r.data ? `${r.data} identificadores conferidos com eventos já recebidos. Nenhum reenvio.`:'Nenhum evento vinculável para conciliar.');
     });
