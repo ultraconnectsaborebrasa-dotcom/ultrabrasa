@@ -15,7 +15,7 @@ function isOrder(v: unknown): v is Order {
 }
 
 /**
- * Experimental transport decoder. No network calls or production integration.
+ * Transport decoder: no network calls or writes.
  * null means discard the delta and request the canonical full snapshot.
  * Only a confirmed immutable base snapshot may be passed by the caller.
  */
@@ -48,4 +48,33 @@ export function applyPdvDelta(base: State, baseRevision: number, input: unknown)
       || typeof shared['nextNumber'] !== 'number' || !Number.isFinite(shared['nextNumber'])) return null;
   const merged = mergeSnapshot(base, { data: {...shared, orders}, revision: input['revision'] }, baseRevision);
   return merged ? {state: merged, revision: input['revision']} : null;
+}
+
+export type PdvInventory = [string,string][];
+export type PdvDeltaBaseline = {state:State;revision:number;inventory:PdvInventory};
+function inventory(v:unknown, expectedIds:string[]):v is PdvInventory {
+  return Array.isArray(v) && v.length===expectedIds.length && v.length<=5000 &&
+    v.every((pair,i)=>Array.isArray(pair)&&pair.length===2&&pair[0]===expectedIds[i]&&
+      typeof pair[1]==='string'&&/^[0-9a-f]{64}$/.test(pair[1])) &&
+    new Set(expectedIds).size===expectedIds.length;
+}
+/** A complete RPC response is accepted only if its inventory matches the reconstructed order sequence. */
+export function decodePdvSyncResponse(current:State, base:PdvDeltaBaseline|null, minimumRevision:number, input:unknown):PdvDeltaBaseline|null {
+  if (!record(input)||!revision(input['revision'])||input['revision']<minimumRevision) return null;
+  const rev=input['revision'];
+  if(input['kind']==='full'){
+    if(!record(input['data'])||'draft' in input['data'])return null;
+    const state=mergeSnapshot(current,{data:input['data'],revision:rev},rev-1);
+    if(!state||!state.orders.every(isOrder)||!inventory(input['inventory'],state.orders.map(o=>o.id)))return null;
+    return {state,revision:rev,inventory:input['inventory']};
+  }
+  if(input['kind']!=='delta'||!base||!inventory(base.inventory,base.state.orders.map(o=>o.id)))return null;
+  const result=applyPdvDelta(base.state,base.revision,input);
+  if(!result||!Array.isArray(input['upserts'])||!input['upserts'].every(isOrder)
+    ||!inventory(input['updatedHashes'],input['upserts'].map(o=>o.id)))return null;
+  const hashes=new Map<string,string>(base.inventory);
+  for(const [key,hash] of input['updatedHashes'])hashes.set(key,hash);
+  const next:PdvInventory=[];
+  for(const order of result.state.orders){const hash=hashes.get(order.id);if(!hash)return null;next.push([order.id,hash]);}
+  return {state:{...result.state,draft:current.draft},revision:rev,inventory:next};
 }

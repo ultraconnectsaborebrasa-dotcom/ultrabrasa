@@ -3,6 +3,7 @@ import {useServerFn} from '@tanstack/react-start';
 import {Activity,AlertTriangle,Database,RefreshCw,Wifi,Workflow,Truck,ReceiptText} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {useSyncStatus} from '@/lib/pdv-cloud';
+import {pdvDeltaEnabled,setPdvDeltaEnabled} from '@/lib/pdv-delta-preference';
 import {getOperationalHealth} from '@/lib/operational-health.functions';
 import type {HealthResult,OperationalHealth} from '@/lib/operational-health';
 
@@ -69,6 +70,9 @@ function Snapshot({health}:{health:OperationalHealth}){
 export function SystemHealthPanel(){
   const read=useServerFn(getOperationalHealth);
   const sync=useSyncStatus();
+  const [delta,setDelta]=useState(false),[deltaError,setDeltaError]=useState(false);
+  useEffect(()=>setDelta(pdvDeltaEnabled()),[]);
+  function toggleDelta(){const next=!delta;const ok=setPdvDeltaEnabled(next);setDelta(pdvDeltaEnabled());setDeltaError(!ok);}
   const [result,setResult]=useState<HealthResult|null>(null),[loading,setLoading]=useState(false);
   const [failed,setFailed]=useState(false);
   const flight=useRef(false),active=useRef(true);
@@ -89,6 +93,11 @@ export function SystemHealthPanel(){
       <div className="flex items-center gap-2"><Wifi size={18} className={sync==='live'?'text-success':'text-warning'}/> <span>Este computador: <b>{sync==='live'?'conectado':sync==='offline'?'sem conexão':'reconectando'}</b></span></div>
       <span className="text-xs text-muted-foreground">{result?.status==='ok'? `Diagnóstico em ${date(result.health.checked_at)}`:'Diagnóstico ainda não disponível'}</span>
     </div>
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3" aria-label="Sincronização incremental experimental">
+      <div><h3 className="text-sm font-semibold">Sincronização incremental (teste)</h3><p className="mt-1 text-xs text-muted-foreground">Somente neste navegador. Se a nova leitura falhar, a sincronização completa continua automaticamente. Não muda salvamentos.</p>
+      {deltaError&&<p role="alert" className="text-xs text-warning">Não foi possível alterar a preferência local.</p>}</div>
+      <Button variant="outline" aria-pressed={delta} onClick={toggleDelta}>{delta?'Desativar teste':'Ativar teste neste navegador'}</Button>
+    </section>
     {failed&&<p role="alert" className="rounded-xl border border-warning p-3 text-sm text-warning"><AlertTriangle className="mr-2 inline" size={16}/>Não foi possível atualizar. {result?.status==='ok'?'Exibindo a última leitura.':'Tente novamente.'}</p>}
     {result?.status==='ok'?<Snapshot health={result.health}/>:result?.status==='not_configured'?<p role="status" className="rounded-xl border bg-card p-4 text-sm">A configuração de diagnóstico do banco ainda não foi instalada. O sistema continua operando normalmente.</p>:result?.status==='unavailable'?<p role="status" className="rounded-xl border bg-card p-4 text-sm">Diagnóstico indisponível. Nenhum dado foi alterado.</p>:loading?<p role="status" className="text-sm text-muted-foreground">Consultando indicadores…</p>:null}
   </div>;

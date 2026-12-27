@@ -4,7 +4,7 @@ import { useEffect,useRef,useState,type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { openCloud,saveCloud,watchCloud } from '@/lib/pdv-cloud';
+import { openCloud,saveCloud,watchCloud,invalidatePdvDelta } from '@/lib/pdv-cloud';
 import { configurePersistence,hydrate,emptyDraft,replaceState,getState } from '@/lib/pdv-store';
 import { toast } from 'sonner';
 import { useNavigate } from '@tanstack/react-router';
@@ -35,7 +35,7 @@ export function AccountGate({children}:{children:(admin:boolean,name:string,sign
  useEffect(()=>{void load();return()=>configurePersistence(null);},[]);
  useEffect(()=>{if(!access?.admin)return;return watchCloud();},[access]);
  useEffect(()=>{if(access)return;const retry=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void load();};window.addEventListener('online',retry);window.addEventListener('focus',retry);document.addEventListener('visibilitychange',retry);return()=>{window.removeEventListener('online',retry);window.removeEventListener('focus',retry);document.removeEventListener('visibilitychange',retry);};},[access]);
- async function signOut(){resetDistrictCatalog();configurePersistence(null);setAccess(null);await query.cancelQueries();query.clear();replaceState({...getState(),draft:emptyDraft(),orders:[],products:[]});await supabase.auth.signOut();await navigate({to:'/auth',replace:true});}
+ async function signOut(){invalidatePdvDelta();resetDistrictCatalog();configurePersistence(null);setAccess(null);await query.cancelQueries();query.clear();replaceState({...getState(),draft:emptyDraft(),orders:[],products:[]});await supabase.auth.signOut();await navigate({to:'/auth',replace:true});}
  if(busy)return <div className="grid min-h-screen place-items-center text-muted-foreground">Carregando seu PDV…</div>;
  if(!access)return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6 py-8"><Brand large/><div className="text-center"><h1 className="font-display text-3xl font-bold">Ultraconnect</h1><p className="mt-1 text-sm text-muted-foreground">Sabor e Brasa</p></div><p role="alert" className="my-3 text-center text-sm text-muted-foreground">{error}</p><Button className="h-11" onClick={()=>navigate({to:'/auth'})}>Entrar na conta</Button><Button variant="outline" onClick={()=>void load()}>Verificar acesso</Button><Button variant="ghost" onClick={()=>void signOut()}>Sair</Button></main>;
  return access.admin?<>{children(true,access.name,signOut)}</>:access.cashier?<CashierSessionGate signOut={signOut}>{exit=><CashierDesk name={access.name} signOut={exit}/>}</CashierSessionGate>:access.courier?<CourierDesk name={access.name} signOut={signOut}/>:<OperatorDesk name={access.name} signOut={signOut}/>;

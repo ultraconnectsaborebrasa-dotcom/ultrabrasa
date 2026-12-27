@@ -7,8 +7,13 @@ import { toast } from 'sonner';
 import { printOrder, printerPreferences } from '@/services/thermalPrinter';
 import { startAdaptivePolling } from './adaptive-polling';
 import { loadOrderAlerts } from './order-alerts';
+import { decodePdvSyncResponse, type PdvDeltaBaseline } from './pdv-delta';
+import { pdvDeltaEnabled } from './pdv-delta-preference';
 export { useOrderAlerts, toggleOrderAlerts } from './order-alerts';
 let revision=0;
+// Invalidates any in-flight experimental read when the authoritative state or session changes.
+let deltaGeneration=0;
+export function invalidatePdvDelta(){deltaGeneration++;}
 let tail: Promise<void> = Promise.resolve();
 type SyncStatus = 'connecting'|'live'|'offline';
 let status:SyncStatus='connecting';
@@ -18,13 +23,17 @@ export function useSyncStatus(){return useSyncExternalStore(l=>{statusListeners.
 export function watchCloud(){
  loadOrderAlerts();
  let active=true;let pending:SharedSnapshot|null=null;let realtime=false;
- function receive(snapshot:SharedSnapshot){
+ let baseline:PdvDeltaBaseline|null=null,baselineGeneration=-1,deltaRetryAt=0;
+ let inFlightAbort:AbortController|null=null;
+ function receive(snapshot:SharedSnapshot,nextBaseline:PdvDeltaBaseline|null=null){
   if(!active)return;
   const current=getState();const merged=mergeSnapshot(current,snapshot,revision);if(!merged)return;
   if(isSaving()){if(!pending||pending.revision<snapshot.revision)pending=snapshot;return;}
   const kitchenIds=new Set(current.orders.filter(o=>o.status==='cozinha').map(o=>o.id));
   const incoming=merged.orders.filter(o=>o.status==='cozinha'&&!kitchenIds.has(o.id));
-  revision=snapshot.revision;replaceState(merged);
+  revision=snapshot.revision;invalidatePdvDelta();
+  baseline=nextBaseline;baselineGeneration=deltaGeneration;
+  replaceState(merged);
   if(printerPreferences.autoPrintEnabled)incoming.forEach(o=>{void printOrder(o,merged.settings.serviceFeePct,{target:'kitchen'}).catch((error:unknown)=>{const detail=error instanceof Error?error.message:'verifique a conexão e a impressora selecionada';toast.error(`Comanda #${o.number} recebida, mas não foi possível imprimir: ${detail}`);});});
  }
  async function refresh():Promise<boolean>{
@@ -35,6 +44,29 @@ export function watchCloud(){
    if(probe.error||!probe.data){setStatus('offline');return false;}
    const known=Math.max(revision,pending?.revision??0);
    if(probe.data.revision<=known){setStatus(realtime?'live':'connecting');return true;}
+   // Opt-in pilot only. Existing direct reads and realtime handling remain the fallback.
+   if(!pdvDeltaEnabled()){baseline=null;deltaRetryAt=0;}
+   else if(!isSaving()&&Date.now()>=deltaRetryAt){
+    const generation=deltaGeneration;
+    const base=baselineGeneration===generation&&baseline?.revision===revision?baseline:null;
+    const abort=new AbortController();inFlightAbort=abort;const timeout=setTimeout(()=>abort.abort(),8000);
+    try{
+     const {data:wire,error:rpcError}=await supabase.rpc('ultrabrasa_read_pdv_delta_v1',{
+      p_base_revision:base?.revision??0,p_inventory:base?.inventory??[],
+     }).abortSignal(abort.signal);
+     if(!active)return false;
+     if(generation!==deltaGeneration||isSaving())return true;
+     if(!rpcError&&pdvDeltaEnabled()){
+      const decoded=decodePdvSyncResponse(getState(),base,probe.data.revision,wire);
+      if(decoded&&decoded.revision>revision){
+       receive({data:decoded.state,revision:decoded.revision},decoded);
+       setStatus(realtime?'live':'connecting');return true;
+      }
+     }
+    }catch{if(!active)return false;if(generation!==deltaGeneration||isSaving())return true;}finally{clearTimeout(timeout);if(inFlightAbort===abort)inFlightAbort=null;}
+    // Missing RPC, invalid payload, or connectivity issue: stop probing for five minutes.
+    baseline=null;deltaRetryAt=Date.now()+300000;
+   }
    const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
    if(!active)return false;
    if(error||!data){setStatus('offline');return false;}
@@ -56,7 +88,7 @@ export function watchCloud(){
  }).subscribe(s=>{if(!active)return;if(s==='SUBSCRIBED'){realtime=true;setStatus('connecting');poll.wake();}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){realtime=false;setStatus('offline');poll.wake();}});
  const online=()=>{setStatus('connecting');poll.wake();};const offline=()=>{realtime=false;setStatus('offline');};const focus=()=>{if(document.visibilityState==='visible')poll.wake();};
  window.addEventListener('online',online);window.addEventListener('offline',offline);document.addEventListener('visibilitychange',focus);
- return()=>{active=false;poll.stop();unsubscribe();void supabase.removeChannel(channel);window.removeEventListener('online',online);window.removeEventListener('offline',offline);document.removeEventListener('visibilitychange',focus);setStatus('connecting');};
+ return()=>{active=false;inFlightAbort?.abort();baseline=null;invalidatePdvDelta();poll.stop();unsubscribe();void supabase.removeChannel(channel);window.removeEventListener('online',online);window.removeEventListener('offline',offline);document.removeEventListener('visibilitychange',focus);setStatus('connecting');};
 }
 // Manual refreshes run only after the authenticated PDV has loaded its initial snapshot.
 // A matching revision means the full shared state is already present in memory.
@@ -67,19 +99,21 @@ export async function refreshCloud() {
  await openCloud();
 }
 export async function openCloud() {
+ invalidatePdvDelta();
  const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
  if(error)throw error;
  if(data&&data.revision<revision)return;
- revision=data?.revision??0;
+ revision=data?.revision??0;invalidatePdvDelta();
  if(data) replaceState({...data.data as unknown as State,draft:getState().draft});
  else await saveCloud(getState());
 }
 export function saveCloud(state:State) {
+ invalidatePdvDelta();
  const payload = JSON.parse(JSON.stringify({...state,draft:undefined})) as Json;
  const task=tail.then(async()=>{
   const {data,error}=await supabase.rpc('save_pdv_state',{payload,expected_revision:revision});
   if(error)throw error;
-  revision=data.revision;
+  revision=data.revision;invalidatePdvDelta();
   replaceState({...data.data as unknown as State,draft:getState().draft});
  });
  tail=task.catch(()=>{}); return task;

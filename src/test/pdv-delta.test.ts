@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPdvDelta } from '@/lib/pdv-delta';
+import { applyPdvDelta, decodePdvSyncResponse } from '@/lib/pdv-delta';
 import type { Order, State } from '@/lib/pdv-store';
 
 const order = (id: string, status: Order['status']='cozinha'): Order => ({
@@ -41,5 +41,24 @@ describe('experimental PDV delta decoder',()=>{
  });
  it('supports changing shared state with no order changes',()=>{
   expect(applyPdvDelta(base,4,{...change,orderIds:['a','b'],upserts:[],shared:{...shared,nextNumber:9}})?.state).toEqual({...base,nextNumber:9});
+ });
+});
+
+describe('RPC inventory validation',()=>{
+ const h='a'.repeat(64),h2='b'.repeat(64);
+ it('validates the full snapshot and rejects foreign order inventory or a stale revision',()=>{
+  const wire={kind:'full',revision:4,data:{...shared,orders:[a,b]},inventory:[['a',h],['b',h]]};
+  expect(decodePdvSyncResponse(base,null,4,wire)?.state).toEqual(base);
+  expect(decodePdvSyncResponse(base,null,5,wire)).toBeNull();
+  expect(decodePdvSyncResponse(base,null,4,{...wire,inventory:[['b',h],['a',h]]})).toBeNull();
+  expect(decodePdvSyncResponse(base,null,4,{...wire,inventory:[['a','bad'],['b',h]]})).toBeNull();
+ });
+ it('rebuilds next inventory from changed hashes and the previous confirmed baseline',()=>{
+  const baseline={state:base,revision:4,inventory:[['a',h],['b',h]] as [string,string][]};
+  const wire={...change,kind:'delta',updatedHashes:[['b',h2],['c',h2]]};
+  expect(decodePdvSyncResponse(base,baseline,6,wire)?.inventory).toEqual([['b',h2],['a',h],['c',h2]]);
+  expect(decodePdvSyncResponse(base,baseline,6,{...wire,updatedHashes:[['b',h2]]})).toBeNull();
+  expect(decodePdvSyncResponse(base,baseline,6,{...wire,updatedHashes:[['a',h2],['c',h2]]})).toBeNull();
+  expect(decodePdvSyncResponse(base,null,6,wire)).toBeNull();
  });
 });

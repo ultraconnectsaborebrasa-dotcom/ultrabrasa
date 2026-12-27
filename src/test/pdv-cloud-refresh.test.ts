@@ -2,10 +2,11 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
-  read: vi.fn(), selects: [] as string[], subscribed: undefined as ((s: string) => void) | undefined,
+  read: vi.fn(), rpc:vi.fn(), selects: [] as string[], subscribed: undefined as ((s: string) => void) | undefined,
   event: undefined as ((p: { new: unknown }) => void) | undefined,
 }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
+  rpc: (name:string,args:unknown)=>name==='ultrabrasa_read_pdv_delta_v1'?{abortSignal:(signal:AbortSignal)=>mocks.rpc(name,args,signal)}:mocks.rpc(name,args),
   from: () => ({ select: (columns: string) => {
     mocks.selects.push(columns);
     return { eq: () => ({ maybeSingle: () => mocks.read(columns) }) };
@@ -20,8 +21,8 @@ vi.mock('@/lib/order-alerts', () => ({ loadOrderAlerts: vi.fn() }));
 vi.mock('@/services/thermalPrinter', () => ({ printOrder: vi.fn(), printerPreferences: { autoPrintEnabled: false } }));
 
 describe('PDV lightweight refresh', () => {
-  beforeEach(() => { vi.resetModules(); vi.useFakeTimers(); mocks.selects = []; mocks.read.mockReset(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => { vi.resetModules(); vi.useFakeTimers(); mocks.selects = []; mocks.read.mockReset(); mocks.rpc.mockReset(); window.localStorage.removeItem('ultrabrasa-pdv-delta-v1'); });
+  afterEach(() => { window.localStorage.removeItem('ultrabrasa-pdv-delta-v1'); vi.useRealTimers(); });
   async function start() {
     const store = await import('@/lib/pdv-store');
     const snapshot = { data: store.getState(), revision: 10 };
@@ -119,6 +120,83 @@ describe('PDV lightweight refresh', () => {
     expect(mocks.selects).toEqual(['revision','data,revision']);
     const store=await import('@/lib/pdv-store');expect(store.getState().nextNumber).toBe(12346);
     stop();
+  });
+  it('uses legacy reads by default, without any delta RPC',async()=>{
+    const {stop,snapshot}=await start();
+    mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:11}:{...snapshot,revision:11},error:null}));
+    mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.rpc).not.toHaveBeenCalled();expect(mocks.selects).toEqual(['revision','data,revision']);
+    stop();
+  });
+  it('bootstraps an inventory then applies a delta without loading complete history',async()=>{
+    const {stop,snapshot}=await start();
+    const {setPdvDeltaEnabled}=await import('@/lib/pdv-delta-preference');expect(setPdvDeltaEnabled(true)).toBe(true);
+    const {draft,...shared}=snapshot.data;void draft;
+    const a={id:'one',number:1,type:'Balcão',customer:'Teste',items:[],note:'',discount:0,fee:0,serviceFee:false,payments:[],status:'cozinha',createdAt:1};
+    const b={...a,status:'pronto'};const hash='a'.repeat(64),nextHash='b'.repeat(64);
+    const {orders,...fields}=shared;void orders;
+    mocks.read.mockResolvedValue({data:{revision:11},error:null});
+    mocks.rpc.mockResolvedValueOnce({data:{kind:'full',revision:11,data:{...fields,orders:[a]},inventory:[['one',hash]]},error:null});
+    mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(0);
+    const store=await import('@/lib/pdv-store');
+    store.replaceState({...store.getState(),draft:{...store.getState().draft,customer:'Rascunho'}});
+    mocks.read.mockResolvedValue({data:{revision:12},error:null});
+    mocks.rpc.mockResolvedValueOnce({data:{kind:'delta',baseRevision:11,revision:12,orderIds:['one'],removedIds:[],upserts:[b],updatedHashes:[['one',nextHash]],shared:{...fields,nextNumber:55}},error:null});
+    mocks.event?.({new:{revision:12}});await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.rpc.mock.calls[0]?.[1]).toEqual({p_base_revision:0,p_inventory:[]});
+    expect(mocks.rpc.mock.calls[1]?.[1]).toEqual({p_base_revision:11,p_inventory:[['one',hash]]});
+    expect(mocks.selects).toEqual(['revision','revision']);
+    expect(store.getState().orders).toEqual([b]);expect(store.getState().nextNumber).toBe(55);expect(store.getState().draft.customer).toBe('Rascunho');
+    stop();
+  });
+  it('falls back on missing RPC and cools down for subsequent revisions',async()=>{
+    const {stop,snapshot}=await start();
+    const {setPdvDeltaEnabled}=await import('@/lib/pdv-delta-preference');setPdvDeltaEnabled(true);
+    let rev=11;
+    mocks.rpc.mockResolvedValue({data:null,error:{message:'not installed'}});
+    mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:rev}:{...snapshot,revision:rev,data:{...snapshot.data,nextNumber:rev}},error:null}));
+    mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(0);
+    rev=12;mocks.event?.({new:{revision:12}});await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);expect(mocks.selects).toEqual(['revision','data,revision','revision','data,revision']);
+    const store=await import('@/lib/pdv-store');expect(store.getState().nextNumber).toBe(12);stop();
+  });
+  it('rejects malformed delta payload and reads the canonical full snapshot',async()=>{
+    const {stop,snapshot}=await start();const {setPdvDeltaEnabled}=await import('@/lib/pdv-delta-preference');setPdvDeltaEnabled(true);
+    mocks.rpc.mockResolvedValue({data:{kind:'full',revision:11,data:{...snapshot.data,draft:undefined},inventory:[['unknown','bad']]},error:null});
+    mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:11}:{...snapshot,revision:11,data:{...snapshot.data,nextNumber:321}},error:null}));
+    mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(0);
+    const store=await import('@/lib/pdv-store');expect(store.getState().nextNumber).toBe(321);expect(mocks.selects).toEqual(['revision','data,revision']);stop();
+  });
+  it('does not apply an in-flight RPC after newer realtime state arrives',async()=>{
+    const {stop,snapshot}=await start();const {setPdvDeltaEnabled}=await import('@/lib/pdv-delta-preference');setPdvDeltaEnabled(true);
+    const {draft,...shared}=snapshot.data;void draft;
+    let finish:(v:unknown)=>void=()=>{};
+    mocks.rpc.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+    mocks.read.mockResolvedValue({data:{revision:11},error:null});
+    mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(0);
+    mocks.event?.({new:{revision:12,data:{...snapshot.data,nextNumber:999}}});
+    finish({data:{kind:'full',revision:11,data:{...shared,nextNumber:11},inventory:[]},error:null});await vi.advanceTimersByTimeAsync(0);
+    const store=await import('@/lib/pdv-store');expect(store.getState().nextNumber).toBe(999);expect(mocks.selects).toEqual(['revision']);stop();
+  });
+  it('invalidates the inventory after a successful save',async()=>{
+    const {stop,snapshot}=await start();const cloud=await import('@/lib/pdv-cloud');const {setPdvDeltaEnabled}=await import('@/lib/pdv-delta-preference');setPdvDeltaEnabled(true);
+    const {draft,...shared}=snapshot.data;void draft;
+    mocks.read.mockResolvedValue({data:{revision:11},error:null});
+    mocks.rpc.mockResolvedValueOnce({data:{kind:'full',revision:11,data:shared,inventory:[]},error:null});
+    mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(0);
+    mocks.rpc.mockResolvedValueOnce({data:{revision:12,data:shared},error:null});
+    const store=await import('@/lib/pdv-store');await cloud.saveCloud(store.getState());
+    mocks.read.mockResolvedValue({data:{revision:13},error:null});
+    mocks.rpc.mockResolvedValueOnce({data:{kind:'full',revision:13,data:shared,inventory:[]},error:null});
+    mocks.event?.({new:{revision:13}});await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.rpc.mock.calls[2]?.[1]).toEqual({p_base_revision:0,p_inventory:[]});stop();
+  });
+  it('aborts a slow experimental read and falls back',async()=>{
+    const {stop,snapshot}=await start();const {setPdvDeltaEnabled}=await import('@/lib/pdv-delta-preference');setPdvDeltaEnabled(true);
+    mocks.rpc.mockImplementation((_name:unknown,_args:unknown,signal:AbortSignal)=>new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true})));
+    mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:11}:{...snapshot,revision:11},error:null}));
+    mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(8000);
+    expect(mocks.selects).toEqual(['revision','data,revision']);stop();
   });
   it('does not overlap slow reads or poll after unmount', async () => {
     const { stop } = await start();
