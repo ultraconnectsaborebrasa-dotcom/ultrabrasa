@@ -1,5 +1,5 @@
 import { confirmAction, promptAction } from '@/lib/confirm-action';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -8,14 +8,17 @@ import type { Database } from '@/integrations/supabase/types';
 import { startVisiblePolling } from '@/lib/visible-polling';
 import {ReceiptRegistration} from './ReceiptRegistration';
 type Receipt=Database['public']['Tables']['payment_receipts']['Row'];
-export function ReceiptReview({orderId,viewOnly}:{orderId?:string;viewOnly?:boolean}={}) {
- const [rows,setRows]=useState<Receipt[]>([]);const [filter,setFilter]=useState('pending');const [busy,setBusy]=useState(false);
+type SharedReceipts = { rows: Receipt[]; refresh: () => Promise<void> };
+export function ReceiptReview({orderId,viewOnly,active=true,shared}:{orderId?:string;viewOnly?:boolean;active?:boolean;shared?:SharedReceipts}={}) {
+ const [localRows,setRows]=useState<Receipt[]>([]);
+ const rows=shared?.rows??localRows;const [filter,setFilter]=useState('pending');const [busy,setBusy]=useState(false);
  const [page,setPage]=useState(0),[total,setTotal]=useState(0);
- const scope=JSON.stringify([orderId??null,filter,page]);const currentScope=useRef(scope);currentScope.current=scope;
+ const scope=JSON.stringify([orderId??null,filter,page,active,Boolean(shared)]);const currentScope=useRef(scope);currentScope.current=scope;
  const request=useRef(0);
  const [events,setEvents]=useState<Database['public']['Tables']['payment_receipt_events']['Row'][]>([]);
  async function load(){
-  if(currentScope.current!==scope)return;
+  if(!active||currentScope.current!==scope)return;
+  if(shared){await shared.refresh();return;}
   const id=++request.current;
   let q=supabase.from('payment_receipts').select('*',{count:'exact'});
   if(orderId)q=q.eq('order_id',orderId);
@@ -28,7 +31,7 @@ export function ReceiptReview({orderId,viewOnly}:{orderId?:string;viewOnly?:bool
   if(page>0&&!r.data.length){setPage(n=>Math.max(0,n-1));return;}
   setRows(r.data);
  }
- useEffect(()=>{setRows([]);setTotal(0);const stop=startVisiblePolling(load,orderId||filter==='pending'||filter==='review'||filter==='unverified'?4000:30000);return()=>{request.current++;stop();};},[scope]);
+ useEffect(()=>{setRows([]);setTotal(0);if(!active||shared)return;const stop=startVisiblePolling(load,orderId||filter==='pending'||filter==='review'||filter==='unverified'?4000:30000);return()=>{request.current++;stop();};},[scope]);
  async function review(r:Receipt,confirm:boolean){const reason=confirm?'Recebimento bancário conferido manualmente pela equipe':await promptAction('Motivo obrigatório: por que o pagamento não foi localizado?');if(!reason?.trim())return;setBusy(true);try{const result=await supabase.rpc('review_payment_receipt',{_id:r.id,_confirm:confirm,_reason:reason});if(result.error)throw result.error;toast.success(confirm?'Recebimento confirmado pela equipe':'Baixa corrigida; pagamento pendente');await load();}catch(e){toast.error(e instanceof Error?e.message:'Falha na conferência');}finally{setBusy(false);}}
  async function confirmPay(r:Receipt){
   if(busy)return;
@@ -84,4 +87,10 @@ export function ReceiptReview({orderId,viewOnly}:{orderId?:string;viewOnly?:bool
  {!rows.some(r=>filter==='all'||r.state===filter||filter==='pending'&&['review','unverified'].includes(r.state))&&<p className="text-sm text-muted-foreground">Nenhum comprovante neste filtro.</p>}
  {events.length>0&&<div className="border-l-2 border-primary pl-3 text-sm">{events.map(e=><p key={e.id}>{new Date(e.created_at).toLocaleString('pt-BR')} · {e.actor_name} · {e.action} · {e.reason}</p>)}<Button size="sm" variant="ghost" onClick={()=>setEvents([])}>Fechar histórico</Button></div>}
  </section>;
+}
+
+/** Recolher a seção pausa somente as leituras do painel, não os alertas globais. */
+export function ReceiptReviewPanel({title,className,summaryClassName,contentClassName}:{title:ReactNode;className:string;summaryClassName:string;contentClassName?:string}) {
+ const [open,setOpen]=useState(false);
+ return <details className={className} onToggle={event=>setOpen(event.currentTarget.open)}><summary className={summaryClassName}>{title}</summary><div className={contentClassName}><ReceiptReview active={open}/></div></details>;
 }

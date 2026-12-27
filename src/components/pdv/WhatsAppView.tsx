@@ -22,7 +22,7 @@ import { WhatsAppBusinessSettings } from './WhatsAppBusinessSettings';
 import { WhatsAppRobotToggle } from './WhatsAppRobotToggle';
 import { WhatsAppCustomerCard } from './WhatsAppCustomerCard';
 import { refreshWhatsAppConversations } from '@/lib/whatsapp-alerts';
-import { ReceiptReview } from './ReceiptReview';
+import { ReceiptReviewPanel } from './ReceiptReview';
 import { ReceiptRegistration } from './ReceiptRegistration';
 import { recoverReceiptAttachment } from '@/lib/receipt-actions.functions';
 import { isStoreToday, storeDayStart } from '@/lib/daily-inbox';
@@ -475,6 +475,6 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
       </section>
     </div>}
     </div>
-    <details className="wa-receipt-review shrink-0 rounded-lg border bg-wa-panel px-3 py-2"><summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><ReceiptText size={16} /> Comprovantes e conferência de pagamento</summary><div className="mt-3"><ReceiptReview /></div></details>
+    <ReceiptReviewPanel className="wa-receipt-review shrink-0 rounded-lg border bg-wa-panel px-3 py-2" summaryClassName="flex cursor-pointer items-center gap-2 text-sm font-semibold" contentClassName="mt-3" title={<><ReceiptText size={16} /> Comprovantes e conferência de pagamento</>}/>
   </section>;
 }
