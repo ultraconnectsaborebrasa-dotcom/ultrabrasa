@@ -89,7 +89,7 @@ jobs:
         shell: pwsh
         run: |
           $electronVersion = node -p "require('electron/package.json').version"
-          npx @electron/packager "$env:RUNNER_TEMP/ultrabrasa-stage" Ultrabrasa --platform=win32 --arch=x64 --electron-version=$electronVersion --out="$env:RUNNER_TEMP/ultrabrasa-release" --overwrite --icon=electron/icon.ico
+          npx @electron/packager "$env:RUNNER_TEMP/ultrabrasa-stage" Ultrabrasa --platform=win32 --arch=x64 --electron-version=$electronVersion --out="$env:RUNNER_TEMP/ultrabrasa-release" --overwrite --no-asar --icon=electron/icon.ico
           if ($LASTEXITCODE -ne 0) { throw "Empacotamento do Electron falhou." }
 
       - name: Verificar aplicativo empacotado
