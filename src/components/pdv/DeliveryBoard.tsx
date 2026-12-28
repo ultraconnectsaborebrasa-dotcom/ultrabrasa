@@ -10,7 +10,7 @@ import { OrderContactInfo } from './OrderContactInfo';
 import { useCustomerPaidClaims } from '@/lib/delivery-payment';
 import { confirmAction } from '@/lib/confirm-action';
 import { confirmIndividualDelivery } from '@/lib/manual-delivery-completion';
-import { useEffect,useState } from 'react';
+import { useEffect,useRef,useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -72,6 +72,7 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
  const data=query.data??{deliveries:[],routes:[],couriers:[],marmita_products:[]};
  const [zone,setZone]=useState('');const [filters,setFilters]=useState(false);const [catalog,setCatalog]=useState(false);
  const [q,setQ]=useState('');const [date,setDate]=useState(today);const [borough,setBorough]=useState('');const [status,setStatus]=useState('');const [driver,setDriver]=useState('');const [selected,setSelected]=useState<string[]>([]);const [busy,setBusy]=useState(false);const [late,setLate]=useState(45);
+ const assigning=useRef(false);
  const [editor,setEditor]=useState<{id:string|null;name:string;courier:string;origin:string;stops:string[];chooseStops?:boolean}|null>(null);const [drag,setDrag]=useState<string|null>(null);
  const [addressEdit,setAddressEdit]=useState<{id:string;value:DeliveryInput}|null>(null);
  function editAddress(d:Delivery){if(!canManage||!canFinishDelivery(d.status))return;setAddressEdit({id:d.id,value:{...emptyDelivery(),address:{...emptyDelivery().address,...d.address}}});}
@@ -93,7 +94,7 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
   }catch(error){toast.error(error instanceof Error?error.message:'Não foi possível organizar as entregas.');await query.refetch();return false;}
   finally{setBusy(false);}
  }
- async function action(fn:()=>PromiseLike<{error:{message:string}|null}>,success:string){setBusy(true);try{const r=await fn();if(r.error)throw new Error(r.error.message);toast.success(success);void query.refetch();if(canManage&&!courier)void flushPush().catch(()=>{});return true;}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar.');return false;}finally{setBusy(false);}}
+ async function action(fn:()=>PromiseLike<{error:{message:string}|null}>,success:string,waitForRefresh=false){setBusy(true);try{const r=await fn();if(r.error)throw new Error(r.error.message);toast.success(success);const refresh=query.refetch();if(canManage&&!courier)void flushPush().catch(()=>{});if(waitForRefresh)await refresh;return true;}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível salvar.');return false;}finally{setBusy(false);}}
  const retryNotice=useServerFn(retryDepartureNotice);
  const flushPush=useServerFn(flushCourierPush);
  useEffect(()=>{if(canManage&&!courier)void flushPush().catch(()=>{});},[canManage,courier,flushPush]);
@@ -114,7 +115,7 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
  function reorder(id:string,target:number){if(!editor)return;const stops=editor.stops.filter(s=>s!==id);stops.splice(Math.max(0,target),0,id);setEditor({...editor,stops});}
  function openMaps(url:string|null){if(url)window.open(url,'_blank','noopener,noreferrer');else toast.warning('Abra os pedidos individualmente: o Google Maps aceita até 10 destinos por link.');}
  function mountRoute(ids=selected,routeName?:string){const rows=data.deliveries.filter(d=>ids.includes(d.id)&&canMountDeliveryRoute(d));if(!rows.length){setSelected([]);toast.info('Entregas que já saíram entram automaticamente na rota do entregador.');return;}if(rows.some(d=>validateDelivery({...emptyDelivery(),address:{...emptyDelivery().address,...d.address}}))){toast.error('Complete os endereços antes de montar a rota.');return;}setEditor({id:null,name:routeName??`Rota ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`,courier:'',origin:'',stops:sortDeliveries(rows).map(d=>d.id)});}
- async function assignRoute(courierId:string,origin:string,deliveryIds:string[]=[]){const rows=sortDeliveries(data.deliveries.filter(d=>deliveryIds.includes(d.id)&&!d.route_id&&d.status==='Pronto para entrega'));const courier=data.couriers.find(c=>c.id===courierId);if(!rows.length){toast.info('Selecione uma entrega, um bairro ou um distrito antes de designar.');return;}if(!courier||!canReceiveCourierAssignments(courier)||!origin){toast.error('Escolha um motoboy ativo e configure a base.');return;}const ok=await action(()=>supabase.rpc('save_delivery_route',{route_name:`Entregas · ${courier.name}`,courier:courierId,origin_address:origin,stops:rows.map(d=>d.id)}),`${rows.length} ${rows.length===1?'entrega designada':'entregas designadas'} para ${courier.name}.`);if(ok){setSelected([]);setView('routes');}}
+ async function assignRoute(courierId:string,origin:string,deliveryIds:string[]=[]){if(busy||assigning.current)return;const rows=sortDeliveries(data.deliveries.filter(d=>deliveryIds.includes(d.id)&&!d.route_id&&d.status==='Pronto para entrega'));const courier=data.couriers.find(c=>c.id===courierId);if(!rows.length){toast.info('Selecione uma entrega, um bairro ou um distrito antes de designar.');return;}if(!courier||!canReceiveCourierAssignments(courier)||!origin){toast.error('Escolha um motoboy ativo e configure a base.');return;}assigning.current=true;try{const ok=await action(()=>supabase.rpc('save_delivery_route',{route_name:`Entregas · ${courier.name}`,courier:courierId,origin_address:origin,stops:rows.map(d=>d.id)}),`${rows.length} ${rows.length===1?'entrega designada':'entregas designadas'} para ${courier.name}.`,true);if(ok){setSelected([]);setView('routes');}}finally{assigning.current=false;}}
  async function deliverWithoutCourier(id:string){
   const delivery=data.deliveries.find(item=>item.id===id);
   if(!delivery||delivery.route_id||delivery.courier_id||!canFinishDelivery(delivery.status)){toast.error('Esta entrega não está mais disponível para baixa sem entregador.');return;}

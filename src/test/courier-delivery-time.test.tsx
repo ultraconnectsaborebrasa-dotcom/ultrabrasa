@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourierOperationsPanel } from '@/components/pdv/CourierOperationsPanel';
 import type { Delivery } from '@/lib/delivery';
@@ -37,4 +37,19 @@ describe('horário das entregas com motoboys disponíveis', () => {
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(screen.getByText('Há 29 min')).toBeTruthy();
   });
+  it('mostra as ações mais usadas sem abrir detalhes e conserva a confirmação de retirada', () => {
+    const edit = vi.fn();
+    const driver = { id: 'driver-time', name:'Motoboy Teste', phone:'', user_id:null, active:true, open_shift:true, operational_status:'available' as const };
+    const other = {...driver,id:'other',name:'Outro'};
+    render(<CourierOperationsPanel admin deliveries={[delivery]} routes={[]} couriers={[driver,other]} onAssign={vi.fn()} onEditAddress={edit} onTransfer={vi.fn()} onRelease={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button',{name:/Motoboy Teste.*Disponível/}));
+    const stop = within(screen.getByRole('list',{name:'Entregas com Motoboy Teste'}));
+    fireEvent.click(stop.getByRole('button',{name:'Editar endereço'}));
+    expect(edit).toHaveBeenCalledWith(delivery);
+    expect(stop.getByRole('button',{name:'Corrigir ponto do pedido #900'})).toBeEnabled();
+    expect(stop.getByRole('button',{name:'Transferir'})).toBeEnabled();
+    fireEvent.click(stop.getByRole('button',{name:'Retirar pedido 900 do motoboy'}));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Não cancela a comanda');
+  });
+
 });
