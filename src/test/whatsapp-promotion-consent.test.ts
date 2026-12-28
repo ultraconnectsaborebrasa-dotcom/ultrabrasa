@@ -65,7 +65,7 @@ describe('Autorização explícita de promoções', () => {
       from(table: string) {
         let direction = '';
         const q = {
-          select: () => q, eq: (field: string, value: string) => { if (field === 'direction') direction = value; return q; }, gte: () => q, order: () => q, limit: () => q, update: () => q,
+          select: () => q, eq: (field: string, value: string) => { if (field === 'direction') direction = value; return q; }, gte: () => q, in: () => q, order: () => q, limit: () => q, update: () => q,
           single: async () => ({ data: table === 'whatsapp_settings' ? { business: defaultBusiness, auto_reply_enabled: true, account_state: 'ok' } : { automation_paused: confirmation, automation_pause_reason: confirmation ? 'order_confirmed' : null, last_inbound_at: new Date().toISOString(), attendance_started_at: 'today' }, error: null }),
           maybeSingle: async () => ({ data: table === 'whatsapp_order_requests' ? { status: 'accepted', id: 'request' } : null, error: null }),
           upsert: async (value: unknown) => { queued.push(value); return { data: null, error: null }; },
