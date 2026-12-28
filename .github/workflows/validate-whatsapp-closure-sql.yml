@@ -1,0 +1,30 @@
+name: Validar prioridade WhatsApp SQL
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'drizzle/migrations/0222_whatsapp_closure_reply_recheck.sql'
+      - 'src/test/whatsapp-closure-recheck.sql'
+      - '.github/workflows/validate-whatsapp-closure-sql.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+        ports: ['5432:5432']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate closure migration without production data
+        env:
+          PGPASSWORD: test-only
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f src/test/whatsapp-closure-recheck.sql

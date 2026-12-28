@@ -13,11 +13,11 @@ function fixture() {
         update: (data: Record<string, unknown>) => { writes.push(data); return query; },
         select: () => query, eq: () => query, in: () => query,
         single: async () => ({ data: { id: 'outbound-1' }, error: null }),
-        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: null, error: null }).then(resolve),
       };
       return query;
     },
-    rpc: vi.fn(async () => ({ data: [], error: null })),
+    rpc: vi.fn(async () => ({ data: null, error: null })),
   };
   return { db: db as unknown as Parameters<typeof sendMedia>[0], writes };
 }

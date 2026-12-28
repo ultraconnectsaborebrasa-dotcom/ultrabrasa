@@ -20,7 +20,7 @@ import { brazilPhoneAlias, confirmedThisTurn } from './whatsapp-confirmed-turn.s
 export { brazilPhoneAlias } from './whatsapp-confirmed-turn.server';
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
 type Job = {id:string;phone:string;kind:string;payload:unknown};
-const jobPayload=z.object({stockMedia:z.boolean().optional(),text:z.string().max(4000).optional(),serviceReturnId:z.string().uuid().optional(),shift:z.enum(['morning','evening']).optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().nullish().transform(value=>value??false),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
+const jobPayload=z.object({replyWindow:z.string().optional(),closureInterrupted:z.boolean().optional(),stockMedia:z.boolean().optional(),text:z.string().max(4000).optional(),serviceReturnId:z.string().uuid().optional(),shift:z.enum(['morning','evening']).optional(),inboundId:z.string().optional(),orderId:z.string().nullable().optional(),requestId:z.string().optional(),pixPrompt:z.boolean().nullish().transform(value=>value??false),automatic:z.boolean().optional(),summaryVersion:z.number().int().optional(),summaryTotal:z.number().optional(),attendanceStartedAt:z.string().optional(),confirmationPrompt:z.boolean().optional(),confirmationReminder:z.boolean().optional(),location:z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),name:z.string().min(1).max(200),address:z.string().min(1).max(500)}).optional()});
 const check = <T>(r:{data:T;error:{message:string}|null}):NonNullable<T> => {if(r.error) throw new Error(r.error.message);if(r.data===null||r.data===undefined)throw new Error('Dados não encontrados');return r.data;};
 const checkEmpty = <T>(r:{data:T;error:{message:string}|null}):T => {if(r.error)throw new Error(r.error.message);return r.data;};
 /** Uses the existing managed recovery schedule; never broadcasts to the contact directory. */
@@ -28,19 +28,44 @@ export async function prepareServiceReturns(db:Admin) {
   return check(await db.rpc('wa_prepare_service_returns'));
 }
 export async function queueJob(db:Admin,key:string,phone:string,kind:'interpret'|'text'|'document'|'receipt',payload:Record<string,unknown>,options:{delayMs?:number}={}) {
-  checkEmpty(await db.from('whatsapp_jobs').upsert({dedup_key:key,phone:digits(phone),kind,payload:payload as never,next_attempt_at:new Date(Date.now()+(options.delayMs??0)).toISOString()},{onConflict:'dedup_key',ignoreDuplicates:true}));
+  checkEmpty(await db.from('whatsapp_jobs').upsert({dedup_key:key,phone:digits(phone),kind,payload:{...payload,...(kind==='text'&&payload['automatic']&&payload['inboundId']&&!isServiceReturnJob(key)?{replyWindow:windowStart()}: {})} as never,next_attempt_at:new Date(Date.now()+(options.delayMs??0)).toISOString()},{onConflict:'dedup_key',ignoreDuplicates:true}));
 }
 async function handoff(db:Admin,phone:string,reason:string,inboundId?:string,notify=false){
   // Silent pause: the customer never receives an automatic "vou encaminhar" message.
   void inboundId;void notify;
   checkEmpty(await db.from('whatsapp_conversations').update({automation_paused:true,automation_pause_reason:'human',order_confirmed_at:null,attendance_status:'needs_reply'}).eq('phone',phone));return reason;
 }
+/** Stock notices use one durable key per phone and service period, including
+ * the fallback from a blocked sales job. Never revive a reserved/ambiguous send. */
+async function queueStockNotice(db:Admin,phone:string,inboundId:string|undefined,b:ReturnType<typeof businessSchema.parse>,now=new Date()){
+  const key=`stock-exhausted:${windowStart(now)}:${phone}`;
+  const existing=checkEmpty(await db.from('whatsapp_jobs').select('id,state').eq('dedup_key',key).maybeSingle());
+  if(existing&&['failed','unknown'].includes(existing.state)){await handoff(db,phone,'Aviso de estoque anterior requer conferência',inboundId);return;}
+  if(existing?.state==='cancelled'&&inboundId){
+    const reserved=checkEmpty(await db.from('whatsapp_messages').select('id,status').eq('reply_to',existing.id).maybeSingle());
+    if(reserved){
+      if(!['accepted','sent','delivered','read','played'].includes(reserved.status))await handoff(db,phone,'Aviso de estoque anterior requer conferência',inboundId);
+      return;
+    }
+    const replacementKey=`${key}:replacement`;
+    const replacement=checkEmpty(await db.from('whatsapp_jobs').select('state').eq('dedup_key',replacementKey).maybeSingle());
+    if(replacement&&['cancelled','failed','unknown'].includes(replacement.state)){
+      await handoff(db,phone,'Aviso de estoque substituto requer conferência',inboundId);return;
+    }
+    await queueJob(db,replacementKey,phone,'text',{text:stockRobotMessage(b.robotMessages,now).text,automatic:true,inboundId});
+    return;
+  }
+  await queueJob(db,key,phone,'text',{text:stockRobotMessage(b.robotMessages,now).text,automatic:true,inboundId});
+}
+async function queueClosingNotice(db:Admin,phone:string,inboundId:string){
+  await queueJob(db,`closing:${inboundId}`,phone,'text',{text:CLOSING_MESSAGE,automatic:true,inboundId});
+}
 async function interpret(db:Admin,j:Job){
   // Static/rule-based attendance: no AI generation calls in this flow.
   const payload=jobPayload.parse(j.payload);
   const cfg=check(await db.from('whatsapp_settings').select('business,auto_reply_enabled,account_state').eq('id',1).single());
   const b=businessSchema.parse(cfg.business??{});
-  const c=check(await db.from('whatsapp_conversations').select('name,draft,draft_version,automation_paused,automation_pause_reason,order_confirmed_at,last_inbound_at,attendance_started_at').eq('phone',j.phone).single());
+  const c=check(await db.from('whatsapp_conversations').select('name,draft,draft_version,automation_paused,automation_pause_reason,order_confirmed_at,last_inbound_at,attendance_started_at,assigned_to').eq('phone',j.phone).single());
   if(!cfg.auto_reply_enabled||cfg.account_state!=='ok')return;
   const messages=check(await db.from('whatsapp_messages').select('direction,body,kind,wa_message_id,created_at').eq('phone',j.phone).order('provider_at',{ascending:false}).limit(30)).reverse();
   const current=messages.find(m=>m.wa_message_id===payload.inboundId);
@@ -49,17 +74,17 @@ async function interpret(db:Admin,j:Job){
   const text=(current?.body??'').trim();
   if(isCatalogOrderMessage(text)){
     // O pedido já existe: cancela lembretes e não responde. Aceite, Pix e mensagens manuais não são automáticos.
-    checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('phone',j.phone).eq('kind','text').eq('payload->>automatic','true').in('state',['pending','leased','unknown']));
+    checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('phone',j.phone).eq('kind','text').eq('payload->>automatic','true').in('state',['pending','leased']));
     if(!c.automation_paused||c.automation_pause_reason!=='order_confirmed'||!c.order_confirmed_at){
       checkEmpty(await db.from('whatsapp_conversations').update({automation_paused:true,automation_pause_reason:'order_confirmed',order_confirmed_at:new Date().toISOString(),draft:{},draft_version:c.draft_version+1}).eq('phone',j.phone).eq('draft_version',c.draft_version));
     }
     return;
   }
   // Depois de qualquer pedido, só um novo atendimento iniciado pela equipe pode reabrir o robô.
-  if(c.automation_paused||await confirmedThisTurn(db,j.phone))return;
+  if(c.automation_paused||c.assigned_to||await confirmedThisTurn(db,j.phone))return;
   if(!c.last_inbound_at||Date.now()-Date.parse(c.last_inbound_at)>86400000)return;
-  const {startKeywordFlow}=await import('./whatsapp-flows.server');
-  if(payload.inboundId&&await startKeywordFlow(db,j.phone,payload.inboundId,text))return;
+  const openReq=checkEmpty(await db.from('whatsapp_order_requests').select('id').eq('phone',j.phone).eq('status','awaiting_acceptance').limit(1));
+  if(openReq?.length){await handoff(db,j.phone,'Cliente escreveu com pedido aguardando aceite');return;}
   const now=new Date();const win=botWindow(now);const since=windowStart(now);
   const attendanceStartedAt=c.attendance_started_at??c.last_inbound_at;
   // Atendimento antigo que ninguém encerrou: chamar em outro expediente da noite começa um novo, senão a abertura seria descartada.
@@ -71,17 +96,18 @@ async function interpret(db:Admin,j:Job){
   };
   // A abertura é única por atendimento; se foi descartada sem ser enviada, uma nova mensagem do cliente a reagenda.
   const queueNightOpening=async(text:string,startedAt:string)=>{
-    const key=`night-opening:${startedAt}:${j.phone}`;const jobData={text,automatic:true,inboundId:payload.inboundId,attendanceStartedAt:startedAt};
+    const key=`night-opening:${startedAt}:${j.phone}`;const jobData={text,automatic:true,inboundId:payload.inboundId,attendanceStartedAt:startedAt,replyWindow:since};
     await queueJob(db,key,j.phone,'text',jobData);
     checkEmpty(await db.from('whatsapp_jobs').update({state:'pending',payload:jobData as never,next_attempt_at:new Date().toISOString(),lease_until:null,completed_at:null,processing_error:null}).eq('dedup_key',key).eq('state','cancelled'));
   };
-  const sentSince=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',since)) ?? [];
-  const firstContactCandidates=checkEmpty(await db.from('whatsapp_messages').select('body').eq('phone',j.phone).eq('direction','out').gte('created_at',attendanceStartedAt).order('created_at',{ascending:true}).limit(100)) ?? [];
+  const sentSince=checkEmpty(await db.from('whatsapp_messages').select('body,status').eq('phone',j.phone).eq('direction','out').gte('created_at',since)) ?? [];
+  const firstContactCandidates=checkEmpty(await db.from('whatsapp_messages').select('body,status').eq('phone',j.phone).eq('direction','out').gte('created_at',attendanceStartedAt).order('created_at',{ascending:true}).limit(100)) ?? [];
   const firstContactTexts=[FIRST_CONTACT_MESSAGE,nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE),personalizeRobotMessage(nativeText(b.robotMessages,FIRST_CONTACT_MESSAGE),c.name)];
-  const firstContactRows=firstContactCandidates.filter(m=>firstContactTexts.some(t=>m.body?.startsWith(t)));
-  const firstContactSeen=firstContactRows.length>0||(!c.attendance_started_at&&sentSince.some(m=>firstContactTexts.some(t=>m.body?.startsWith(t))));
-  const already=(t:string)=>sentSince.some(m=>[t,nativeText(b.robotMessages,t),personalizeRobotMessage(nativeText(b.robotMessages,t),c.name)].some(v=>(m.body??'').startsWith(v.slice(0,40))));
-  // Loja fechada: perguntas de prazo/localização ficam sem resposta automática.
+  const firstContactRows=firstContactCandidates.filter(m=>m.status!=='failed'&&m.status!=='cancelled'&&firstContactTexts.some(t=>m.body?.startsWith(t)));
+  const firstContactSeen=firstContactRows.length>0||(!c.attendance_started_at&&sentSince.some(m=>m.status!=='failed'&&m.status!=='cancelled'&&firstContactTexts.some(t=>m.body?.startsWith(t))));
+  const already=(t:string)=>sentSince.some(m=>m.status!=='failed'&&m.status!=='cancelled'&&[t,nativeText(b.robotMessages,t),personalizeRobotMessage(nativeText(b.robotMessages,t),c.name)].some(v=>(m.body??'').startsWith(v.slice(0,40))));
+  // Localização é informativa e permanece disponível no expediente, mesmo sem estoque.
+  // Prazo e outras respostas comerciais dependem do modo de atendimento.
   if(win!=='closed'&&(isStoreLocationQuestion(text)||nativeKeyword(b.robotMessages,'location',text))){
     if(!already(STORE_LOCATION_MESSAGE)){
       const inbound=payload.inboundId??j.id;
@@ -90,7 +116,18 @@ async function interpret(db:Admin,j:Job){
     }
     return;
   }
-  if(win!=='closed'&&(isDeliveryTimeQuestion(text)||nativeKeyword(b.robotMessages,'delivery-time',text))){
+  if(b.stockExhausted){
+    const stockMessage=stockRobotMessage(b.robotMessages,now).text;
+    if(!already(stockMessage))await queueStockNotice(db,j.phone,payload.inboundId,b,now);
+    return;
+  }
+  if(win==='closed'){
+    if(!already(CLOSING_MESSAGE)&&payload.inboundId)await queueClosingNotice(db,j.phone,payload.inboundId);
+    return;
+  }
+  const {startKeywordFlow}=await import('./whatsapp-flows.server');
+  if(payload.inboundId&&await startKeywordFlow(db,j.phone,payload.inboundId,text))return;
+  if(isDeliveryTimeQuestion(text)||nativeKeyword(b.robotMessages,'delivery-time',text)){
     const inbound=payload.inboundId??j.id;
     if(!already(DELIVERY_TIME_MESSAGE)){
       await queueJob(db,`delivery-time:${inbound}`,j.phone,'text',{text:DELIVERY_TIME_MESSAGE,automatic:true,inboundId:payload.inboundId});
@@ -100,16 +137,9 @@ async function interpret(db:Admin,j:Job){
     }
     return;
   }
-  if(b.stockExhausted){
-    const stockMessage=stockRobotMessage(b.robotMessages,now).text;
-    if(!already(stockMessage))await queueJob(db,`stock-exhausted:${since}:${j.phone}`,j.phone,'text',{text:stockMessage,automatic:true,inboundId:payload.inboundId});
-    return;
-  }
   const products=await readPdvProducts(db);
   const lunchP=products.find(p=>p.id===b.lunchProductId&&p.active&&p.price>0);
   const previous=conversationDraftSchema.parse(c.draft);
-  const openReq=checkEmpty(await db.from('whatsapp_order_requests').select('id').eq('phone',j.phone).eq('status','awaiting_acceptance').limit(1));
-  if(openReq?.length){await handoff(db,j.phone,'Cliente escreveu com pedido aguardando aceite');return;}
   const inProgress=previous.items.length>0||!!previous.address.street||!!previous.payment;
   const keywordReply=!inProgress?nativeKeywordReply(b.robotMessages,text,win,now):null;
   if(keywordReply){
@@ -161,10 +191,6 @@ async function interpret(db:Admin,j:Job){
     if(/marmit|quentinh/i.test(text)&&!inProgress){if(!already(LUNCH_CLOSED_MESSAGE))await say('lunch-closed',LUNCH_CLOSED_MESSAGE);return;}
     await handoff(db,j.phone,'Atendimento da noite precisa de contexto humano',payload.inboundId,true);return;
   }
-  if(win==='closed'){
-    if(!already(CLOSING_MESSAGE))await say('closing',CLOSING_MESSAGE);
-    return;
-  }
   if(!lunchP){await handoff(db,j.phone,'Marmita não configurada no PDV');return;}
   if(lunchP.stock!==null&&lunchP.stock<=0){await handoff(db,j.phone,'Disponibilidade da marmita precisa de conferência',payload.inboundId,true);return;}
   if(isMarmitaPriceQuestion(text)&&!interactionConfirms){
@@ -204,7 +230,6 @@ async function interpret(db:Admin,j:Job){
   }
   let reply:string;
   const nextVersion=c.draft_version+1;
-  let pendingSummary=false;
   d.summarySent=false;d.quotedTotal=0;
   if(summaryReady(d,total,missing)){
     if(previous.summarySent&&!changed){reply=CONFIRM_HINT;d.summarySent=true;d.quotedTotal=total;}
@@ -214,8 +239,7 @@ async function interpret(db:Admin,j:Job){
       const where=d.type==='Delivery'?[`${titleAddr(d.address.street)}, ${d.address.number} — ${titleAddr(d.address.neighborhood)}`,d.address.reference?`Referência: ${d.address.reference}`:''].filter(Boolean).join('\n'):'Retirada no local';
       const troco=d.payment==='Dinheiro'?(d.cashFor?` (troco para ${brl(d.cashFor)})`:' (sem troco)'):'';
       reply=`Perfeito! ❤️ Confira seu pedido:\n\nNome: ${d.customer}\nQuantidade: ${qty} marmita${qty>1?'s':''}\nValor unitário: ${brl(lunchP.price)}\nTotal: ${brl(total)}\nEndereço: ${where}\nPagamento: ${d.payment}${troco}\n\nEstá tudo certinho? Posso confirmar seu pedido?`;
-      if(b.circuitPaused)pendingSummary=true;
-      else{d.summarySent=true;d.quotedTotal=total;}
+      // Only the sender can mark a new summary as accepted by WhatsApp.
     }
   } else if(manualByChat&&!parsed.extracted){reply=`Sem problema! Vamos montar seu pedido por aqui. ${followUpMessage(missing)}`;}
   else if(parsed.thanks&&!parsed.extracted){reply='Imagina! 😊 '+followUpMessage(missing);}
@@ -229,19 +253,49 @@ async function interpret(db:Admin,j:Job){
   const updated=check(await db.from('whatsapp_conversations').update({draft:d,draft_version:nextVersion}).eq('phone',j.phone).eq('draft_version',c.draft_version).eq('automation_paused',false).select('phone'));
   if(!updated.length)return;
   const confirmationPrompt=summaryReady(d,total,missing);
-  if(pendingSummary)await queueJob(db,`reply:${payload.inboundId}`,j.phone,'text',{text:reply,automatic:true,inboundId:payload.inboundId,summaryVersion:nextVersion,summaryTotal:total,confirmationPrompt});
-  else await queueJob(db,`reply:${payload.inboundId}`,j.phone,'text',{text:reply,automatic:true,inboundId:payload.inboundId,...(confirmationPrompt?{summaryVersion:nextVersion,summaryTotal:total,confirmationPrompt:true}:{})});
+  await queueJob(db,`reply:${payload.inboundId}`,j.phone,'text',{text:reply,automatic:true,inboundId:payload.inboundId,...(confirmationPrompt?{summaryVersion:nextVersion,summaryTotal:total,confirmationPrompt:true}:{})});
 }
 /** The exact job id is the only outbound lookup; any reserved previous
  * attempt without positive evidence remains blocked, including templates. */
-async function recoverExistingOutbound(db:Admin,jobId:string){
+async function confirmSentSummary(db:Admin,phone:string,p:z.infer<typeof jobPayload>){
+  if(p.summaryVersion===undefined)return;
+  const draft=check(await db.from('whatsapp_conversations').select('draft').eq('phone',phone).single());
+  checkEmpty(await db.from('whatsapp_conversations').update({draft:{...conversationDraftSchema.parse(draft.draft),summarySent:true,quotedTotal:p.summaryTotal??0}}).eq('phone',phone).eq('draft_version',p.summaryVersion).eq('automation_paused',false));
+}
+async function recoverExistingOutbound(db:Admin,jobId:string,phone?:string,p?:z.infer<typeof jobPayload>){
   const pre=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id,status').eq('reply_to',jobId).maybeSingle());
   if(pre?.wa_message_id&&['accepted','sent','delivered','read','played'].includes(pre.status)){
+    if(phone&&p)await confirmSentSummary(db,phone,p);
     checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString(),lease_until:null}).eq('id',jobId));
     return true;
   }
   if(pre)throw new Error('Envio anterior requer revisão');
   return false;
+}
+/** A blocked automatic reply may be replaced, never replayed. Only a recent
+ * direct inbound from the current attendance may trigger a new closure notice.
+ * Scheduled reminders, attachments and service returns must not initiate one. */
+async function resolveBlockedReply(db:Admin,j:Job&{dedup_key:string},p:z.infer<typeof jobPayload>,b:ReturnType<typeof businessSchema.parse>,enabled:boolean,c:{automation_paused:boolean;assigned_to?:string|null;last_inbound_at:string|null},reason:string){
+  if(await recoverExistingOutbound(db,j.id,j.phone,p))return;
+  const reminder=isFirstContactReminderJob(j.dedup_key)||isAfternoonReminderJob(j.dedup_key)||isNightReminderJob(j.dedup_key)||isOrderConfirmationReminderJob(j.dedup_key);
+  if(enabled&&!c.automation_paused&&!c.assigned_to&&j.kind==='text'&&p.inboundId&&!p.stockMedia&&!reminder&&!isServiceReturnJob(j.dedup_key)&&!j.dedup_key.startsWith('attachment-ack:')&&c.last_inbound_at&&Date.now()-Date.parse(c.last_inbound_at)<300_000){
+    const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
+    if(latest[0]?.wa_message_id===p.inboundId&&!await confirmedThisTurn(db,j.phone)){
+      const open=checkEmpty(await db.from('whatsapp_order_requests').select('id').eq('phone',j.phone).eq('status','awaiting_acceptance').limit(1));
+      if(!open?.length){
+        if(b.stockExhausted)await queueStockNotice(db,j.phone,p.inboundId,b);
+        else if(botWindow()==='closed')await queueClosingNotice(db,j.phone,p.inboundId);
+        else await handoff(db,j.phone,'Horário ou estoque mudou antes do envio',p.inboundId);
+      }
+    }
+  }
+  checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',processing_error:reason,lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));
+}
+function blockedMode(key:string,p:z.infer<typeof jobPayload>,stock:boolean){
+  if(isServiceReturnJob(key))return stock;
+  if(stock)return (!isStockExhaustedJob(key)&&!isStoreLocationJob(key))||!!p.replyWindow&&p.replyWindow!==windowStart();
+  if(isStockExhaustedJob(key)||p.closureInterrupted)return true;
+  return !!p.replyWindow&&p.replyWindow!==windowStart();
 }
 // Stop claiming new jobs before a long batch risks exhausting the worker's
 // background execution window. In-flight sends are never forcibly retried.
@@ -273,9 +327,6 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
       }
       if(j.dedup_key.startsWith('receipt-ack:')){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;}
       const business=businessSchema.parse(cfg.business);
-      if(p.automatic&&business.stockExhausted&&!['interpret','receipt'].includes(j.kind)&&!isStockExhaustedJob(j.dedup_key)&&!isStoreLocationJob(j.dedup_key)){
-        checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
-      }
       if(!['interpret','receipt'].includes(j.kind)&&(business.circuitPaused||cfg.account_state!=='ok')){
         checkEmpty(await db.from('whatsapp_jobs').update({state:'pending',lease_until:null,next_attempt_at:new Date(Date.now()+60000).toISOString()}).eq('id',j.id));continue;
       }
@@ -317,6 +368,9 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
         }
       }
       const c=check(await db.from('whatsapp_conversations').select('name,automation_paused,automation_pause_reason,last_inbound_at,attendance_status,attendance_started_at,assigned_to,order_confirmed_at,draft,draft_version').eq('phone',j.phone).single());
+      if(p.automatic&&!['interpret','receipt'].includes(j.kind)&&blockedMode(j.dedup_key,p,business.stockExhausted)){
+        await resolveBlockedReply(db,j,p,business,cfg.auto_reply_enabled,c,'Resposta substituída ou interrompida: condição de atendimento mudou');continue;
+      }
       if(isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)){
         if(botWindow()!=='night'||nightOpeningMessage()!==NIGHT_MENU_MESSAGE||!p.attendanceStartedAt||Date.parse(p.attendanceStartedAt)<Date.parse(windowStart())||c.attendance_started_at!==p.attendanceStartedAt||c.assigned_to||c.order_confirmed_at){
           checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
@@ -329,6 +383,9 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
       // A abertura pertence ao atendimento: outra saudação não a cancela nem cria um segundo envio.
       if(isFirstContactJob(j.dedup_key)&&p.attendanceStartedAt&&c.attendance_started_at!==p.attendanceStartedAt){
         checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
+      }
+      if(p.summaryVersion!==undefined&&c.draft_version!==undefined&&c.draft_version!==p.summaryVersion){
+        checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString(),processing_error:'Rascunho atualizado antes do envio'}).eq('id',j.id));continue;
       }
       if(isOrderConfirmationReminderJob(j.dedup_key)){
         const currentDraft=conversationDraftSchema.safeParse(c.draft);
@@ -350,7 +407,7 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
       }
       // Comprovante enviado depois do pedido confirmado: o agradecimento único continua permitido.
       const confirmedOrderAttachmentAck=j.dedup_key.startsWith('attachment-ack:')&&c.automation_pause_reason==='order_confirmed';
-      if(p.automatic&&((c.automation_paused&&!handoffNotice&&!confirmedOrderIntake&&!confirmedOrderAttachmentAck)||!cfg.auto_reply_enabled)){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled'}).eq('id',j.id));continue;}
+      if(p.automatic&&j.kind!=='receipt'&&(((c.automation_paused||c.assigned_to)&&!handoffNotice&&!confirmedOrderIntake&&!confirmedOrderAttachmentAck)||!cfg.auto_reply_enabled)){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString(),processing_error:'Automação indisponível ou atendimento humano ativo'}).eq('id',j.id));continue;}
       if(j.kind==='receipt'){const {processReceipt}=await import('./payment-receipts.server');await processReceipt(db,p.inboundId??'');}
       else if(j.kind==='interpret')await interpret(db,j);
       else{
@@ -361,12 +418,13 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
             const code=req?.public_code??(req?.order_number?`#${req.order_number}`:pdvOrder?.number?`#${pdvOrder.number}`:'');
             // Fora da janela: só confirmação (com prazo) e, se o pagamento for Pix, a chave. Nada mais.
             if(code&&(confirmation||pixKeyJob)){
-              if(await recoverExistingOutbound(db,j.id))continue;
+              if(await recoverExistingOutbound(db,j.id,j.phone,p))continue;
               const {sendTemplateMessage}=await import('./whatsapp.server');
               const night=isNightOrderConfirmation();
               const waId=confirmation
                 ?await sendTemplateMessage(db,j.phone,night?'pedido_confirmado_noite':'pedido_confirmado_almoco',[code],orderConfirmedMessage().replace('Seu pedido foi',`Seu pedido ${code} foi`),{orderId:p.orderId,replyTo:j.id})
                 :await sendTemplateMessage(db,j.phone,'pagamento_pix_pedido',[code,business.pixKey],pixPaymentMessage(business.pixKey),{orderId:p.orderId,replyTo:j.id});
+              if(!waId)throw new Error('WhatsApp não retornou identificador');
               checkEmpty(await db.from('whatsapp_jobs').update({provider_id:waId,state:'completed',completed_at:new Date().toISOString(),lease_until:null}).eq('id',j.id));
               continue;
             }
@@ -374,7 +432,7 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
           checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',processing_error:'Janela de 24h encerrada; modelo aprovado necessário',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));
           continue;
         }
-        if(await recoverExistingOutbound(db,j.id))continue;
+        if(await recoverExistingOutbound(db,j.id,j.phone,p))continue;
         let providerId:string|undefined;
         if(j.kind==='text'){
           let text=serviceReturn?serviceReturnMessage(p.shift):confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
@@ -400,7 +458,11 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
                 duplicate=duplicate||Boolean(earlier?.length);
               }
             }
-            if(duplicate){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
+            if(duplicate){
+              const confirmed=recent.some(m=>['accepted','sent','delivered','read','played'].includes(m.status)&&[text,personalizeRobotMessage(text,c.name)].some(t=>m.body?.trim()===t.trim()));
+              if(p.summaryVersion!==undefined&&!confirmed)await handoff(db,j.phone,'Resumo semelhante sem confirmação de envio',p.inboundId);
+              checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString(),processing_error:confirmed?'Resposta equivalente já aceita':'Resposta semelhante ou anexo anterior; não repetir'}).eq('id',j.id));continue;
+            }
           }
           if(p.automatic){
             // A service return must not extend the window or send after staff/customer activity during typing.
@@ -409,11 +471,25 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
             }
             await sendTyping(j.phone,p.inboundId??'');
             await new Promise(r=>setTimeout(r,j.dedup_key.startsWith('campaign:')?3000:1500+Math.min(1500,text.length*8)));
-            const live=check(await db.from('whatsapp_conversations').select('automation_paused').eq('phone',j.phone).single());
-            const liveCfg=check(await db.from('whatsapp_settings').select('business,auto_reply_enabled').eq('id',1).single());
-            const liveStockExhausted=businessSchema.parse(liveCfg.business).stockExhausted;
-            const wrongMode=!isStoreLocationJob(j.dedup_key)&&liveStockExhausted!==isStockExhaustedJob(j.dedup_key);
-            if((live.automation_paused&&!handoffNotice)||!liveCfg.auto_reply_enabled||wrongMode||await confirmedThisTurn(db,j.phone)){checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null}).eq('id',j.id));continue;}
+            const live=check(await db.from('whatsapp_conversations').select('automation_paused,assigned_to,last_inbound_at,draft_version').eq('phone',j.phone).single());
+            const liveCfg=check(await db.from('whatsapp_settings').select('business,auto_reply_enabled,account_state').eq('id',1).single());
+            const liveBusiness=businessSchema.parse(liveCfg.business);
+            if((live.automation_paused&&!handoffNotice)||live.assigned_to||!liveCfg.auto_reply_enabled||await confirmedThisTurn(db,j.phone)){
+              checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString(),processing_error:'Atendimento humano ou robô desativado'}).eq('id',j.id));continue;
+            }
+            if(p.summaryVersion!==undefined&&live.draft_version!==undefined&&live.draft_version!==p.summaryVersion){
+              checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString(),processing_error:'Rascunho atualizado durante a digitação'}).eq('id',j.id));continue;
+            }
+            if(liveCfg.account_state!=='ok'||liveBusiness.circuitPaused){
+              checkEmpty(await db.from('whatsapp_jobs').update({state:'pending',lease_until:null,next_attempt_at:new Date(Date.now()+60000).toISOString()}).eq('id',j.id));continue;
+            }
+            if(blockedMode(j.dedup_key,p,liveBusiness.stockExhausted)){
+              await resolveBlockedReply(db,j,p,liveBusiness,liveCfg.auto_reply_enabled,live,'Resposta substituída ou interrompida durante a digitação');continue;
+            }
+            if(!live.last_inbound_at||Date.now()-Date.parse(live.last_inbound_at)>=86400000){
+              checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString(),processing_error:'Janela de 24h encerrada durante digitação'}).eq('id',j.id));continue;
+            }
+            if(isStockExhaustedJob(j.dedup_key)&&!p.stockMedia)text=stockRobotMessage(liveBusiness.robotMessages).text;
             if(isNightOpeningJob(j.dedup_key)||isNightReminderJob(j.dedup_key)){
               const latest=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id').eq('phone',j.phone).eq('direction','in').order('provider_at',{ascending:false}).limit(1))??[];
               const active=check(await db.from('whatsapp_conversations').select('attendance_started_at,assigned_to,order_confirmed_at').eq('phone',j.phone).single());
@@ -434,6 +510,8 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
           }else providerId=p.location
             ?await sendLocation(db,j.phone,p.location,{fallbackText:STORE_LOCATION_MAPS_MESSAGE,source:p.automatic?'auto':'pdv',replyTo:j.id})
             :await sendText(db,j.phone,text,{source:p.automatic?'auto':'pdv',replyTo:j.id,orderId:p.orderId??null});
+          if(!providerId)throw new Error('WhatsApp não retornou identificador');
+          await confirmSentSummary(db,j.phone,p);
           if(p.automatic&&isStockExhaustedJob(j.dedup_key)&&!p.stockMedia&&stockRobotMessage(business.robotMessages).media){
             await queueJob(db,`${j.dedup_key}:media`,j.phone,'text',{text:'',automatic:true,stockMedia:true,inboundId:p.inboundId},{delayMs:1000});
           }
@@ -459,7 +537,7 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
           checkEmpty(await db.from('whatsapp_messages').update({wa_message_id:providerId,status:'accepted'}).eq('id',reserved.id));checkEmpty(await db.rpc('wa_reconcile',{_id:providerId}));
         }
         checkEmpty(await db.from('whatsapp_jobs').update({provider_id:providerId??null}).eq('id',j.id));
-        if(p.summaryVersion!==undefined){const draft=check(await db.from('whatsapp_conversations').select('draft').eq('phone',j.phone).single());checkEmpty(await db.from('whatsapp_conversations').update({draft:{...conversationDraftSchema.parse(draft.draft),summarySent:true,quotedTotal:p.summaryTotal??0}}).eq('phone',j.phone).eq('draft_version',p.summaryVersion).eq('automation_paused',false));}
+
       }
       checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',completed_at:new Date().toISOString(),lease_until:null}).eq('id',j.id));
     }catch(e){
@@ -477,3 +555,4 @@ export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
     }
   }
 }
+
