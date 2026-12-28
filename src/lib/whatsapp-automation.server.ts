@@ -1,4 +1,5 @@
 import { GatewayError } from '@lovable.dev/ai-gateway';
+import { whatsappGatewayUnavailable } from './whatsapp-send-outcome';
 // Delivery or lunch questions start the scripted lunch flow instead of a human handoff.
 const LUNCH_INTEREST=/marmit|quentinh|almo[cç]o|comida|quero|pedido|pedir|card[aá]pio|hoje|entreg|delivery|frete|tele/i;
 import { botWindow,windowStart,ruleParse,recentInboundChunks,GREETING_MESSAGE,nightOpeningMessage,AFTERNOON_MESSAGES,AFTERNOON_REMINDER_MESSAGE,AFTERNOON_REMINDER_DELAY_MS,isAfternoonMenuJob,isAfternoonReminderJob,CLOSING_MESSAGE,LUNCH_CLOSED_MESSAGE,HANDOFF_MESSAGE,CONFIRM_HINT,earlyLunchMessage,earlyLunchMessages,regularLunchMessages,lunchMenuOpen,faqReply,prefersManualOrder,isCatalogOrderMessage,FIRST_CONTACT_MESSAGE,FIRST_CONTACT_REMINDER_MESSAGE,FIRST_CONTACT_REMINDER_DELAY_MS,isFirstContactJob,isFirstContactReminderJob,ORDER_CONFIRMATION_REMINDER_DELAY_MS,isOrderConfirmationReminderJob,isStoreLocationQuestion,isStoreLocationJob,STORE_LOCATION_MESSAGE,STORE_LOCATION,STORE_LOCATION_MAPS_MESSAGE,isDeliveryTimeQuestion,DELIVERY_TIME_MESSAGE,deliveryMenuFollowUp } from './whatsapp-rulebot';
@@ -231,14 +232,30 @@ async function interpret(db:Admin,j:Job){
   if(pendingSummary)await queueJob(db,`reply:${payload.inboundId}`,j.phone,'text',{text:reply,automatic:true,inboundId:payload.inboundId,summaryVersion:nextVersion,summaryTotal:total,confirmationPrompt});
   else await queueJob(db,`reply:${payload.inboundId}`,j.phone,'text',{text:reply,automatic:true,inboundId:payload.inboundId,...(confirmationPrompt?{summaryVersion:nextVersion,summaryTotal:total,confirmationPrompt:true}:{})});
 }
-export async function processJobs(db:Admin,limit=2){
+/** The exact job id is the only outbound lookup; any reserved previous
+ * attempt without positive evidence remains blocked, including templates. */
+async function recoverExistingOutbound(db:Admin,jobId:string){
+  const pre=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id,status').eq('reply_to',jobId).maybeSingle());
+  if(pre?.wa_message_id&&['accepted','sent','delivered','read','played'].includes(pre.status)){
+    checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString(),lease_until:null}).eq('id',jobId));
+    return true;
+  }
+  if(pre)throw new Error('Envio anterior requer revisão');
+  return false;
+}
+// Stop claiming new jobs before a long batch risks exhausting the worker's
+// background execution window. In-flight sends are never forcibly retried.
+export async function processJobs(db:Admin,limit=2,budgetMs=12_000){
+  const started=Date.now();
   for(let n=0;n<limit;n++){
+    if(n>0&&Date.now()-started>=budgetMs)return;
     let cfg=check(await db.from('whatsapp_settings').select('business,account_state,auto_reply_enabled,stock_exhausted_until').eq('id',1).single());
     if(cfg.stock_exhausted_until && new Date(cfg.stock_exhausted_until).getTime() <= Date.now()) {
       check(await db.rpc('expire_whatsapp_stock_exhausted'));
       cfg=check(await db.from('whatsapp_settings').select('business,account_state,auto_reply_enabled,stock_exhausted_until').eq('id',1).single());
     }
     // Receive attachments even when automatic replies are paused. Sending stays gated separately.
+    if(n>0&&Date.now()-started>=budgetMs)return;
     const claimed=check(await db.rpc('wa_claim_job'));const j=claimed?.[0];if(!j)return;
     let payloadValidated=false;
     try{
@@ -344,6 +361,7 @@ export async function processJobs(db:Admin,limit=2){
             const code=req?.public_code??(req?.order_number?`#${req.order_number}`:pdvOrder?.number?`#${pdvOrder.number}`:'');
             // Fora da janela: só confirmação (com prazo) e, se o pagamento for Pix, a chave. Nada mais.
             if(code&&(confirmation||pixKeyJob)){
+              if(await recoverExistingOutbound(db,j.id))continue;
               const {sendTemplateMessage}=await import('./whatsapp.server');
               const night=isNightOrderConfirmation();
               const waId=confirmation
@@ -356,9 +374,7 @@ export async function processJobs(db:Admin,limit=2){
           checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',processing_error:'Janela de 24h encerrada; modelo aprovado necessário',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));
           continue;
         }
-        const pre=checkEmpty(await db.from('whatsapp_messages').select('wa_message_id,status').eq('reply_to',j.id).maybeSingle());
-        if(pre?.wa_message_id&&['accepted','sent','delivered','read','played'].includes(pre.status)){checkEmpty(await db.from('whatsapp_jobs').update({state:'completed',provider_id:pre.wa_message_id,completed_at:new Date().toISOString()}).eq('id',j.id));continue;}
-        if(pre)throw new Error('Envio anterior requer revisão');
+        if(await recoverExistingOutbound(db,j.id))continue;
         let providerId:string|undefined;
         if(j.kind==='text'){
           let text=serviceReturn?serviceReturnMessage(p.shift):confirmation?orderConfirmedMessage():j.dedup_key.endsWith(':pix-key')?pixPaymentMessage(business.pixKey):p.text??'';
@@ -391,7 +407,7 @@ export async function processJobs(db:Admin,limit=2){
             if(serviceReturn&&(!p.serviceReturnId||check(await db.rpc('wa_service_return_allowed',{_id:p.serviceReturnId}))!==true)){
               checkEmpty(await db.from('whatsapp_jobs').update({state:'cancelled',lease_until:null,completed_at:new Date().toISOString()}).eq('id',j.id));continue;
             }
-            await sendTyping(j.phone,String(j.dedup_key??'').split(':').slice(1).join(':'));
+            await sendTyping(j.phone,p.inboundId??'');
             await new Promise(r=>setTimeout(r,j.dedup_key.startsWith('campaign:')?3000:1500+Math.min(1500,text.length*8)));
             const live=check(await db.from('whatsapp_conversations').select('automation_paused').eq('phone',j.phone).single());
             const liveCfg=check(await db.from('whatsapp_settings').select('business,auto_reply_enabled').eq('id',1).single());
@@ -456,6 +472,8 @@ export async function processJobs(db:Admin,limit=2){
       if(e instanceof GatewayError&&[402,403,429].includes(e.httpStatus??0)){
         const b=businessSchema.parse(cfg.business);checkEmpty(await db.from('whatsapp_settings').update({business:{...b,circuitPaused:true,circuitReason:reason.slice(0,500)}}).eq('id',1));return;
       }
+      // Leave untouched jobs pending for the next existing recovery interval.
+      if(whatsappGatewayUnavailable(e))return;
     }
   }
 }

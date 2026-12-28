@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sendLocation, shouldUseLocationFallback } from '@/lib/whatsapp.server';
+import { sendLocation, shouldUseLocationFallback, sendTyping } from '@/lib/whatsapp.server';
 import { STORE_LOCATION, STORE_LOCATION_MAPS_MESSAGE, STORE_LOCATION_MAPS_URL } from '@/lib/whatsapp-rulebot';
 
 type Row = Record<string, unknown>;
-function mockDatabase() {
+function mockDatabase(reconcileError = false) {
   const inserts: Row[] = [];
   const updates: Row[] = [];
   const db = {
@@ -25,7 +25,7 @@ function mockDatabase() {
       };
       return q;
     },
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async () => ({ data: null, error: reconcileError ? {message:'temporariamente indisponível'} : null }),
   };
   return { db: db as unknown as Parameters<typeof sendLocation>[0], inserts, updates };
 }
@@ -38,6 +38,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn());
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -83,5 +84,37 @@ describe('localização nativa da loja', () => {
     const { db } = mockDatabase();
     await expect(sendLocation(db, '5573999999999', STORE_LOCATION, { fallbackText: STORE_LOCATION_MAPS_MESSAGE })).rejects.toThrow('WhatsApp [403]');
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('proteção contra interrupções do gateway', () => {
+  it('não rebaixa um aceite persistido quando a conciliação local falha', async () => {
+    vi.mocked(fetch).mockResolvedValue(success('wamid.accepted'));
+    const {db,updates}=mockDatabase(true);
+    await expect(sendLocation(db,'5573999999999',STORE_LOCATION,{fallbackText:STORE_LOCATION_MAPS_MESSAGE})).resolves.toBe('wamid.accepted');
+    expect(updates).toContainEqual({wa_message_id:'wamid.accepted',status:'accepted'});
+    expect(updates.some(row=>row['status']==='unknown')).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('limita o indicador cosmético e não consulta quando não há identificador real', async () => {
+    vi.useFakeTimers();
+    await sendTyping('5573999999999','first-contact:invalid');
+    expect(fetch).not.toHaveBeenCalled();
+    vi.mocked(fetch).mockImplementation((_url,init)=>new Promise((_resolve,reject)=>init?.signal?.addEventListener('abort',()=>reject(new Error('aborted')))));
+    const result=sendTyping('5573999999999','wamid.inbound');
+    await vi.advanceTimersByTimeAsync(1200);
+    await expect(result).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('limita o envio travado e mantém o resultado ambíguo sem fallback', async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetch).mockImplementation((_url,init)=>new Promise((_resolve,reject)=>init?.signal?.addEventListener('abort',()=>reject(new Error('aborted')))));
+    const {db,updates}=mockDatabase();
+    const result=sendLocation(db,'5573999999999',STORE_LOCATION,{fallbackText:STORE_LOCATION_MAPS_MESSAGE});
+    const failure=expect(result).rejects.toThrow('tempo limite excedido');
+    await vi.advanceTimersByTimeAsync(12000);
+    await failure;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(updates).toContainEqual(expect.objectContaining({status:'unknown'}));
   });
 });
