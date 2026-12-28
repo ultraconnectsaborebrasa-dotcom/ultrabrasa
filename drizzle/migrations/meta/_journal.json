@@ -1548,6 +1548,13 @@
       "when": 1798376246649,
       "tag": "0220_whatsapp_dual_service_return_09_18",
       "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1798423165467,
+      "tag": "0221_service_hours_and_automatic_kitchen_shifts",
+      "breakpoints": true
     }
   ]
 }

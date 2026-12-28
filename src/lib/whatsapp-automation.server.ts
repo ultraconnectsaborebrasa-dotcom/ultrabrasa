@@ -8,7 +8,7 @@ import { businessSchema,conversationDraftSchema,missingOrderFields,followUpMessa
 import { gateway,sendText,sendLocation,sendTyping,digits } from './whatsapp.server';
 import { ATTACHMENT_ACK, ATTACHMENT_GROUP_MS, hasRecentReply } from './whatsapp-attachments';
 import { personalizeRobotMessage } from './whatsapp-personalization';
-import { isOrderConfirmationJob, canSendOrderConfirmation, canSendPdvOrderConfirmation, orderConfirmedMessage } from './whatsapp-confirmation';
+import { isOrderConfirmationJob, canSendOrderConfirmation, canSendPdvOrderConfirmation, orderConfirmedMessage, isNightOrderConfirmation } from './whatsapp-confirmation';
 import { pixPaymentMessage } from './whatsapp-payment';
 import { isStockExhaustedJob } from './whatsapp-stock-exhausted';
 import { isServiceReturnJob, serviceReturnMessage } from './whatsapp-service-return';
@@ -345,7 +345,7 @@ export async function processJobs(db:Admin,limit=2){
             // Fora da janela: só confirmação (com prazo) e, se o pagamento for Pix, a chave. Nada mais.
             if(code&&(confirmation||pixKeyJob)){
               const {sendTemplateMessage}=await import('./whatsapp.server');
-              const night=botWindow()==='night';
+              const night=isNightOrderConfirmation();
               const waId=confirmation
                 ?await sendTemplateMessage(db,j.phone,night?'pedido_confirmado_noite':'pedido_confirmado_almoco',[code],orderConfirmedMessage().replace('Seu pedido foi',`Seu pedido ${code} foi`),{orderId:p.orderId,replyTo:j.id})
                 :await sendTemplateMessage(db,j.phone,'pagamento_pix_pedido',[code,business.pixKey],pixPaymentMessage(business.pixKey),{orderId:p.orderId,replyTo:j.id});

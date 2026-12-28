@@ -11,8 +11,8 @@ describe('bot tradicional', () => {
     expect(botWindow(at('15:59'))).toBe('afterLunch');
     expect(botWindow(at('16:00'))).toBe('night');
     expect(botWindow(at('18:00'))).toBe('night');
-    expect(botWindow(at('22:09'))).toBe('night');
-    expect(botWindow(at('22:10'))).toBe('closed');
+    expect(botWindow(at('23:29'))).toBe('night');
+    expect(botWindow(at('23:30'))).toBe('closed');
     expect(botWindow(at('07:59'))).toBe('closed');
   });
   it('aceita pedidos antecipados a partir das 08h', () => {
@@ -31,10 +31,10 @@ describe('bot tradicional', () => {
     expect(isEarlyLunch(at('09:59'))).toBe(true);
     expect(isEarlyLunch(at('10:00'))).toBe(false);
   });
-  it('encerra marmitas às 14h20', () => {
-    expect(botWindow(at('14:19'))).toBe('lunch');
-    expect(botWindow(at('14:20'))).toBe('afterLunch');
-    expect(windowStart(at('14:20'))).toBe(at('14:20').toISOString());
+  it('encerra marmitas às 15h30', () => {
+    expect(botWindow(at('15:29'))).toBe('lunch');
+    expect(botWindow(at('15:30'))).toBe('afterLunch');
+    expect(windowStart(at('15:30'))).toBe(at('15:30').toISOString());
   });
   it('não reinicia a campanha na passagem das 10h', () => {
     expect(windowStart(at('08:00'))).toBe(at('08:00').toISOString());
@@ -73,10 +73,10 @@ describe('bot tradicional', () => {
     expect(parsed.extracted).toBe(false);
     expect(parsed.draft.customer).toBe('');
   });
-  it('disponibiliza o cardápio até 14h e os pedidos até 14h20', () => {
+  it('disponibiliza o cardápio e os pedidos até 15h30', () => {
     expect(lunchMenuOpen(at('13:59'))).toBe(true);
-    expect(lunchMenuOpen(at('14:00'))).toBe(false);
-    expect(botWindow(at('14:19'))).toBe('lunch');
+    expect(lunchMenuOpen(at('15:30'))).toBe(false);
+    expect(botWindow(at('15:29'))).toBe('lunch');
   });
   it('usa cinco partes no roteiro normal e remove escassez quando ela não está ativa', () => {
     expect(regularLunchMessages(defaultBusiness, 19.9)).toHaveLength(5);
@@ -90,7 +90,7 @@ describe('bot tradicional', () => {
     expect(faqReply('A entrega é grátis?', defaultBusiness, 19.9, at('11:00'))).toContain('qualquer lugar de Eunápolis');
     expect(faqReply('Qual o prazo de entrega?', defaultBusiness, 19.9, at('11:00'))).toContain('30 a 45 minutos');
     expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('16:00'))).toContain('preparos começam às 18:00');
-    expect(faqReply('O que tem hoje?', defaultBusiness, 19.9, at('14:20'))).toBe(LUNCH_CLOSED_MESSAGE);
+    expect(faqReply('O que tem hoje?', defaultBusiness, 19.9, at('15:30'))).toBe(LUNCH_CLOSED_MESSAGE);
     expect(NIGHT_MESSAGE).toContain('A partir das 16:00');
     expect(HANDOFF_MESSAGE).toContain('um atendente');
   });
@@ -124,7 +124,7 @@ describe('bot tradicional', () => {
   it('depois das 18h responde dúvidas de horário com o cardápio digital, sem falar das 17h', () => {
     expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('18:00'))).toBe(NIGHT_SERVING_MENU_MESSAGE);
     expect(faqReply('Que horas começa o preparo?', defaultBusiness, 19.9, at('19:22'))).not.toContain('16:00');
-    expect(faqReply('Vocês ainda aceitam pedidos?', defaultBusiness, 19.9, at('19:22'))).toContain('22:10');
+    expect(faqReply('Vocês ainda aceitam pedidos?', defaultBusiness, 19.9, at('19:22'))).toContain('23:30');
     expect(faqReply('Qual o horário noturno?', defaultBusiness, 19.9, at('17:30'))).toContain('A partir das 16:00');
   });
   it('registra troco no dinheiro e não pede troco no cartão ou Pix', () => {
@@ -176,6 +176,6 @@ describe('perguntas sobre entrega', () => {
     expect(deliveryMenuFollowUp(at('20:26'))).toBe(NIGHT_SERVING_MENU_MESSAGE);
     expect(deliveryMenuFollowUp(at('16:30'))).toBe(NIGHT_MESSAGE);
     expect(deliveryMenuFollowUp(at('20:26'))).not.toContain('marmita-do-dia');
-    expect(deliveryMenuFollowUp(at('15:00'))).toBeNull();
+    expect(deliveryMenuFollowUp(at('15:30'))).toBeNull();
   });
 });

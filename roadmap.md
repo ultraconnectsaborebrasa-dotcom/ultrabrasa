@@ -855,3 +855,10 @@
 ## Listas limitadas em Rotas
 - [x] Pedidos prontos e Entregadores com barras internas e altura limitada, mantendo títulos, busca e ações acessíveis; página continua livre fora das listas.
 - [x] Notebook e celular: listas rolam dentro dos quadros, entregador expande sem alongar o painel, histórico acessível e sem rolagem horizontal. Treze testes aprovados; nenhum registro alterado.
+
+## Horários atualizados e turno automático
+- [x] Ajustar marmitas até 15:30 e noite até 23:30 no WhatsApp, cardápio e validação, preservando encerramento de estoque.
+- [x] Trocar turno das novas comandas automaticamente por período e dia, preservando antigas; regra aplicada no Lovable Cloud.
+- [x] Corrigir confirmação noturna, inclusive às 22:49 e após encerramento; 234 testes passaram e numeração/horários validados em PostgreSQL isolado com rollback.
+- [x] Cozinha, abertura manual, cardápio e Marmita do Dia conferidos na prévia autenticada sem gravações nem mensagens reais; checagem sem erros.
+- [ ] Publicar para atualizar mensagens e horários no site em uso; impressão física e recebimento real de confirmação não conferidos.

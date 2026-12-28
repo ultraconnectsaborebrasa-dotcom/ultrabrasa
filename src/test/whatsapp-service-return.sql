@@ -8,9 +8,9 @@ BEGIN
  IF public.wa_next_service_shift('2026-12-14 18:00-03') IS DISTINCT FROM timestamptz '2026-12-15 09:00-03' THEN RAISE EXCEPTION 'evening stock closure returns next morning 09:00'; END IF;
  IF public.wa_service_return_window('2026-12-14 09:00-03','2026-12-13 22:15-03','2026-12-14 08:59-03') THEN RAISE EXCEPTION 'never before next shift'; END IF;
  IF NOT public.wa_service_return_window('2026-12-14 09:00-03','2026-12-13 22:15-03','2026-12-14 09:00-03') THEN RAISE EXCEPTION 'opening is inclusive'; END IF;
- IF public.wa_service_return_window('2026-12-14 09:00-03','2026-12-13 22:15-03','2026-12-14 14:20-03') THEN RAISE EXCEPTION 'morning shift end is exclusive'; END IF;
- IF NOT public.wa_service_return_window('2026-12-14 18:00-03','2026-12-14 13:00-03','2026-12-14 22:09:59-03') THEN RAISE EXCEPTION 'last evening second allowed'; END IF;
- IF public.wa_service_return_window('2026-12-14 18:00-03','2026-12-14 13:00-03','2026-12-14 22:10-03') THEN RAISE EXCEPTION 'evening shift end is exclusive'; END IF;
+ IF public.wa_service_return_window('2026-12-14 09:00-03','2026-12-13 22:15-03','2026-12-14 15:30-03') THEN RAISE EXCEPTION 'morning shift end is exclusive'; END IF;
+ IF NOT public.wa_service_return_window('2026-12-14 18:00-03','2026-12-14 13:00-03','2026-12-14 23:29:59-03') THEN RAISE EXCEPTION 'last evening second allowed'; END IF;
+ IF public.wa_service_return_window('2026-12-14 18:00-03','2026-12-14 13:00-03','2026-12-14 23:30-03') THEN RAISE EXCEPTION 'evening shift end is exclusive'; END IF;
  IF public.wa_service_return_window('2026-12-14 09:00-03','2026-12-13 09:00-03','2026-12-14 09:00-03') THEN RAISE EXCEPTION '24 hours is exclusive'; END IF;
  IF public.wa_service_return_window('2026-12-14 09:00-03','2026-12-14 09:01-03','2026-12-14 09:00-03') THEN RAISE EXCEPTION 'future inbound cannot qualify'; END IF;
  IF EXISTS(SELECT 1 FROM public.whatsapp_conversations WHERE phone=phone_fixture) THEN RAISE EXCEPTION 'fixture already exists'; END IF;

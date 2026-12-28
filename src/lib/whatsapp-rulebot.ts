@@ -144,17 +144,17 @@ export const isEarlyLunch = (now = new Date()): boolean => {
 };
 export const lunchMenuOpen = (now = new Date()): boolean => {
   const time = spHM(now);
-  return time >= '08:00' && time < '14:00';
+  return time >= '08:00' && time < '15:30';
 };
 
 export type BotWindow = 'lunch' | 'afterLunch' | 'night' | 'closed';
 const spHM = (now: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
-/** 08:00–14:20 pedidos de marmita · noite a partir das 16:00 · encerramento às 22:10. */
+/** 08:00–15:30 pedidos de marmita · noite a partir das 16:00 · encerramento às 23:30. */
 export function botWindow(now = new Date()): BotWindow {
   const t = spHM(now);
-  if (t >= '08:00' && t < '14:20') return 'lunch';
-  if (t >= '14:20' && t < '16:00') return 'afterLunch';
-  if (t >= '16:00' && t < '22:10') return 'night';
+  if (t >= '08:00' && t < '15:30') return 'lunch';
+  if (t >= '15:30' && t < '16:00') return 'afterLunch';
+  if (t >= '16:00' && t < '23:30') return 'night';
   return 'closed';
 }
 /** Início (ISO) do período atual, para não repetir a mesma mensagem fixa no mesmo período. */
@@ -164,9 +164,9 @@ export function windowStart(now = new Date()): string {
   const base = dayStart(now);
   const at = (hm: string, offsetDays = 0) => new Date(base + offsetDays * 86400000 + (Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3))) * 60000).toISOString();
   if (w === 'lunch') return at('08:00');
-  if (w === 'afterLunch') return at('14:20');
+  if (w === 'afterLunch') return at('15:30');
   if (w === 'night') return at('16:00');
-  return t >= '22:10' ? at('22:10') : at('22:10', -1);
+  return t >= '23:30' ? at('23:30') : at('23:30', -1);
 }
 
 /** Respostas predefinidas para dúvidas conhecidas; outras perguntas seguem para atendente. */
@@ -175,12 +175,12 @@ export function faqReply(text: string, b: Business, price: number, now = new Dat
   const win = botWindow(now);
   if (isDeliveryTimeQuestion(text)) return DELIVERY_TIME_MESSAGE;
   if (win === 'lunch' && isMarmitaPriceQuestion(text)) return marmitaPriceMessage(b, price);
-  if (/horario de saida|que horas.*(saem|sai)|comecam a sair|pedidos saem/.test(n)) return 'Nossos pedidos começam a sair a partir das 11:00.';
+  if (/horario de saida|que horas.*(saem|sai)|comecam a sair|pedidos saem/.test(n)) return win === 'lunch' ? 'Nossos pedidos começam a sair a partir das 11:00.' : 'O prazo estimado de entrega é de 30 a 45 minutos após a saída do pedido para entrega.';
   if (isDeliveryQuestion(text)) return b.freeDelivery ? FREE_DELIVERY_MESSAGE : null;
   if (/horario noturno|horario da noite|que horas.*(preparo|noite)|preparos comecam/.test(n)) return nightHoursReply(now);
   if (/ainda.*(aceita|aceitando)|aceita pedido|estao aceitando/.test(n)) {
-    if (win === 'lunch') return 'Sim! Estamos recebendo pedidos de marmitas até as 14:20, conforme a disponibilidade da cozinha.';
-    if (win === 'night') return 'Sim! O atendimento da noite segue até as 22:10, conforme a disponibilidade da cozinha.';
+    if (win === 'lunch') return 'Sim! Estamos recebendo pedidos de marmitas até as 15:30, conforme a disponibilidade da cozinha.';
+    if (win === 'night') return 'Sim! O atendimento da noite segue até as 23:30, conforme a disponibilidade da cozinha.';
     return null;
   }
   if (/cardapio|menu|o que tem|o que voces tem|o que vcs tem/.test(n)) {

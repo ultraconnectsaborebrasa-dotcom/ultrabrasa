@@ -51,7 +51,6 @@ export function groupCatalog(products: CatalogProduct[]) {
   return [...map.entries()].sort((a, b) => rank(a[0]) - rank(b[0]));
 }
 
-const toMin = (hhmm = '00:00') => { const [h, m] = hhmm.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 
 /** Minutes since midnight in America/Bahia. */
 export function bahiaMinutes(now = new Date()) {
@@ -66,8 +65,8 @@ export type Period = 'lunch' | 'night' | 'closed';
 export function catalogSpotlight(now: Date | null): 'lunch' | 'burgers' | 'general' {
   if (!now) return 'general';
   const minutes = bahiaMinutes(now);
-  if (minutes >= 8 * 60 && minutes < 14 * 60) return 'lunch';
-  return minutes >= 15 * 60 ? 'burgers' : 'general';
+  if (minutes >= 8 * 60 && minutes < 15 * 60 + 30) return 'lunch';
+  return minutes >= 15 * 60 + 30 ? 'burgers' : 'general';
 }
 
 export function catalogEditorialProducts(products: CatalogProduct[], now: Date | null) {
@@ -87,8 +86,8 @@ export function catalogEditorialProducts(products: CatalogProduct[], now: Date |
 
 export function currentPeriod(s: CatalogSettings | null, now = new Date()): Period {
   const t = bahiaMinutes(now);
-  if (t >= 8 * 60 && t < 14 * 60) return 'lunch';
-  const ns = 16 * 60, ne = toMin(s?.nightEnd ?? '23:30');
+  if (t >= 8 * 60 && t < 15 * 60 + 30) return 'lunch';
+  const ns = 16 * 60, ne = 23 * 60 + 30;
   if (ns <= ne ? t >= ns && t < ne : t >= ns || t < ne) return 'night';
   return 'closed';
 }
@@ -96,8 +95,8 @@ export function currentPeriod(s: CatalogSettings | null, now = new Date()): Peri
 export function catalogScheduleAvailable(category: string, s: CatalogSettings | null, now = new Date()) {
   const c = normalizeCategory(category);
   const t = bahiaMinutes(now);
-  if (c === 'Marmitas') return t >= 8 * 60 && t < 14 * 60;
-  if (['Hambúrgueres', 'Espetinhos', 'Acompanhamentos'].includes(c)) return t >= 16 * 60;
+  if (c === 'Marmitas') return t >= 8 * 60 && t < 15 * 60 + 30;
+  if (['Hambúrgueres', 'Espetinhos', 'Acompanhamentos'].includes(c)) return t >= 16 * 60 && t < 23 * 60 + 30;
   return true;
 }
 

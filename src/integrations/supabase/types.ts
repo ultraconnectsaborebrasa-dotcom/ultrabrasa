@@ -2559,6 +2559,7 @@ export type Database = {
         Returns: boolean
       }
       issue_night_delivery_qr: { Args: { p_order_id: string }; Returns: string }
+      kitchen_shift_period: { Args: { _at: string }; Returns: string }
       lease_courier_push_jobs: {
         Args: Record<PropertyKey, never>
         Returns: {

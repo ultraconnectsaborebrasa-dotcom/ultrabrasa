@@ -38,7 +38,7 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
         upsert: async (job: typeof queued[number]) => { if (!queued.some(j => j.dedup_key === job.dedup_key)) queued.push(job); return { data: null, error: null }; },
         single: async () => ({ error: null, data: table === 'whatsapp_settings'
           ? { business: { ...defaultBusiness, lunchProductId: 'm', pixKey: 'configured', stockExhausted, circuitPaused }, auto_reply_enabled: true, account_state: 'ok' }
-          : table === 'pdv_state' ? { data: { products: [{ id: 'm', name: 'Marmita', price: 19.9, stock: null, active: true }] } }
+          : table === 'pdv_state' ? { products: [{ id: 'm', name: 'Marmita', price: 19.9, stock: null, active: true }] }
           : { name: whatsappName, draft, draft_version: version, automation_paused: paused, automation_pause_reason: pauseReason, order_confirmed_at: confirmedAt, attendance_status: finished ? 'finished' : paused ? 'in_service' : 'new', assigned_to: null, last_inbound_at: inbound.created_at, attendance_started_at: attendanceStartedAt } }),
         then: (resolve: (value: unknown) => unknown) => {
           if (update?.['draft']) { draft = conversationDraftSchema.parse(update['draft']); version += 1; }
@@ -214,7 +214,7 @@ describe('marmitas: atendimento por regras', () => {
     expect(flow.queued.filter(job => job.payload.text === FIRST_CONTACT_MESSAGE)).toHaveLength(1);
     expect(flow.requests).toEqual([]);
   });
-  it('usa a mesma abertura única das 10h às 14h20', async () => {
+  it('usa a mesma abertura única das 10h às 15h30', async () => {
     vi.useFakeTimers();
     const flow = attendance(null, false, false, true);
     await flow.receive('Bom dia', '10:00', 'in-1');
@@ -281,12 +281,12 @@ describe('marmitas: atendimento por regras', () => {
     expect(flow.queued.filter(job => job.payload.text === FIRST_CONTACT_MESSAGE)).toHaveLength(1);
     expect(flow.requests).toEqual([]);
   });
-  it('não cria pedido de marmita às 14h20, mesmo com rascunho anterior', async () => {
+  it('não cria pedido de marmita às 15h30, mesmo com rascunho anterior', async () => {
     vi.useFakeTimers();
     const flow = attendance();
-    await flow.receive('Quero 2 marmitas, meu nome é Maria, Rua A, 12, bairro Centro, Pix', '14:19', 'in-1');
+    await flow.receive('Quero 2 marmitas, meu nome é Maria, Rua A, 12, bairro Centro, Pix', '15:29', 'in-1');
     expect(flow.draft().summarySent).toBe(true);
-    await flow.receive('Sim', '14:20', 'in-2');
+    await flow.receive('Sim', '15:30', 'in-2');
     expect(flow.requests).toEqual([]);
     expect(flow.draft().items[0]?.qty).toBe(2);
     expect(flow.queued.at(-1)?.payload.text).toBe(AFTERNOON_MESSAGES[1]);
@@ -297,8 +297,8 @@ describe('marmitas: atendimento por regras', () => {
     await flow.receive('Boa tarde', '15:30', 'afternoon-1');
     expect(flow.queued.map(job => job.payload.text)).toEqual([...AFTERNOON_MESSAGES]);
     expect(flow.queued.map(job => job.dedup_key)).toEqual([
-      'campaign:2026-11-16T17:20:00.000Z:afternoon:0:test',
-      'campaign:2026-11-16T17:20:00.000Z:afternoon:1:test',
+      'campaign:2026-11-16T18:30:00.000Z:afternoon:0:test',
+      'campaign:2026-11-16T18:30:00.000Z:afternoon:1:test',
     ]);
     await flow.receive('Olá', '15:31', 'afternoon-2');
     expect(flow.queued).toHaveLength(2);
@@ -323,7 +323,7 @@ describe('marmitas: atendimento por regras', () => {
     expect(again.revivedJobs).toHaveLength(1);
     expect(again.revivedJobs[0]?.['payload']).toMatchObject({ text: NIGHT_MENU_MESSAGE, inboundId: 'night-retry', automatic: true });
   });
-  it('apresenta a noite a partir das 17h, envia o cardápio após 18h e encerra às 22h10', async () => {
+  it('apresenta a noite a partir das 17h, envia o cardápio após 18h e encerra às 23h30', async () => {
     vi.useFakeTimers();
     const night = attendance(null, false, false, true);
     await night.receive('Olá', '17:00', 'night-1');
@@ -338,7 +338,7 @@ describe('marmitas: atendimento por regras', () => {
     expect(hoursAfter18.queued[0]?.payload.text).toContain('https://ultraconnectbrasa.com.br/cardapio');
     expect(hoursAfter18.queued[0]?.payload.text).not.toContain('17:00');
     const closed = attendance();
-    await closed.receive('Olá', '22:10', 'closed-1');
+    await closed.receive('Olá', '23:30', 'closed-1');
     expect(closed.queued[0]?.payload.text).toBe(CLOSING_MESSAGE);
   });
   it('transfere para atendente sem gerar resposta por IA ou pedido', async () => {
@@ -376,10 +376,10 @@ describe('marmitas: atendimento por regras', () => {
     expect(humanAtNight.queued.some(j => j.payload.text === HANDOFF_MESSAGE)).toBe(false);
     expect(humanAtNight.queued[0]?.payload.text).not.toBe(NIGHT_MESSAGE);
   });
-  it('não responde localização com a loja fechada (22:10)', async () => {
+  it('não responde localização com a loja fechada (23:30)', async () => {
     vi.useFakeTimers();
     const flow = attendance();
-    await flow.receive('Onde vocês ficam?', '22:10', 'store-location-closed');
+    await flow.receive('Onde vocês ficam?', '23:30', 'store-location-closed');
     expect(flow.queued.some(q => q.payload.text === STORE_LOCATION_MESSAGE)).toBe(false);
   });
   it.each(['08:30', '15:30', '18:00'])('responde endereço com texto e pino nativo às %s, sem iniciar pedido', async time => {

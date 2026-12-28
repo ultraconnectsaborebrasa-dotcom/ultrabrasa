@@ -190,8 +190,8 @@ function CardapioPage() {
               <MenuStep number="03" icon={<MessageCircle className="h-5 w-5" />} title="Receba a confirmação" text="Nossa equipe confirma seu pedido pelo WhatsApp." />
             </ol>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-border pt-4 text-xs font-semibold text-muted-foreground">
-              <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-primary" />Marmitas: 08:00–14:00</span>
-              <span className="flex items-center gap-1.5"><ChefHat className="h-4 w-4 text-primary" />Lanches: a partir das 16:00 · preparo às 18:00</span>
+              <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-primary" />Marmitas: 08:00–15:30</span>
+              <span className="flex items-center gap-1.5"><ChefHat className="h-4 w-4 text-primary" />Lanches: 16:00–23:30 · preparo às 18:00</span>
               <span className="flex items-center gap-1.5"><Truck className="h-4 w-4 text-primary" />Entregas saem a partir das {s?.deliveryStart ?? '11:00'}</span>
             </div>
           </div>
