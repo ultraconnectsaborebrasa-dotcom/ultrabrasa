@@ -1,5 +1,6 @@
 import { type Order } from './pdv-store';
 import { isEmployeeConsumptionMethod } from './employee-consumption';
+import { defaultCashierShift } from './cashier-session';
 
 // Settlement of an order is not necessarily a cash receipt. Keep paid() for balances.
 export const received = (o: Order) => o.payments.reduce((sum, p) => sum + (p.verification === 'unverified' || isEmployeeConsumptionMethod(p.method) ? 0 : p.amount), 0);
@@ -35,9 +36,26 @@ export function summarizeSales(orders: Order[]) {
 export const dateInput = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 
 export type SalesShift = 'morning' | 'night';
-const bahiaHour = (time: number) => Number(new Intl.DateTimeFormat('en', { timeZone: 'America/Bahia', hour: '2-digit', hourCycle: 'h23' }).format(new Date(time)));
 // Turno da comanda; pedidos antigos sem turno usam o horário da venda: antes das 16h é manhã.
-export const saleShift = (o: Order): SalesShift => o.kitchen?.shift ?? (bahiaHour(saleTime(o)) < 16 ? 'morning' : 'night');
+export const saleShift = (o: Order): SalesShift => o.kitchen?.shift ?? defaultCashierShift(new Date(saleTime(o)));
+export type SalesShiftFilter = 'total' | SalesShift;
+// Eunápolis (America/Bahia) uses UTC-03:00 year-round. Use the store's day,
+// not the terminal's timezone, and keep the existing paid/received semantics.
+export function dailySalesTotals(orders: Order[], day: string) {
+  const start = Date.parse(`${day}T00:00:00-03:00`);
+  const end = start + 24 * 60 * 60 * 1000;
+  const totals = { total: { revenue: 0, count: 0 }, morning: { revenue: 0, count: 0 }, night: { revenue: 0, count: 0 } };
+  for (const order of paidSalesSince(orders, start)) {
+    if (saleTime(order) >= end) continue;
+    const amount = received(order);
+    const shift = saleShift(order);
+    totals.total.count++;
+    totals.total.revenue += amount;
+    totals[shift].count++;
+    totals[shift].revenue += amount;
+  }
+  return totals;
+}
 export function summarizeShifts(orders: Order[]) {
   return (['morning', 'night'] as const).map(shift => {
     const summary = summarizeSales(orders.filter(o => saleShift(o) === shift));

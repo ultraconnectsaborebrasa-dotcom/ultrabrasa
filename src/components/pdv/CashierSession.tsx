@@ -5,7 +5,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Brand } from './Brand';
-import { cashAmountInput, cashierShiftLabel, defaultCashierShift, type CashierShift } from '@/lib/cashier-session';
+import { cashAmountInput, cashierShiftLabel, defaultCashierShift } from '@/lib/cashier-session';
+
+import { useCashierBusinessClock } from '@/lib/cashier-business-clock';
 
 type Status = 'loading' | 'open' | 'closed' | 'error';
 
@@ -30,14 +32,14 @@ export function CashierSessionGate({ signOut, children }: { signOut: () => Promi
 const Shell = ({ children }: { children: ReactNode }) => <main className='mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 py-8'><Brand large />{children}</main>;
 
 function CashOpening({ onOpened, signOut }: { onOpened: () => void; signOut: () => Promise<void> }) {
-  const [shift, setShift] = useState<CashierShift>(() => defaultCashierShift());
+  const { shift } = useCashierBusinessClock();
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const value = cashAmountInput(amount);
   async function open() {
     if (value === null) return;
     setBusy(true);
-    const { error } = await supabase.rpc('open_cashier_session', { p_shift: shift, p_amount: value });
+    const { error } = await supabase.rpc('open_cashier_session', { p_shift: defaultCashierShift(), p_amount: value });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success('Caixa aberto. Bom trabalho!');
@@ -46,7 +48,7 @@ function CashOpening({ onOpened, signOut }: { onOpened: () => void; signOut: () 
   return <Shell>
     <div className='text-center'><h1 className='flex items-center justify-center gap-2 text-2xl font-bold'><Banknote className='text-primary' />Abertura do caixa</h1><p className='mt-2 text-sm text-muted-foreground'>Conte o dinheiro que está na gaveta e informe o valor antes de começar.</p></div>
     <form className='space-y-4' onSubmit={event => { event.preventDefault(); void open(); }}>
-      <div><p className='mb-2 text-sm font-medium'>Turno</p><div className='grid grid-cols-2 gap-2'>{(['morning', 'night'] as const).map(code => <Button key={code} type='button' variant={shift === code ? 'default' : 'outline'} aria-pressed={shift === code} onClick={() => setShift(code)}>{cashierShiftLabel(code)}</Button>)}</div></div>
+      <div><p className='mb-2 text-sm font-medium'>Turno automático</p><p role='status' className='rounded-md border p-2 text-center font-semibold'>{cashierShiftLabel(shift)}</p></div>
       <label className='block text-sm font-medium'>Dinheiro no caixa (R$)<input aria-label='Dinheiro no caixa na abertura' className='field mt-1 text-center font-mono text-2xl' inputMode='decimal' autoFocus placeholder='0,00' value={amount} onChange={event => setAmount(event.target.value)} /></label>
       <Button type='submit' className='h-11 w-full' disabled={busy || value === null}>{busy ? 'Abrindo…' : 'Confirmar e abrir o caixa'}</Button>
     </form>
