@@ -2990,6 +2990,10 @@ export type Database = {
         Args: { delivery_id: string; new_courier_id: string }
         Returns: string
       }
+      ultrabrasa_read_meta_performance_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       ultrabrasa_read_operational_health_v1: {
         Args: Record<PropertyKey, never>
         Returns: Json
