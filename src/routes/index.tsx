@@ -5,8 +5,8 @@ import { FiscalIssuancePanel } from '@/components/pdv/FiscalIssuancePanel';
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Armchair, Bell, BellOff, ShoppingCart, ClipboardList, ChefHat, Package, Wallet, Settings, History, ShieldCheck, LogOut, Wifi, WifiOff, LoaderCircle, Users, MessageCircle, BookOpen, FileText, Activity } from "lucide-react";
-import { brl, getState, updateDraft, useStore, useSaving } from "@/lib/pdv-store";
-import { paidSalesSince, received } from "@/lib/sales-history";
+import { getState, updateDraft, useStore, useSaving } from "@/lib/pdv-store";
+import { CashierCurrentShift, CashierDailySummary } from "@/components/pdv/CashierDailySummary";
 import { AccountGate, AdminTeam } from "@/components/pdv/AccountGate";
 import { SalesHistory } from "@/components/pdv/SalesHistory";
 import { Button } from "@/components/ui/button";
@@ -106,8 +106,6 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
   const orders = useStore((s) => s.orders);
   const products = useStore((s) => s.products);
   const cashOpen = useStore((s) => s.cash.open);
-  const today = paidSalesSince(orders, new Date().setHours(0, 0, 0, 0));
-  const revenue = today.reduce((a, o) => a + received(o), 0);
   const open = orders.filter((o) => ["aberta", "cozinha", "pronto"].includes(o.status) && o.paymentStatus !== "pago");
   const kitchen = orders.filter((o) => o.status === "cozinha").length;
   const low = products.filter((p) => p.stock !== null && p.stock <= p.minStock).length;
@@ -138,7 +136,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
           <WindowMode/>
           <Button variant="ghost" size="icon" title={alerts?'Desativar avisos de pedidos do celular':'Ativar avisos de pedidos do celular'} aria-label="Avisos de pedidos do celular" aria-pressed={alerts} onClick={toggleOrderAlerts}>{alerts?<Bell/>:<BellOff/>}</Button>
           <Button variant="ghost" size="icon" title="Sair da conta" aria-label="Sair da conta" onClick={()=>void signOut()}><LogOut/></Button>
-          <div className="hidden gap-4 lg:flex"><Stat k="Vendas hoje" v={brl(revenue)} /><Stat k="Pedidos" v={String(today.length)} /></div>
+          <CashierCurrentShift/><CashierDailySummary admin={admin} orders={orders}/>
           <Button variant="ghost" onClick={() => setTab("caixa")} className={`px-3 py-1 text-xs font-semibold ${cashOpen ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
             ● Caixa {cashOpen ? "aberto" : "fechado"}
           </Button>
@@ -156,4 +154,3 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
     </div>
   );
 }
-const Stat = ({ k, v }: { k: string; v: string }) => <div className="text-right leading-tight"><div className="text-[10px] uppercase tracking-wider text-muted-foreground">{k}</div><div className="font-mono font-bold">{v}</div></div>;

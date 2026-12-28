@@ -5,8 +5,9 @@ export type CashierShift = 'morning' | 'night';
 export type CashierSession = { id: string; user_id: string; user_name: string; shift_code: string; opened_at: string; opening_amount: number; closed_at: string | null; closing_amount: number | null; abandoned: boolean };
 export const CASH_METHOD = 'Dinheiro';
 export const cashierShiftLabel = (shift: string) => shift === 'morning' ? 'Manhã' : 'Noite';
+const hourFormatter = new Intl.DateTimeFormat('en', { timeZone: 'America/Bahia', hour: '2-digit', hourCycle: 'h23' });
 export function defaultCashierShift(now = new Date()): CashierShift {
-  const hour = Number(new Intl.DateTimeFormat('en', { timeZone: 'America/Bahia', hour: '2-digit', hourCycle: 'h23' }).format(now));
+  const hour = Number(hourFormatter.format(now));
   return hour < 16 ? 'morning' : 'night';
 }
 export function cashAmountInput(value: string): number | null {
