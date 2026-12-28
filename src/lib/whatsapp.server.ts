@@ -13,16 +13,29 @@ function keys() {
   return { lovable, wa };
 }
 
-export async function gateway(path: string, init: { method?: string; body?: unknown } = {}) {
+export async function gateway(path: string, init: { method?: string; body?: unknown; timeoutMs?: number } = {}) {
   const { lovable, wa } = keys();
-  const res = await fetch(`${GATEWAY_URL}${path}`, {
-    method: init.method ?? 'GET',
-    headers: { Authorization: `Bearer ${lovable}`, 'X-Connection-Api-Key': wa, 'Content-Type': 'application/json' },
-    body: init.body === undefined ? null : JSON.stringify(init.body),
-  });
-  const text = await res.text();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? 12_000);
+  let res: Response;
+  let text: string;
+  try {
+    res = await fetch(`${GATEWAY_URL}${path}`, {
+      method: init.method ?? 'GET',
+      headers: { Authorization: `Bearer ${lovable}`, 'X-Connection-Api-Key': wa, 'Content-Type': 'application/json' },
+      body: init.body === undefined ? null : JSON.stringify(init.body),
+      signal: controller.signal,
+    });
+    text = await res.text();
+  } catch {
+    // A timeout/disconnection does not prove that the provider rejected the message.
+    throw new Error(`WhatsApp transporte indisponível: ${controller.signal.aborted ? 'tempo limite excedido' : 'falha de conexão'}`);
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) throw new Error(`WhatsApp [${res.status}]: ${text.slice(0, 500)}`);
-  return text ? JSON.parse(text) : {};
+  try { return text ? JSON.parse(text) : {}; }
+  catch { throw new Error('WhatsApp transporte indisponível: resposta inválida'); }
 }
 
 type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
@@ -48,8 +61,8 @@ export async function downloadWhatsAppMedia(mediaId:string,opts:{audio?:boolean}
 /** Best-effort "typing..." indicator via read receipt. Cosmetic: never throws. */
 export async function sendTyping(phone: string, messageId: string) {
   try {
-    if (!messageId || !digits(phone)) return;
-    await gateway('/messages', { method: 'POST', body: { messaging_product: 'whatsapp', status: 'read', message_id: messageId, typing_indicator: { type: 'text' } } });
+    if (!/^wamid\.[^\s]+$/.test(messageId) || !digits(phone)) return;
+    await gateway('/messages', { method: 'POST', timeoutMs: 1200, body: { messaging_product: 'whatsapp', status: 'read', message_id: messageId, typing_indicator: { type: 'text' } } });
   } catch { /* indicador é apenas visual */ }
 }
 
@@ -75,9 +88,7 @@ export async function sendText(db: Admin, phone: string, text: string, extra: { 
     if(!waId) throw new Error('WhatsApp não retornou o identificador; conferir envio antes de tentar novamente');
     const ins = await db.from('whatsapp_messages').update({wa_message_id:waId,status:'accepted'}).eq('id',reserved.data.id);
     if (ins.error) throw new Error(ins.error.message);
-    const reconciled = await db.rpc('wa_reconcile', { _id: waId });
-    if(reconciled.error) throw new Error(reconciled.error.message);
-    await touchConversation(db, to, body, false);
+    await finishAcceptedMessage(db, waId, to, body);
     return waId;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -129,9 +140,7 @@ export async function sendLocation(db: Admin, phone: string, location: WhatsAppL
     if(!waId) throw new Error('WhatsApp não retornou o identificador; conferir envio antes de tentar novamente');
     const ins = await db.from('whatsapp_messages').update({wa_message_id:waId,status:'accepted'}).eq('id',reserved.data.id);
     if (ins.error) throw new Error(ins.error.message);
-    const reconciled = await db.rpc('wa_reconcile', { _id: waId });
-    if(reconciled.error) throw new Error(reconciled.error.message);
-    await touchConversation(db, to, body, false);
+    await finishAcceptedMessage(db, waId, to, body);
     return waId;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -139,6 +148,17 @@ export async function sendLocation(db: Admin, phone: string, location: WhatsAppL
     if(failed.error) console.error('WhatsApp outcome persistence failed');
     throw e;
   }
+}
+
+// The provider ID was already durably recorded. Pending callbacks can be
+// reconciled later by the existing recovery path, without repeating the send.
+async function finishAcceptedMessage(db: Admin, providerId: string, phone: string, body: string) {
+  try {
+    const result = await db.rpc('wa_reconcile', { _id: providerId });
+    if (result.error) throw new Error(result.error.message);
+  } catch { console.warn('WhatsApp: conciliação pendente após aceite'); }
+  try { await touchConversation(db, phone, body, false); }
+  catch { console.warn('WhatsApp: atualização de conversa pendente após aceite'); }
 }
 
 async function touchConversation(db: Admin, phone: string, last: string, inbound: boolean, name?: string | null, at = new Date().toISOString()) {
@@ -283,9 +303,7 @@ export async function sendTemplateMessage(db: Admin, phone: string, template: st
     if (!waId) throw new Error('WhatsApp não retornou o identificador; conferir envio antes de tentar novamente');
     const up = await db.from('whatsapp_messages').update({wa_message_id:waId,status:'accepted'}).eq('id',reserved.data.id);
     if (up.error) throw new Error(up.error.message);
-    const rec = await db.rpc('wa_reconcile', { _id: waId });
-    if (rec.error) throw new Error(rec.error.message);
-    await touchConversation(db, to, body, false);
+    await finishAcceptedMessage(db, waId, to, body);
     return waId;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
