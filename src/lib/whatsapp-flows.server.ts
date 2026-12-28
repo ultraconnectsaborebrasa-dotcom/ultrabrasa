@@ -8,6 +8,7 @@ import { confirmedThisTurn } from './whatsapp-confirmed-turn.server';
 import { personalizeRobotMessage } from './whatsapp-personalization';
 type DB=SupabaseClient<Database>;
 function checked<T>(r:{data:T;error:{message:string}|null}):NonNullable<T> {if(r.error)throw new Error(r.error.message);if(r.data==null)throw new Error('Dados não encontrados.');return r.data;}
+function checkedWrite(r:{error:{message:string}|null}):void {if(r.error)throw new Error(r.error.message);}
 async function eligible(db:DB,phone:string,actor:string,automatic=false) {
   const cfg=checked(await db.from('whatsapp_settings').select('business,auto_reply_enabled,account_state').eq('id',1).single());
   const c=checked(await db.from('whatsapp_conversations').select('last_inbound_at,assigned_to,automation_paused,name').eq('phone',phone).single());
@@ -22,9 +23,9 @@ export async function startFlow(db:DB,userDb:DB,actor:string,d:{id:string;flowId
   if(previous){if(previous.started_by!==actor||previous.phone!==d.phone||previous.flow_id!==d.flowId)throw new Error('Execução inválida.');return {id:previous.id};}
   const raw=checked(await userDb.from('whatsapp_flows').select('*').eq('id',d.flowId).single());
   const flow=flowSchema.parse(raw);if(!flow.enabled)throw new Error('Ative o fluxo antes de iniciar.');
-  checked(await userDb.rpc('wa_conversation_action',{_phone:d.phone,_action:'take'}));
+  checkedWrite(await userDb.rpc('wa_conversation_action',{_phone:d.phone,_action:'take'}));
   await eligible(db,d.phone,actor);
-  checked(await db.from('whatsapp_flow_runs').insert({id:d.id,flow_id:d.flowId,phone:d.phone,steps:flow.steps,started_by:actor,due_at:nextFlowDue(flow.steps[0]!)}));
+  checkedWrite(await db.from('whatsapp_flow_runs').insert({id:d.id,flow_id:d.flowId,phone:d.phone,steps:flow.steps,started_by:actor,due_at:nextFlowDue(flow.steps[0]!)}));
   return {id:d.id};
 }
 export async function sendMedia(db:DB,phone:string,step:FlowStep,key:string,actor:string|null,source='pdv') {
@@ -36,13 +37,13 @@ export async function sendMedia(db:DB,phone:string,step:FlowStep,key:string,acto
     const media={link:signed.signedUrl,...(step.kind==='audio'&&step.path.endsWith('.ogg')?{voice:true}:{}),...(step.kind!=='audio'&&step.text?{caption:step.text}:{})};
     const r=await gateway('/messages',{method:'POST',body:{messaging_product:'whatsapp',to:phone,type:step.kind,[step.kind]:media}});
     accepted=true;const id=r?.messages?.[0]?.id;if(!id)throw new Error('Envio sem identificador; conferir conversa.');
-    checked(await db.from('whatsapp_messages').update({wa_message_id:id,status:'accepted'}).eq('id',reserved.id));
-    checked(await db.rpc('wa_reconcile',{_id:id}));
-    checked(await db.from('whatsapp_conversations').update({last_message:step.text||`[${step.kind}]`,last_message_at:new Date().toISOString()}).eq('phone',phone));
+    checkedWrite(await db.from('whatsapp_messages').update({wa_message_id:id,status:'accepted'}).eq('id',reserved.id));
+    checkedWrite(await db.rpc('wa_reconcile',{_id:id}));
+    checkedWrite(await db.from('whatsapp_conversations').update({last_message:step.text||`[${step.kind}]`,last_message_at:new Date().toISOString()}).eq('phone',phone));
     return id as string;
   } catch(e) {
     const error=e instanceof Error?e.message:'Falha de envio';
-    checked(await db.from('whatsapp_messages').update({status:whatsappSendOutcome(e,accepted),error}).eq('id',reserved.id).in('status',['sending','accepted','unknown']));throw e;
+    checkedWrite(await db.from('whatsapp_messages').update({status:whatsappSendOutcome(e,accepted),error}).eq('id',reserved.id).in('status',['sending','accepted','unknown']));throw e;
   }
 }
 export async function processFlowRuns(db:DB,limit=2) {
@@ -65,12 +66,19 @@ export async function processFlowRuns(db:DB,limit=2) {
       const existing=checked(await db.from('whatsapp_messages').select('id').eq('reply_to',key).limit(1));
       if(existing.length)throw new Error('Envio anterior requer conferência.');
       sending=true;
-      if(step.kind==='text')await sendText(db,run.phone,step.text,{replyTo:key,sentBy:run.automatic?null:run.started_by,source:run.automatic?'auto':'pdv'});
-      else await sendMedia(db,run.phone,step,key,run.automatic?null:run.started_by);
+      const providerId=step.kind==='text'
+        ?await sendText(db,run.phone,step.text,{replyTo:key,sentBy:run.automatic?null:run.started_by,source:run.automatic?'auto':'pdv'})
+        :await sendMedia(db,run.phone,step,key,run.automatic?null:run.started_by,run.automatic?'auto':'pdv');
+      if(!providerId)throw new Error('WhatsApp não retornou identificador; conferir antes de repetir.');
       const next=steps[run.step_index+1];
-      checked(await db.from('whatsapp_flow_runs').update({state:next?'pending':'completed',step_index:run.step_index+1,due_at:next?nextFlowDue(next):new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',run.id).eq('state','sending'));
+      checkedWrite(await db.from('whatsapp_flow_runs').update({state:next?'pending':'completed',step_index:run.step_index+1,due_at:next?nextFlowDue(next):new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',run.id).eq('state','sending'));
     } catch(e) {
-      checked(await db.from('whatsapp_flow_runs').update({state:sending?'unknown':'cancelled',error:e instanceof Error?e.message:'Falha no fluxo',updated_at:new Date().toISOString()}).eq('id',run.id).eq('state','sending'));
+      checkedWrite(await db.from('whatsapp_flow_runs').update({state:sending?'unknown':'cancelled',error:e instanceof Error?e.message:'Falha no fluxo',updated_at:new Date().toISOString()}).eq('id',run.id).eq('state','sending'));
+      // A cancelled keyword flow must not look like a completed attendance.
+      // Preserve staff ownership and never retry a potentially delivered step.
+      if(run.automatic){
+        checkedWrite(await db.from('whatsapp_conversations').update({attendance_status:'needs_reply'}).eq('phone',run.phone).eq('automation_paused',false).is('assigned_to',null).neq('attendance_status','finished'));
+      }
     }
   }
 }
@@ -90,3 +98,4 @@ export async function startKeywordFlow(db:DB,phone:string,inboundId:string,text:
   if(r.error&&r.error.code!=='23505')throw new Error(r.error.message);
   return true;
 }
+
