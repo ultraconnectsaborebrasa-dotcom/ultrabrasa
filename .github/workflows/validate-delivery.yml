@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'tests/delivery-preview/**'
       - 'drizzle/migrations/**'
       - 'docs/delivery-district-config.sql'
       - 'docs/operational-monitoring.sql'
@@ -21,7 +22,20 @@ jobs:
           node-version: 22
           cache: npm
       - id: install
-        run: npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund --include=dev --include=optional --no-save @testing-library/dom@10 @zxing/library@0.21.3
-      - run: npm test -- src/test/eunapolis-delivery.test.ts src/test/delivery-district-groups.test.ts src/test/courier-map-color.test.ts src/test/available-delivery-panel.test.tsx src/test/delivery-print.test.ts src/test/delivery-receipt.test.ts src/test/courier-delivery-queue.test.tsx src/test/district-editor.test.tsx src/test/delivery-operation-updates.test.tsx src/test/delivery-map-view.test.ts src/test/android-auth.test.ts src/test/android-login.test.tsx src/test/courier-sign-out.test.tsx src/test/receipt-batch-review.test.tsx src/test/pending-order-receipts.test.tsx src/test/pdv-cloud-refresh.test.ts src/test/pdv-product-projection.test.ts src/test/pdv-delta.test.ts src/test/order-history.test.ts src/test/operation-performance.test.ts src/lib/adaptive-polling.test.ts src/test/visible-polling.test.ts src/test/whatsapp-order-alerts.test.ts src/test/operations-recovery.test.ts src/test/operational-health.test.ts src/test/system-health-panel.test.tsx src/test/whatsapp-job-review.test.tsx src/test/whatsapp-send-outcome.test.ts src/test/whatsapp-jobs.test.ts src/test/whatsapp-flow-voice.test.ts src/test/whatsapp-location-sender.test.ts src/test/whatsapp-delivery-failure.test.ts
+        run: npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund --include=dev --include=optional --no-save @testing-library/dom@10 @zxing/library@0.21.3 playwright@1.58.2
+      - run: npm test -- src/test/eunapolis-delivery.test.ts src/test/delivery-district-groups.test.ts src/test/courier-map-color.test.ts src/test/available-delivery-panel.test.tsx src/test/courier-delivery-time.test.tsx src/test/delivery-dispatch.test.ts src/test/courier-stock.test.ts src/test/delivery-map-scroll.test.tsx src/test/release-delivery-control.test.tsx src/test/transfer-delivery-control.test.tsx src/test/delivery-print.test.ts src/test/delivery-receipt.test.ts src/test/courier-delivery-queue.test.tsx src/test/district-editor.test.tsx src/test/delivery-operation-updates.test.tsx src/test/delivery-map-view.test.ts src/test/android-auth.test.ts src/test/android-login.test.tsx src/test/courier-sign-out.test.tsx src/test/receipt-batch-review.test.tsx src/test/pending-order-receipts.test.tsx src/test/pdv-cloud-refresh.test.ts src/test/pdv-product-projection.test.ts src/test/pdv-delta.test.ts src/test/order-history.test.ts src/test/operation-performance.test.ts src/lib/adaptive-polling.test.ts src/test/visible-polling.test.ts src/test/whatsapp-order-alerts.test.ts src/test/operations-recovery.test.ts src/test/operational-health.test.ts src/test/system-health-panel.test.tsx src/test/whatsapp-job-review.test.tsx src/test/whatsapp-send-outcome.test.ts src/test/whatsapp-jobs.test.ts src/test/whatsapp-flow-voice.test.ts src/test/whatsapp-location-sender.test.ts src/test/whatsapp-delivery-failure.test.ts
       - if: always() && steps.install.outcome == 'success'
         run: npm run build
+      - name: Preparar navegador da prévia isolada
+        run: npx playwright install --with-deps chromium
+      - name: Conferir layout desktop, 949 px e celular
+        run: |
+          npx vite build --config tests/delivery-preview/vite.config.mjs --outDir tests/delivery-preview/dist --emptyOutDir
+          node tests/delivery-preview/check.mjs
+      - name: Guardar capturas da prévia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: central-entregas-previa
+          path: tests/delivery-preview/artifacts/*.png
+          retention-days: 7

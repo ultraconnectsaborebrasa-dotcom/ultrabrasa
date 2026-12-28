@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AvailableDeliveryPanel } from '@/components/pdv/AvailableDeliveryPanel';
@@ -147,4 +148,49 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Corrigir ponto no mapa' }));
     expect(edit).toHaveBeenCalledWith(delivery);
   });
+  it('embute a escolha no cartão e o segundo clique limpa sem consultar o mapa', () => {
+    const client = new QueryClient();
+    function Controlled() {
+      const [ids, setIds] = useState<string[]>([]);
+      return <AvailableDeliveryPanel deliveries={[delivery]} couriers={couriers} locations={[]} baseAddress="Base" selectedDeliveryId={ids[0] ?? null} selectedDeliveryIds={ids} onFocusDelivery={d => setIds([d.id])} onSelectDeliveries={ds => setIds(ds.map(d => d.id))} onLocated={vi.fn()} onAssign={vi.fn()} />;
+    }
+    render(<QueryClientProvider client={client}><Controlled/></QueryClientProvider>);
+    const card = screen.getByRole('button', {name:/#900 · Cliente Teste/});
+    fireEvent.click(card);
+    expect(card).toHaveAttribute('aria-pressed','true');
+    expect(within(card.closest('article')!).getByRole('button',{name:'Designar Perto'})).toBeTruthy();
+    fireEvent.click(card);
+    expect(card).toHaveAttribute('aria-pressed','false');
+    expect(screen.queryByRole('button',{name:'Designar Perto'})).toBeNull();
+    expect(locateMock).not.toHaveBeenCalled();
+    expect(estimateMock).not.toHaveBeenCalled();
+  });
+
+  it('mantém designação de grupo fora dos cartões e usa pendências e reservas existentes', () => {
+    const client = new QueryClient();
+    const second = {...delivery,id:'delivery-2',number:901};
+    const assigned = {...delivery,id:'assigned',courier_id:'near',route_id:'route',status:'Em rota' as const};
+    render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery,second]} rankingDeliveries={[delivery,second,assigned]} couriers={couriers} locations={[]} baseAddress="Base" selectedDeliveryId={delivery.id} selectedDeliveryIds={[delivery.id,second.id]} groupSelection onFocusDelivery={vi.fn()} onLocated={vi.fn()} onAssign={vi.fn()}/></QueryClientProvider>);
+    const strip = screen.getByLabelText('Designar grupo');
+    const button = within(strip).getByRole('button',{name:/Designar.*Perto/});
+    expect(button).toHaveTextContent('1 pendente(s) · 19 livres');
+    expect(within(screen.getByRole('region',{name:'Lista de pedidos prontos'})).queryByRole('button',{name:/Designar.*Perto/})).toBeNull();
+    expect(locateMock).not.toHaveBeenCalled();
+  });
+
+  it('bloqueia a designação enquanto estiver salvando e estima somente por clique', async () => {
+    const client = new QueryClient();
+    const assign = vi.fn();
+    const props = {deliveries:[delivery],couriers,locations:[location('near',-16.35,new Date().toISOString())],baseAddress:'Base',selectedDeliveryId:delivery.id,onFocusDelivery:vi.fn(),onLocated:vi.fn(),onAssign:assign};
+    const {rerender} = render(<QueryClientProvider client={client}><AvailableDeliveryPanel {...props} busy/></QueryClientProvider>);
+    expect(screen.getByRole('button',{name:'Designar Perto'})).toBeDisabled();
+    expect(estimateMock).not.toHaveBeenCalled();
+    rerender(<QueryClientProvider client={client}><AvailableDeliveryPanel {...props}/></QueryClientProvider>);
+    estimateMock.mockResolvedValue([{courierId:'near',distanceMeters:1000,durationSeconds:180}]);
+    fireEvent.click(screen.getByRole('button',{name:'Calcular tempo real'}));
+    await waitFor(()=>expect(screen.getByText(/3 min por vias/)).toBeTruthy());
+    expect(estimateMock).toHaveBeenCalledTimes(1);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
 });

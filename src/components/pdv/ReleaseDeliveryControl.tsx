@@ -3,7 +3,8 @@ import { Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Delivery } from '@/lib/delivery';
 
-export function ReleaseDeliveryControl({ delivery, busy, onRelease }: {
+export function ReleaseDeliveryControl({ compact = false, delivery, busy, onRelease }: {
+  compact?: boolean;
   delivery: Delivery;
   busy: boolean;
   onRelease: (delivery: Delivery) => Promise<boolean>;
@@ -18,7 +19,7 @@ export function ReleaseDeliveryControl({ delivery, busy, onRelease }: {
     finally { setSaving(false); }
   }
   return <>
-    <Button size="sm" variant="outline" disabled={busy} aria-label={`Retirar pedido ${delivery.number} do motoboy`} onClick={() => setOpen(true)}><Undo2 size={14} />Retirar do motoboy</Button>
+    <Button size="sm" variant="outline" className={compact ? "h-7 gap-1 px-1.5 text-[11px] [&_svg]:size-3" : undefined} disabled={busy} aria-label={`Retirar pedido ${delivery.number} do motoboy`} onClick={() => setOpen(true)}><Undo2 size={14} />{compact ? 'Liberar' : 'Retirar do motoboy'}</Button>
     {open && <div role="dialog" aria-modal="true" aria-label={`Retirar pedido ${delivery.number} do motoboy`} className="fixed inset-0 z-50 grid place-items-center bg-background/95 p-4">
       <div className="w-full max-w-md space-y-4 rounded-2xl border bg-card p-5 shadow-xl">
         <div className="flex items-center gap-3"><span className="rounded-xl bg-primary/10 p-3 text-primary"><Undo2 size={22} /></span><div><h3 className="text-lg font-bold">Voltar para designação?</h3><p className="text-sm text-muted-foreground">#{delivery.number} · {delivery.customer}</p></div></div>

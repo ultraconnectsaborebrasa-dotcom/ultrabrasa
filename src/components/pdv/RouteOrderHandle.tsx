@@ -14,7 +14,8 @@ export function moveRouteStop(ids: string[], source: string, target: string): st
 }
 
 /** Only the handle captures touch; the rest of the card remains scrollable. */
-export function RouteOrderHandle({ id, number, scope, ids, disabled, onReorder }: {
+export function RouteOrderHandle({ compact = false, id, number, scope, ids, disabled, onReorder }: {
+  compact?: boolean;
   id: string; number: number; scope: string; ids: string[]; disabled: boolean; onReorder: ReorderRoute;
 }) {
   const gesture = useRef<{ pointer: number; x: number; y: number; ids: string[]; target?: HTMLElement | undefined; moved: boolean } | null>(null);
@@ -30,7 +31,7 @@ export function RouteOrderHandle({ id, number, scope, ids, disabled, onReorder }
     const next = moveRouteStop(expected, id, target);
     if (next && !disabled) void onReorder(scope, expected, next);
   }
-  return <button type="button" className="flex min-h-11 w-11 shrink-0 touch-none select-none items-center justify-center rounded-lg border bg-background text-muted-foreground hover:border-primary hover:text-primary active:cursor-grabbing disabled:opacity-40 cursor-grab"
+  return <button type="button" className={`flex min-h-11 w-11 shrink-0 touch-none select-none items-center justify-center rounded-lg border bg-background text-muted-foreground hover:border-primary hover:text-primary active:cursor-grabbing disabled:opacity-40 cursor-grab ${compact ? "sm:min-h-7 sm:w-7" : ""}`}
     aria-label={`Reordenar pedido #${number}`} title="Segure e arraste; no teclado, use as setas para cima ou para baixo" disabled={disabled || ids.length < 2}
     onContextMenu={event => event.preventDefault()}
     onPointerDown={event => {
@@ -63,5 +64,5 @@ export function RouteOrderHandle({ id, number, scope, ids, disabled, onReorder }
       event.preventDefault();
       const target = ids[ids.indexOf(id) + (event.key === 'ArrowUp' ? -1 : 1)];
       if (target) save(ids, target);
-    }}><GripVertical size={22} aria-hidden="true" /></button>;
+    }}><GripVertical size={compact ? 16 : 22} aria-hidden="true" /></button>;
 }

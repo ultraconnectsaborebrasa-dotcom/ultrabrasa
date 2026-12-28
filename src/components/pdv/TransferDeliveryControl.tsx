@@ -3,7 +3,8 @@ import { ArrowLeftRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { canReceiveCourierAssignments, isCourierAvailable, deliveryExchangeError, marmitaSelectionError, type Courier, type Delivery } from '@/lib/delivery';
 
-export function TransferDeliveryControl({ delivery, deliveries, couriers, busy, onTransfer, onExchange }: {
+export function TransferDeliveryControl({ compact = false, delivery, deliveries, couriers, busy, onTransfer, onExchange }: {
+  compact?: boolean;
   delivery: Delivery;
   deliveries: Delivery[];
   couriers: Courier[];
@@ -31,8 +32,8 @@ export function TransferDeliveryControl({ delivery, deliveries, couriers, busy, 
   }
 
   return <>
-    <Button size="sm" variant="outline" disabled={busy || !candidates.length} onClick={() => { setMode('transfer'); setOpen(true); }}><ArrowLeftRight size={14} />Transferir</Button>
-    {onExchange && delivery.courier_id && <Button size="sm" variant="outline" disabled={busy || !otherDeliveries.length} onClick={() => { setMode('exchange'); setOpen(true); }}><ArrowLeftRight size={14} />Trocar entrega</Button>}
+    <Button size="sm" variant="outline" className={compact ? "h-7 gap-1 px-1.5 text-[11px] [&_svg]:size-3" : undefined} disabled={busy || !candidates.length} onClick={() => { setMode('transfer'); setOpen(true); }}><ArrowLeftRight size={14} />Transferir</Button>
+    {onExchange && delivery.courier_id && <Button size="sm" variant="outline" className={compact ? "h-7 gap-1 px-1.5 text-[11px] [&_svg]:size-3" : undefined} disabled={busy || !otherDeliveries.length} onClick={() => { setMode('exchange'); setOpen(true); }}><ArrowLeftRight size={14} />Trocar entrega</Button>}
     {open && <div role="dialog" aria-modal="true" aria-label={`Transferir pedido ${delivery.number}`} className="fixed inset-0 z-50 grid place-items-center bg-background/95 p-4"><div className="w-full max-w-md rounded-2xl border bg-card p-5 shadow-xl">
       <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><h3 className="text-lg font-bold">{mode === 'exchange' ? 'Trocar entrega' : 'Transferir pedido'} #{delivery.number}</h3><p className="text-sm text-muted-foreground">{delivery.customer} · {couriers.find(courier => courier.id === delivery.courier_id)?.name ?? 'Sem motoboy'}</p></div><Button size="icon" variant="ghost" disabled={saving} aria-label="Fechar transferência" onClick={() => setOpen(false)}><X size={18} /></Button></div>
       {mode === 'transfer' ? <label className="mt-4 block text-sm font-medium">Novo entregador<select className="field mt-1" disabled={saving} value={courierId} onChange={event => setCourierId(event.target.value)}><option value="">Selecione</option>{candidates.map(courier => { const error = marmitaSelectionError(courier, deliveries, [delivery]); return <option key={courier.id} value={courier.id} disabled={Boolean(error)}>{courier.name}{error ? ` · ${error}` : ''}</option>; })}</select></label> : <label className="mt-4 block text-sm font-medium">Entrega do outro motoboy<select className="field mt-1" disabled={saving} value={otherId} onChange={event => setOtherId(event.target.value)}><option value="">Selecione a entrega para trocar</option>{otherDeliveries.map(item => <option key={item.id} value={item.id}>#{item.number} · {item.customer} · {couriers.find(courier => courier.id === item.courier_id)?.name}</option>)}</select></label>}

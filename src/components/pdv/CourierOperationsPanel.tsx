@@ -2,7 +2,7 @@ import { courierMapColor } from '@/lib/courier-map-color';
 import { useDistrictCatalog } from '@/lib/delivery-district-cloud';
 import { RouteOrderHandle, type ReorderRoute } from './RouteOrderHandle';
 import { useCustomerPaidClaims } from '@/lib/delivery-payment';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { OrderContactInfo } from './OrderContactInfo';
@@ -25,6 +25,7 @@ import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from 
 import { TransferDeliveryControl } from './TransferDeliveryControl';
 import { ReleaseDeliveryControl } from './ReleaseDeliveryControl';
 
+const compactAction = 'h-7 gap-1 px-1.5 text-[11px] [&_svg]:size-3';
 const clockTime = (value: string | null) => value ? new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
 
 export function CourierOperationsPanel({ admin = false, manager = false, courier = false, deliveries, routes, couriers, marmitaProducts = [], busy = false, onAssign, onDeliverUnassigned, onTransfer, onExchange, onRelease, onReorder, showRouteTools=false, showShiftTools=false, onCloseShiftTools, onEditAddress }: {
@@ -60,6 +61,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   const [focus, setFocus] = useState<DeliveryMapFocus>({ type: 'all', token: 0 });
   const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(null);
   const [selectedDeliveryIds, setSelectedDeliveryIds] = useState<string[]>([]);
+  const [groupSelection, setGroupSelection] = useState(false);
   const [showUnavailable, setShowUnavailable] = useState(false);
   const [showMarmitas, setShowMarmitas] = useState(true);
   useEffect(() => {
@@ -88,13 +90,14 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     refetchInterval: 15_000,
   });
   const operations = query.data ?? { base: null, current_courier_id: null, locations: [], time_entries: [] };
-  const mappedDeliveries = deliveries.map(delivery => !deliveryCoordinates(delivery) && locatedPositions[delivery.id]?.addressKey === addressText(delivery.address) ? { ...delivery, address: { ...delivery.address, latitude: locatedPositions[delivery.id]!.latitude, longitude: locatedPositions[delivery.id]!.longitude } } : delivery);
-  const activeDeliveries = mappedDeliveries.filter(delivery => !['Entregue', 'Cancelado'].includes(delivery.status));
-  const availableDeliveries = activeDeliveries.filter(delivery => !delivery.route_id && delivery.status === 'Pronto para entrega');
+  const mappedDeliveries = useMemo(() => deliveries.map(delivery => !deliveryCoordinates(delivery) && locatedPositions[delivery.id]?.addressKey === addressText(delivery.address) ? { ...delivery, address: { ...delivery.address, latitude: locatedPositions[delivery.id]!.latitude, longitude: locatedPositions[delivery.id]!.longitude } } : delivery), [deliveries, locatedPositions]);
+  const activeDeliveries = useMemo(() => mappedDeliveries.filter(delivery => !['Entregue', 'Cancelado'].includes(delivery.status)), [mappedDeliveries]);
+  const availableDeliveries = useMemo(() => activeDeliveries.filter(delivery => !delivery.route_id && delivery.status === 'Pronto para entrega'), [activeDeliveries]);
   const hasReadyToAssign = availableDeliveries.some(delivery => delivery.status === 'Pronto para entrega');
   const activeRoutes = routes.filter(item => activeDeliveries.some(delivery => delivery.route_id === item.id));
   const mapDeliveries = activeDeliveries;
-  const orderNumbers=new Map(couriers.flatMap(c=>courierDeliveryQueue(deliveries,routes,c.id).map((d,i)=>[d.id,i+1] as const)));
+  const queues = useMemo(() => new Map(couriers.map(c => [c.id, courierDeliveryQueue(deliveries, routes, c.id)])), [couriers, deliveries, routes]);
+  const orderNumbers = useMemo(() => new Map([...queues.values()].flatMap(queue => queue.map((d,i)=>[d.id,i+1] as const))), [queues]);
   const selectedDelivery = activeDeliveries.find(delivery => delivery.id === selectedDeliveryId);
   const ownCourier = couriers.find(driver => driver.id === operations.current_courier_id);
   const availableCouriers = couriers.filter(driver => driver.active && !driver.deleted_at && isCourierAvailable(driver));
@@ -103,7 +106,8 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   const liveLocations = mapLocations.filter(location => !isCourierLocationStale(location.located_at));
   const availableCourierCount = availableCouriers.length;
   const activeCouriers = couriers.filter(driver => driver.active && !driver.deleted_at);
-  const visibleCouriers = filterCouriersByAvailability(activeCouriers, showUnavailable).concat(activeCouriers.filter(c=>!filterCouriersByAvailability(activeCouriers,showUnavailable).some(x=>x.id===c.id)&&activeDeliveries.some(d=>d.courier_id===c.id)));
+  const filteredCouriers = filterCouriersByAvailability(activeCouriers, showUnavailable);
+  const visibleCouriers = filteredCouriers.concat(activeCouriers.filter(c=>!filteredCouriers.some(x=>x.id===c.id)&&activeDeliveries.some(d=>d.courier_id===c.id)));
   const unavailableCourierCount = activeCouriers.length - filterCouriersByAvailability(activeCouriers).length;
 
   useEffect(() => {
@@ -128,6 +132,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
   const selectCourier = useCallback((courierId: string) => {setExpandedCourier(courierId);focusMap('courier', courierId);}, [focusMap]);
   const focusDelivery = useCallback((delivery: Delivery) => {
     setLocationDraft(current => current?.deliveryId === delivery.id ? current : null);
+    setGroupSelection(false);
     setSelectedDeliveryId(delivery.id);
     setSelectedDeliveryIds([delivery.id]);
     setFocus(current => ({ type: 'delivery', deliveryId: delivery.id, token: current.token + 1 }));
@@ -136,6 +141,7 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     const valid = selection.filter(delivery => delivery.status === 'Pronto para entrega' && !delivery.route_id);
     const first = valid[0];
     setLocationDraft(null);
+    setGroupSelection(valid.length > 0);
     setSelectedDeliveryIds(valid.map(delivery => delivery.id));
     setSelectedDeliveryId(first?.id ?? null);
     setFocus(current => first ? { type: 'delivery', deliveryId: first.id, token: current.token + 1 } : { type: 'all', token: current.token + 1 });
@@ -244,73 +250,67 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Carregando operação…</p> : <>
       <div data-delivery-layout className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_var(--delivery-map-width,58%)]"><aside className="min-w-0 space-y-3">
-      {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onEditAddress={onEditAddress} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
+      {canManage && <AvailableDeliveryPanel paidClaims={paidClaims} deliveries={availableDeliveries} rankingDeliveries={deliveries} groupSelection={groupSelection} couriers={availableCouriers} locations={mapLocations} showMarmitas={showMarmitas} baseAddress={operations.base?.base_address ?? ''} selectedDeliveryId={selectedDeliveryId} selectedDeliveryIds={selectedDeliveryIds} busy={busy} onFocusDelivery={focusDelivery} onSelectDeliveries={focusDeliveries} onLocated={deliveryLocated} onEditLocation={beginLocationEdit} onEditAddress={onEditAddress} onAssign={onAssign} onDeliverUnassigned={onDeliverUnassigned} />}
 
-      {canManage && <div className="space-y-3 rounded-xl border bg-card p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-base font-bold"><Motorbike size={19} className="text-primary"/> Entregadores <span className="text-sm text-muted-foreground">({visibleCouriers.length})</span></h3>{unavailableCourierCount > 0 && <Button size="sm" variant="outline" aria-pressed={showUnavailable} onClick={() => setShowUnavailable(current => !current)}>{showUnavailable ? <EyeOff size={15} /> : <Eye size={15} />}{showUnavailable ? 'Ocultar indisponíveis' : `Mostrar indisponíveis · ${unavailableCourierCount}`}</Button>}</div>
-        <div role="region" aria-label="Lista de entregadores" tabIndex={0} className="grid max-h-[min(48dvh,440px)] content-start gap-2 overflow-y-auto pr-1 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--primary)_var(--muted)]">
+      {canManage && <div className="min-w-0 space-y-1.5 rounded-xl border bg-card p-2">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-1.5 text-sm font-bold"><Motorbike size={15} className="text-primary"/> Entregadores <span className="text-sm text-muted-foreground">({visibleCouriers.length})</span></h3>{unavailableCourierCount > 0 && <Button size="sm" variant="outline" aria-pressed={showUnavailable} onClick={() => setShowUnavailable(current => !current)}>{showUnavailable ? <EyeOff size={15} /> : <Eye size={15} />}{showUnavailable ? 'Ocultar indisponíveis' : `Mostrar indisponíveis · ${unavailableCourierCount}`}</Button>}</div>
+        <div role="region" aria-label="Lista de entregadores" tabIndex={0} className="grid max-h-[min(48dvh,440px)] content-start gap-1.5 overflow-y-auto pr-1 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--primary)_var(--muted)]">
           {visibleCouriers.map(driver => {
             const location = operations.locations.find(item => item.courier_id === driver.id);
             const stale = location ? isCourierLocationStale(location.located_at) : false;
             const stock = stockFor(driver, deliveries);
             // Same canonical queue as Rotas and the courier app; stops without a batch keep their place at the end.
-            const queued = courierDeliveryQueue(deliveries, routes, driver.id);
+            const queued = queues.get(driver.id) ?? [];
             const assigned = [...queued, ...courierActiveDeliveries(deliveries, driver.id).filter(delivery => !queued.includes(delivery))];
             const assignedMarmitas = assigned.reduce((total, delivery) => total + deliveryMarmitaQuantity(delivery), 0);
             const selected = expandedCourier === driver.id;
             const ids=queued.map(d=>d.id);
             const color=courierMapColor(driver.id);
-            return <article key={driver.id} className={`space-y-2 rounded-xl border bg-background/70 p-2.5 transition-colors hover:border-primary/50 ${selected ? 'border-primary ring-1 ring-primary' : ''}`} style={{borderLeftColor:color,borderLeftWidth:4}}>
-              <button type="button" aria-expanded={selected} className="flex w-full items-start gap-2 text-left" onClick={()=>setExpandedCourier(selected?null:driver.id)}>
-                <div className="flex shrink-0 items-center gap-1 rounded-xl p-2 font-bold text-[#101316]" style={{backgroundColor:color}}><Motorbike size={20} />{driver.name.trim().charAt(0).toUpperCase()}</div>
-                <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b>{driver.name}</b><span className={`rounded-full px-2 py-0.5 text-[10px] ${driver.operational_status === 'returning' ? 'bg-warning/10 text-warning' : (driver.operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{driver.operational_status === 'returning' ? 'Voltando à base' : (driver.operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><p className={`mt-1 flex items-center gap-1 text-xs ${location && !stale ? 'text-success' : 'text-muted-foreground'}`}><span className={`size-2 rounded-full ${location && !stale ? 'bg-success' : 'bg-muted-foreground'}`} />{location ? `${stale ? 'Sem atualização recente' : 'Ao vivo'} · ${clockTime(location.located_at)} · ${Math.round(location.accuracy_meters)} m` : 'Localização não compartilhada'}</p></div>
-                <span className="shrink-0 border-l pl-2 text-right text-xs font-semibold"><span className="block text-sm tabular-nums">{assigned.length} {selected?"▴":"▾"}</span><span className="text-muted-foreground">{assigned.filter(d=>d.status==="Em rota").length} em rota</span></span>
+            return <article key={driver.id} className={`min-w-0 space-y-1.5 rounded-md border bg-background/70 p-1.5 transition-colors hover:border-primary/50 ${selected ? 'border-primary ring-1 ring-primary' : ''}`} style={{borderLeftColor:color,borderLeftWidth:4}}>
+              <button type="button" aria-expanded={selected} className="flex w-full items-start gap-1.5 text-left" onClick={()=>setExpandedCourier(selected?null:driver.id)}>
+                <div className="flex shrink-0 items-center gap-0.5 rounded-md p-1 text-xs font-bold text-[#101316]" style={{backgroundColor:color}}><Motorbike size={14} />{driver.name.trim().charAt(0).toUpperCase()}</div>
+                <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1"><b className="[overflow-wrap:anywhere] text-xs">{driver.name}</b><span className={`rounded px-1 py-0.5 text-[10px] ${driver.operational_status === 'returning' ? 'bg-warning/10 text-warning' : (driver.operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{driver.operational_status === 'returning' ? 'Voltando à base' : (driver.operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><p className={`mt-0.5 flex items-center gap-1 text-[11px] ${location && !stale ? 'text-success' : 'text-muted-foreground'}`}><span className={`size-1.5 shrink-0 rounded-full ${location && !stale ? 'bg-success' : 'bg-muted-foreground'}`} />{location ? `${stale ? 'Sem atualização recente' : 'Ao vivo'} · ${clockTime(location.located_at)} · ${Math.round(location.accuracy_meters)} m` : 'Localização não compartilhada'}</p></div>
+                <span className="shrink-0 border-l pl-1.5 text-right text-[11px] font-semibold"><span className="block text-sm tabular-nums">{assigned.length} {selected?"▴":"▾"}</span><span className="text-muted-foreground">{assigned.filter(d=>d.status==="Em rota").length} em rota</span></span>
               </button>
+              {showMarmitas && (stock.remaining === null ? <p className="rounded border border-dashed px-1.5 py-1 text-[11px] text-muted-foreground">Sem carga registrada</p> : <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 rounded bg-muted px-1.5 py-1 text-[11px]"><span>Com ele <b>{stock.remaining}</b></span><span>Reservadas <b>{stock.reserved}</b></span><span>Livres <b className={(stock.available ?? 0) < 0 ? 'text-destructive' : 'text-primary'}>{stock.available}</b></span></div>)}
               {selected&&<>
-              {showMarmitas && (stock.remaining === null ? <div className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Nenhuma carga registrada. Informe quantas marmitas ele levou.</div> : <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg bg-muted p-2"><span className="block text-xs text-muted-foreground">Com ele</span><b className="text-lg">{stock.remaining}</b></div>
-                <div className="rounded-lg bg-muted p-2"><span className="block text-xs text-muted-foreground">Reservadas</span><b className="text-lg">{stock.reserved}</b></div>
-                <div className="rounded-lg bg-primary/10 p-2"><span className="block text-xs text-muted-foreground">Disponíveis</span><b className={`text-lg ${(stock.available ?? 0) < 0 ? 'text-destructive' : 'text-primary'}`}>{stock.available}</b></div>
-              </div>)}
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-1 border-b pb-2"><b className="text-xs">Entregas com {driver.name}</b><span className="text-[11px] text-muted-foreground">{assigned.length} entrega(s){showMarmitas && assignedMarmitas > 0 ? ` · ${assignedMarmitas} marmita(s)` : ''}</span></div>
-                {assigned.length ? <ul aria-label={`Entregas com ${driver.name}`} className="mt-2 space-y-3">{assigned.map((delivery, index) => {
+                <div className="flex flex-wrap items-center justify-between gap-1 border-b pb-1"><b className="text-xs">Entregas com {driver.name}</b><span className="text-[11px] text-muted-foreground">{assigned.length} entrega(s){showMarmitas && assignedMarmitas > 0 ? ` · ${assignedMarmitas} marmita(s)` : ''}</span></div>
+                {assigned.length ? <ul aria-label={`Entregas com ${driver.name}`} className="mt-1 space-y-1.5">{assigned.map((delivery, index) => {
                   const zone = deliveryZone(delivery.address);
-                  return <li key={delivery.id} data-route-stop={delivery.id} data-order-scope={driver.id} className="min-w-0 space-y-2 rounded-lg border bg-card p-2.5 shadow-xs" style={{borderLeftColor:color,borderLeftWidth:3}}>
+                  return <li key={delivery.id} data-route-stop={delivery.id} data-order-scope={driver.id} className="min-w-0 space-y-1 rounded-md border bg-card p-1.5" style={{borderLeftColor:color,borderLeftWidth:3}}>
                     <button type="button" onClick={() => focusDelivery(delivery)} className="w-full text-left">
-                      <span className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2"><span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary">{index + 1}</span><span className="min-w-0"><b className="block break-words text-sm leading-tight">#{delivery.number} · {delivery.customer}</b><span className="mt-1 block text-[11px] text-muted-foreground">{zone?.name ?? 'Distrito a confirmar'}</span></span><span className={`rounded-md px-1.5 py-1 text-[10px] font-semibold ${delivery.status === 'Em rota' ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'}`}>{delivery.status === 'Em rota' ? 'Na rua' : delivery.status === 'Pronto para entrega' ? 'Pronta' : delivery.status}</span></span>
-                      <span className="mt-2 flex items-start gap-1.5 text-xs"><MapPin size={13} className="mt-0.5 shrink-0 text-primary" /><span className="min-w-0 break-words">{addressText(delivery.address) || 'Endereço não informado'}</span></span>
-                      <OrderAttentionBadges compact showMarmitaCount createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-2"/>
+                      <span className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-1"><span className="flex size-5 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary">{index + 1}</span><span className="min-w-0"><b className="block [overflow-wrap:anywhere] text-xs leading-tight">#{delivery.number} · {delivery.customer}</b><span className="block text-[10px] text-muted-foreground">{zone?.name ?? 'Distrito a confirmar'}</span></span><span className={`rounded-md px-1 py-0.5 text-[10px] font-semibold ${delivery.status === 'Em rota' ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'}`}>{delivery.status === 'Em rota' ? 'Na rua' : delivery.status === 'Pronto para entrega' ? 'Pronta' : delivery.status}</span></span>
+                      <span className="mt-0.5 flex items-start gap-1 text-xs"><MapPin size={13} className="mt-0.5 shrink-0 text-primary" /><span className="min-w-0 break-words">{[delivery.address.street, delivery.address.number, delivery.address.complement, delivery.address.neighborhood].filter(Boolean).join(", ") || 'Endereço não informado'}</span></span>
+                      <OrderAttentionBadges compact showMarmitaCount createdAt={delivery.created_at ?? null} note={delivery.note} items={delivery.items} className="mt-0.5 gap-1 [&>span]:px-1 [&>span]:py-0.5 [&>span]:text-[11px] [&_svg]:size-3"/>
                     </button>
-                    <div className="flex items-start justify-between gap-2"><OrderContactInfo compact phone={delivery.phone} claimedAt={paidClaims.get(delivery.order_id)}/>{onReorder&&ids.includes(delivery.id)&&<RouteOrderHandle id={delivery.id} number={delivery.number} scope={driver.id} ids={ids} disabled={busy||queued.some(d=>Boolean(d.arrived_at))} onReorder={onReorder}/>}</div>
-                    <details className="border-t pt-1.5">
-                      <summary className="cursor-pointer py-1 text-xs font-medium text-muted-foreground">Detalhes e ações · #{delivery.number}</summary>
-                      <div className="mt-2 space-y-2">
-                        {delivery.address.reference && <p className="break-words text-xs text-muted-foreground">Referência: {delivery.address.reference}</p>}
-                        <OrderAttentionBadges note={delivery.note} items={delivery.items}/>
-                        <div className="flex flex-wrap gap-1.5">
-                          {onEditAddress&&canManage&&<Button size="sm" variant="outline" onClick={()=>onEditAddress(delivery)}>Editar endereço</Button>}
-                          {canCorrectDeliveryMapPin(delivery) && <Button size="sm" variant="outline" aria-label={`Corrigir ponto do pedido #${delivery.number}`} onClick={() => beginLocationEdit(delivery)}><Pencil size={14} />Marcar no mapa</Button>}
-                          {onRelease && <ReleaseDeliveryControl delivery={delivery} busy={busy} onRelease={onRelease} />}
-                          {onTransfer && <TransferDeliveryControl delivery={delivery} deliveries={deliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} />}
-                        </div>
-                      </div>
+                    <div className="flex flex-wrap items-start justify-between gap-1"><OrderContactInfo compact phone={delivery.phone} claimedAt={paidClaims.get(delivery.order_id)}/>{onReorder&&ids.includes(delivery.id)&&<RouteOrderHandle compact id={delivery.id} number={delivery.number} scope={driver.id} ids={ids} disabled={busy||queued.some(d=>Boolean(d.arrived_at))} onReorder={onReorder}/>}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {onEditAddress && canManage && <Button size="sm" variant="outline" className={compactAction} disabled={busy} onClick={()=>onEditAddress(delivery)}><Pencil/>Editar endereço</Button>}
+                      {canCorrectDeliveryMapPin(delivery) && <Button size="sm" variant="outline" className={compactAction} disabled={busy} aria-label={`Corrigir ponto do pedido #${delivery.number}`} onClick={() => beginLocationEdit(delivery)}><MapPin/>Marcar no mapa</Button>}
+                      {onRelease && <ReleaseDeliveryControl compact delivery={delivery} busy={busy} onRelease={onRelease} />}
+                      {onTransfer && <TransferDeliveryControl compact delivery={delivery} deliveries={deliveries} couriers={couriers} busy={busy} onTransfer={onTransfer} onExchange={onExchange} />}
+                    </div>
+                    <details><summary className="cursor-pointer text-[11px] text-muted-foreground">Detalhes · #{delivery.number}</summary>
+                      {delivery.address.reference && <p className="break-words text-xs text-muted-foreground">Referência: {delivery.address.reference}</p>}
+                      <p className="break-words text-xs">{addressText(delivery.address)}</p>
+                      <OrderAttentionBadges note={delivery.note} items={delivery.items}/>
                     </details>
                   </li>;
                 })}</ul> : <p className="mt-2 text-xs text-muted-foreground">Nenhuma entrega atribuída no momento.</p>}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Button size="sm" variant="outline" disabled={!location} onClick={() => focusMap('courier', driver.id)}><LocateFixed size={14} />Localizar</Button>
-                <Button size="sm" disabled={!operations.base || !hasReadyToAssign || !isCourierAvailable(driver)} title={hasReadyToAssign ? 'Escolher entregas prontas para este motoboy' : 'Nenhuma entrega pronta para designar agora'} onClick={() => operations.base && onAssign(driver.id, operations.base.base_address, selectedDeliveryIds)}><RouteIcon size={14} />Designar</Button>
+              <div className="flex flex-wrap items-center gap-1 border-t pt-1.5">
+                <Button size="sm" variant="outline" className={compactAction} disabled={!location} onClick={() => focusMap('courier', driver.id)}><LocateFixed size={14} />Localizar</Button>
+                <Button size="sm" className={compactAction} disabled={busy || !operations.base || !hasReadyToAssign || !isCourierAvailable(driver)} title={hasReadyToAssign ? 'Escolher entregas prontas para este motoboy' : 'Nenhuma entrega pronta para designar agora'} onClick={() => operations.base && onAssign(driver.id, operations.base.base_address, selectedDeliveryIds)}><RouteIcon size={14} />Designar</Button>
+              <label className="min-w-0 text-xs"><span className="sr-only">Disponibilidade</span><select aria-label={`Disponibilidade de ${driver.name}`} className="field h-7 min-h-0 w-auto max-w-full py-0.5 text-xs" value={driver.operational_status ?? 'available'} disabled={driver.open_shift === false} onChange={event => void saveAvailability(driver.id, event.target.value as 'available' | 'unavailable' | 'returning')}><option value="available">Disponível</option><option value="unavailable">Indisponível</option><option value="returning">Voltando à base</option></select></label>
               </div>
-              <label className="block text-xs">Disponibilidade<select aria-label={`Disponibilidade de ${driver.name}`} className="field mt-1" value={driver.operational_status ?? 'available'} disabled={driver.open_shift === false} onChange={event => void saveAvailability(driver.id, event.target.value as 'available' | 'unavailable' | 'returning')}><option value="available">Disponível</option><option value="unavailable">Indisponível</option><option value="returning">Voltando à base</option></select></label>
               {showMarmitas && driver.product_name && <p className="text-xs text-muted-foreground">Carga: {driver.product_name} · {driver.journey_status === 'returned' ? 'jornada devolvida' : driver.journey_status === 'empty' ? 'estoque zerado' : 'em operação'}</p>}
-              {showMarmitas && <div className="flex flex-wrap gap-2 border-t pt-3">
-                <Button size="sm" variant="ghost" onClick={() => setStockForm({ driver, mode: 'load', quantity: '', reason: '', productId: driver.product_id ?? marmitaProducts[0]?.id ?? 'product-marmita-completa' })}><PackagePlus size={14} />Nova carga</Button>
-                {stock.remaining !== null && <Button size="sm" variant="ghost" onClick={() => setStockForm({ driver, mode: 'replenish', quantity: '', reason: '', productId: driver.product_id ?? marmitaProducts[0]?.id ?? 'product-marmita-completa' })}><PackagePlus size={14} />Reposição</Button>}
-                {stock.remaining !== null && <Button size="sm" variant="ghost" onClick={() => setStockForm({ driver, mode: 'return', quantity: String(stock.remaining), reason: '', productId: driver.product_id ?? '' })}>Registrar retorno</Button>}
-                {stock.remaining !== null && <Button size="sm" variant="ghost" onClick={() => setStockForm({ driver, mode: 'loss', quantity: '', reason: '', productId: driver.product_id ?? '' })}>Perda/avaria</Button>}
-                {stock.remaining !== null && <Button size="sm" variant="ghost" onClick={() => setStockForm({ driver, mode: 'correct', quantity: String(stock.remaining), reason: '', productId: driver.product_id ?? '' })}><Boxes size={14} />Ajustar estoque</Button>}
+              {showMarmitas && <div className="flex flex-wrap gap-1 border-t pt-1">
+                <Button size="sm" variant="ghost" className={compactAction} onClick={() => setStockForm({ driver, mode: 'load', quantity: '', reason: '', productId: driver.product_id ?? marmitaProducts[0]?.id ?? 'product-marmita-completa' })}><PackagePlus size={14} />Nova carga</Button>
+                {stock.remaining !== null && <Button size="sm" variant="ghost" className={compactAction} onClick={() => setStockForm({ driver, mode: 'replenish', quantity: '', reason: '', productId: driver.product_id ?? marmitaProducts[0]?.id ?? 'product-marmita-completa' })}><PackagePlus size={14} />Reposição</Button>}
+                {stock.remaining !== null && <Button size="sm" variant="ghost" className={compactAction} onClick={() => setStockForm({ driver, mode: 'return', quantity: String(stock.remaining), reason: '', productId: driver.product_id ?? '' })}>Registrar retorno</Button>}
+                {stock.remaining !== null && <Button size="sm" variant="ghost" className={compactAction} onClick={() => setStockForm({ driver, mode: 'loss', quantity: '', reason: '', productId: driver.product_id ?? '' })}>Perda/avaria</Button>}
+                {stock.remaining !== null && <Button size="sm" variant="ghost" className={compactAction} onClick={() => setStockForm({ driver, mode: 'correct', quantity: String(stock.remaining), reason: '', productId: driver.product_id ?? '' })}><Boxes size={14} />Ajustar estoque</Button>}
               </div>}
               {driver.open_shift === false && <p className="text-xs text-muted-foreground">Sem ponto aberto</p>}
               </>}
