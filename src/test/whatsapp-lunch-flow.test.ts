@@ -8,7 +8,7 @@ vi.mock('@lovable.dev/ai-gateway', () => ({ generateResponse: vi.fn(), GatewayEr
 import { generateResponse } from '@lovable.dev/ai-gateway';
 import { processJobs } from '@/lib/whatsapp-automation.server';
 
-function attendance(whatsappName: string | null = null, stockExhausted = false, circuitPaused = false, newAttendance = false) {
+function attendance(whatsappName: string | null = null, stockExhausted = false, circuitPaused = false, newAttendance = false, autoAck = true) {
   let draft = conversationDraftSchema.parse({});
   let version = 0;
   let inbound = { body: '', wa_message_id: '', direction: 'in', kind: 'text', created_at: '' };
@@ -36,6 +36,7 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
         eq: (field: string, value: string) => { if (field === 'direction') direction = value; if (field === 'body') body = value; return q; },
         update: (data: Record<string, unknown>) => { update = data; return q; },
         upsert: async (job: typeof queued[number]) => { if (!queued.some(j => j.dedup_key === job.dedup_key)) queued.push(job); return { data: null, error: null }; },
+        maybeSingle: async () => ({ data: null, error: null }),
         single: async () => ({ error: null, data: table === 'whatsapp_settings'
           ? { business: { ...defaultBusiness, lunchProductId: 'm', pixKey: 'configured', stockExhausted, circuitPaused }, auto_reply_enabled: true, account_state: 'ok' }
           : table === 'pdv_state' ? { products: [{ id: 'm', name: 'Marmita', price: 19.9, stock: null, active: true }] }
@@ -76,7 +77,14 @@ function attendance(whatsappName: string | null = null, stockExhausted = false, 
       claim = [{ id, phone: 'test', kind: 'interpret', dedup_key: `interpret:${id}`, payload: { inboundId: id, automatic: true } }];
       const before = queued.length;
       await processJobs(db as unknown as Parameters<typeof processJobs>[0], 1);
-      for (const job of queued.slice(before)) if (job.payload.text) outbound.push({ body: job.payload.text, created_at: new Date().toISOString() });
+      // The old fixture treated queueing as delivery. Emulate a positive provider ack
+      // explicitly; circuit-paused dispatch does not acknowledge.
+      for (const job of queued.slice(before)) if (job.payload.text && !circuitPaused && autoAck) {
+        outbound.push({ body: job.payload.text, created_at: new Date().toISOString() });
+        if (job.payload.summaryVersion===version) {
+          draft={...draft,summarySent:true,quotedTotal:job.payload.summaryTotal??0};
+        }
+      }
     },
   };
 }
@@ -139,6 +147,15 @@ describe('marmitas: atendimento por regras', () => {
     await flow.receive('Sim', '08:03', 'in-4');
     expect(flow.requests).toEqual(['wa_confirm_request']);
     expect(generateResponse).not.toHaveBeenCalled();
+  });
+  it('não confirma pedido enquanto seu resumo está somente enfileirado', async () => {
+    vi.useFakeTimers();
+    const flow=attendance(null,false,false,false,false);
+    await flow.receive('Quero 1 marmita, meu nome é Maria, Rua A, 12, bairro Centro, Pix','11:00','not-accepted');
+    expect(flow.queued.at(-1)?.payload.summaryVersion).toBe(1);
+    expect(flow.draft().summarySent).toBe(false);
+    await flow.receive('Sim','11:01','premature-confirm');
+    expect(flow.requests).not.toContain('wa_confirm_request');
   });
   it('monta o rascunho durante bloqueio de envio sem confirmar resumo não enviado', async () => {
     vi.useFakeTimers();
@@ -349,6 +366,14 @@ describe('marmitas: atendimento por regras', () => {
     expect(flow.requests).toEqual([]);
     expect(generateResponse).not.toHaveBeenCalled();
   });
+  it.each(['Qual é o prazo de entrega?', 'Qual o valor?', 'Me manda o cardápio', 'Aceita Pix?', 'Quero pedir'])('estoque encerrado tem prioridade: %s', async question => {
+    vi.useFakeTimers();
+    const flow=attendance(null,true);
+    await flow.receive(question,'13:36','closed-stock-1');
+    await flow.receive(question,'13:43','closed-stock-2');
+    expect(flow.queued.map(j=>j.payload.text)).toEqual([STOCK_EXHAUSTED_MESSAGE]);
+    expect(flow.requests).toEqual([]);
+  });
   it('responde o prazo antes de continuar o atendimento', async () => {
     vi.useFakeTimers();
     const flow = attendance();
@@ -481,3 +506,4 @@ describe('mensagem do cardápio digital', () => {
     expect(isCatalogOrderMessage('Quero 2 marmitas na Rua Viena 86')).toBe(false);
   });
 });
+
