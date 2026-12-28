@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -39,3 +39,4 @@ jobs:
           name: central-entregas-previa
           path: tests/delivery-preview/artifacts/*.png
           retention-days: 7
+          if-no-files-found: error
