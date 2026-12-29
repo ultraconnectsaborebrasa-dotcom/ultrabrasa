@@ -892,8 +892,6 @@ export type Database = {
           receipt_answered_by: string | null
           route_id: string | null
           status: string
-          urgent_at: string | null
-          urgent_by: string | null
         }
         ComputedFields: never
         Insert: {
@@ -924,8 +922,6 @@ export type Database = {
           receipt_answered_by?: string | null
           route_id?: string | null
           status?: string
-          urgent_at?: string | null
-          urgent_by?: string | null
         }
         Update: {
           address?: NonNullable<Json>
@@ -955,8 +951,6 @@ export type Database = {
           receipt_answered_by?: string | null
           route_id?: string | null
           status?: string
-          urgent_at?: string | null
-          urgent_by?: string | null
         }
         Relationships: [
           {
@@ -2934,7 +2928,6 @@ export type Database = {
         Args: { p_entry_id: string; p_paid_amount: number }
         Returns: undefined
       }
-      set_delivery_urgency: { Args: { p_delivery_id: string; p_urgent: boolean }; Returns: undefined }
       set_delivery_courier_availability: {
         Args: { p_courier_id: string; p_status: string }
         Returns: undefined
