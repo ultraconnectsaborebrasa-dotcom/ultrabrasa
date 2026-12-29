@@ -32,6 +32,17 @@ function openDelivery(number = 101) {
 describe('aplicativo de entregas do motoboy', () => {
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+  it('avisa a urgência sem mudar a sequência manual do entregador', () => {
+    const first = delivery('a', 1, 'Em rota');
+    const urgent = {...delivery('b', 2, 'Em rota'), urgent_at:'2026-11-19T12:05:00Z'};
+    render(<CourierDeliveryExperience deliveries={[first,urgent]} routes={[route]} couriers={[]} busy={false} loading={false} refreshing={false} error="" onRefresh={vi.fn()} onStart={vi.fn()} onDeliver={vi.fn()} onProblem={vi.fn(async()=>true)}/>);
+    const list = screen.getByRole('region',{name:'Escolher próxima entrega'});
+    expect(within(list).getAllByRole('listitem').map(li=>li.getAttribute('data-route-stop'))).toEqual(['a','b']);
+    expect(within(list).getByRole('button',{name:/#102 · Cliente b/})).toHaveTextContent('URGENTE');
+    openDelivery(102);
+    expect(screen.getByRole('article',{name:'Detalhes da entrega #102'})).toHaveTextContent('Prioridade da loja');
+  });
+
   it('oferece o botão compacto de venda com a quantidade livre e bloqueia a venda sem estoque', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-19T14:00:00Z'));

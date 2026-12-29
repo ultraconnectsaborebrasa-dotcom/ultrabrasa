@@ -31,6 +31,33 @@ function renderPanel(locations: CourierLiveLocation[], onAssign = vi.fn(), curre
 describe('designação da entrega pelo motoboy mais próximo', () => {
   beforeEach(() => { vi.useRealTimers(); locateMock.mockReset(); estimateMock.mockReset(); });
 
+  it('destaca o pedido urgente e permite alternar a urgência sem designar', () => {
+    const urgent={...delivery,id:'delivery-2',number:901,urgent_at:'2026-12-20T14:45:00Z'};
+    const toggle=vi.fn(), assign=vi.fn();
+    const client=new QueryClient();
+    render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery,urgent]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={null} onFocusDelivery={vi.fn()} onLocated={vi.fn()} onAssign={assign} onUrgency={toggle}/></QueryClientProvider>);
+    const list=screen.getByRole('region',{name:'Lista de pedidos prontos'});
+    expect(within(list).getAllByRole('article')[0]).toHaveTextContent('#901');
+    expect(within(list).getByText('URGENTE')).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'Remover urgência do pedido #901'}));
+    expect(toggle).toHaveBeenCalledWith(urgent,false);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('seleciona e desmarca pedidos de um grupo individualmente', () => {
+    const second={...delivery,id:'delivery-2',number:901};
+    function Interactive(){
+      const [ids,setIds]=useState<string[]>([]);
+      return <AvailableDeliveryPanel deliveries={[delivery,second]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={ids[0]??null} selectedDeliveryIds={ids} groupSelection={ids.length>1} onFocusDelivery={d=>setIds([d.id])} onSelectDeliveries={ds=>setIds(ds.map(d=>d.id))} onLocated={vi.fn()} onAssign={vi.fn()}/>;
+    }
+    render(<QueryClientProvider client={new QueryClient()}><Interactive/></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button',{name:/Centro.*Selecionar grupo/}));
+    expect(screen.getByRole('button',{name:/#901 · Cliente Teste/})).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(screen.getByRole('button',{name:/#901 · Cliente Teste/}));
+    expect(screen.getByRole('button',{name:/#901 · Cliente Teste/})).toHaveAttribute('aria-pressed','false');
+    expect(screen.getByRole('button',{name:/#900 · Cliente Teste/})).toHaveAttribute('aria-pressed','true');
+  });
+
   it('mostra o horário do pedido na Bahia e atualiza o tempo sem consultar serviços', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-20T15:08:00Z'));
@@ -113,7 +140,6 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     const select = vi.fn();
     const client = new QueryClient();
     render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={null} selectedDeliveryIds={[]} onFocusDelivery={vi.fn()} onSelectDeliveries={select} onLocated={vi.fn()} onAssign={vi.fn()} /></QueryClientProvider>);
-    fireEvent.click(screen.getByText('Agrupar por distrito e bairro'));
     fireEvent.click(screen.getByRole('button', { name: /Centro.*Selecionar grupo/ }));
     expect(select).toHaveBeenCalledWith([delivery]);
     expect(locateMock).not.toHaveBeenCalled();
@@ -124,7 +150,6 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     const second = { ...delivery, id: 'delivery-2', order_id: 'order-2', number: 901, address: { ...delivery.address, neighborhood: 'Vivendas Costa Azul' } };
     const client = new QueryClient();
     render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery, second]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={null} selectedDeliveryIds={[]} onFocusDelivery={vi.fn()} onSelectDeliveries={select} onLocated={vi.fn()} onAssign={vi.fn()} /></QueryClientProvider>);
-    fireEvent.click(screen.getByText('Agrupar por distrito e bairro'));
     fireEvent.click(screen.getByRole('button', { name: 'Distrito 3 · Selecionar distrito' }));
     expect(select).toHaveBeenCalledWith([delivery, second]);
     expect(locateMock).not.toHaveBeenCalled();
@@ -136,6 +161,7 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     const assign = vi.fn();
     const client = new QueryClient();
     render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={null} onFocusDelivery={vi.fn()} onLocated={vi.fn()} onAssign={assign} onDeliverUnassigned={deliver} /></QueryClientProvider>);
+    fireEvent.click(screen.getByText('Detalhes · #900'));
     fireEvent.click(screen.getByRole('button', { name: 'Marcar entrega #900 como entregue' }));
     expect(deliver).toHaveBeenCalledWith('delivery-1');
     expect(assign).not.toHaveBeenCalled();
@@ -145,6 +171,7 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     const edit = vi.fn();
     const client = new QueryClient();
     render(<QueryClientProvider client={client}><AvailableDeliveryPanel deliveries={[delivery]} couriers={couriers} locations={[]} baseAddress="Base Teste" selectedDeliveryId={delivery.id} onFocusDelivery={vi.fn()} onLocated={vi.fn()} onEditLocation={edit} onAssign={vi.fn()} /></QueryClientProvider>);
+    fireEvent.click(screen.getByText('Detalhes · #900'));
     fireEvent.click(screen.getByRole('button', { name: 'Corrigir ponto no mapa' }));
     expect(edit).toHaveBeenCalledWith(delivery);
   });

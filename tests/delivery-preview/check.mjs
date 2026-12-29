@@ -33,18 +33,25 @@ try {
     const ready = page.getByRole('region',{name:'Lista de pedidos prontos'});
     const team = page.getByRole('region',{name:'Lista de entregadores'});
     await ready.waitFor();
+    const indicators=page.getByLabel('Indicadores de entregas',{exact:true});
+    await indicators.getByRole('button',{name:'Prontos 6'}).click();
+    assert.equal(await indicators.getByRole('button',{name:'Prontos 6'}).getAttribute('aria-pressed'),'true');
+    assert.equal(await ready.getByText('URGENTE',{exact:true}).count(),1);
+    for(let i=0;i<3;i++){
+      await page.evaluate(()=>window.history.back());
+      await page.waitForFunction(n=>Number(document.body.dataset.backCount)===n,i+1);
+      assert.equal(new URL(page.url()).pathname,'/');
+    }
     const card = ready.getByRole('button',{name:/#1357 · Mariana/});
     await card.click();
     const assignment = ready.getByRole('button',{name:'Designar Lucas',exact:true});
     await assignment.waitFor();
     await card.click();
     assert.equal(await assignment.count(),0,'Segundo clique deve desmarcar');
-    await page.getByText('Agrupar por distrito e bairro',{exact:true}).click();
     await page.getByRole('button',{name:'Pequi · Selecionar grupo'}).click();
     await page.getByLabel('Designar grupo',{exact:true}).getByRole('button',{name:/Designar.*Lucas/}).waitFor();
     assert.equal(await ready.getByRole('button',{name:/Designar.*Lucas/}).count(),0);
     await page.getByLabel('Designar grupo',{exact:true}).getByRole('button',{name:'Limpar'}).click();
-    await page.getByText('Agrupar por distrito e bairro',{exact:true}).click();
     await card.click();
     await team.getByRole('button',{name:/Lucas.*Disponível/}).click();
     const list = team.getByRole('list',{name:'Entregas com Lucas'});
