@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { androidExchangeInput, androidPairInput, deviceBearer, sha256 } from '@/lib/android-device';
+import { androidExchangeInput, androidPairInput, androidExchangeErrorStatus, deviceBearer, sha256 } from '@/lib/android-device';
 
 export const Route = createFileRoute('/api/public/android/device')({
   server: { handlers: { POST: async ({ request }) => {
@@ -38,9 +38,8 @@ export const Route = createFileRoute('/api/public/android/device')({
       ...(value.action === 'location' ? { p_latitude: value.latitude, p_longitude: value.longitude, p_accuracy: value.accuracy, p_observed_at: value.observedAt } : {}),
     });
     if (error) {
-      const required = error.message === 'A localização é obrigatória durante o turno. Registre a saída para desativar.';
-      const invalid = error.message === 'Localização inválida ou antiga';
-      return Response.json({ error: required || invalid ? error.message : 'Aparelho sem autorização; vincule novamente.' }, { status: required ? 409 : invalid ? 400 : 401, headers });
+      const status = androidExchangeErrorStatus(error.message);
+      return Response.json({ error: status === 503 ? 'Conexão temporariamente indisponível; tente novamente.' : status === 401 ? 'Aparelho sem autorização; vincule novamente.' : error.message }, { status, headers });
     }
     return Response.json(data, { headers });
   } } },

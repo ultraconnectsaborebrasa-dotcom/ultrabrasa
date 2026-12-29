@@ -45,6 +45,8 @@ public class MainActivity extends Activity {
     private boolean resumeInFlight;
     private boolean bindingInFlight;
     private boolean pendingActivation;
+    private boolean resumed;
+    private android.widget.Toast backNotice;
     private final java.util.concurrent.ExecutorService gpsBinding = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final LoginHandoff login = new LoginHandoff();
     private String pendingLocationOrigin;
@@ -308,10 +310,10 @@ public class MainActivity extends Activity {
         if (DeviceStore.secret(this) == null) { showPair(); return; }
         boolean approximate = hasLocationPermission() && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED;
         AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Localização do turno")
-            .setMessage("A localização precisa ficar ativa durante todo o turno. Registre a saída em Ponto e GPS para encerrar."+ (approximate ? "\n\nLocalização aproximada: nas permissões de Localização, ative Usar localização precisa para melhorar o GPS." : ""))
+            .setMessage("A localização precisa ficar ativa durante todo o turno, mesmo com a tela bloqueada ou outro app aberto. Registre a saída em Ponto e GPS para encerrar. Se o Android interromper o GPS, abra o app novamente e confira as configurações de bateria."+ (approximate ? "\n\nLocalização aproximada: nas permissões de Localização, ative Usar localização precisa para melhorar o GPS." : ""))
             .setPositiveButton("Ativar ou verificar GPS", (d, which) -> activateGps(true))
             .setNegativeButton("Fechar", null);
-        if(approximate)dialog.setNeutralButton("Configurações",(d,w)->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));
+        dialog.setNeutralButton("Configurações", (d,w)->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));
         dialog.show();
     }
     private void showPair() {
@@ -359,7 +361,7 @@ public class MainActivity extends Activity {
             permissionGeneration=gpsGeneration; gpsPermissionInFlight=true;
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST); return;
         }
-        if (!getSystemService(NotificationManager.class).areNotificationsEnabled()) { if(manual) showNotice("Ative as notificações nas configurações do Android para manter o aviso permanente do GPS."); return; }
+        if (!CourierTrackingService.notificationsAllowed(this)) { if(manual) showNotice("Ative as notificações nas configurações do Android para manter o aviso permanente do GPS."); return; }
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED&&!DeviceStore.prompted(this,"approximate")){
             DeviceStore.markPrompted(this,"approximate");
             new AlertDialog.Builder(this).setTitle("Localização aproximada").setMessage("Para maior precisão, abra Configurações > Permissões > Localização e ative Usar localização precisa.").setPositiveButton("Configurações",(d,w)->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))).setNegativeButton("Fechar",null).show();
@@ -416,7 +418,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Localização do turno").setMessage(message).setPositiveButton("Entendi", null).show();
     }
     private void startGpsService() {
-        if (bindingInFlight || !DeviceStore.consent(this) || !hasLocationPermission() || !getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
+        if (!resumed || bindingInFlight || CourierTrackingService.isRunning() || !DeviceStore.consent(this) || !hasLocationPermission() || !CourierTrackingService.notificationsAllowed(this)) return;
         try { startForegroundService(new Intent(this, CourierTrackingService.class)); }
         catch (RuntimeException error) { /* Keep explicit consent; retry only while the activity is resumed. */ }
     }
@@ -430,15 +432,21 @@ public class MainActivity extends Activity {
             .setOnDismissListener(dialog -> showingError = false).show();
     }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onPause() { gpsRecovery.removeCallbacks(gpsRecoveryTick); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); CourierMessagingService.register(this); gpsRecovery.removeCallbacks(gpsRecoveryTick); gpsRecovery.post(gpsRecoveryTick); }
-    @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
+    @Override protected void onPause() { resumed=false; gpsRecovery.removeCallbacks(gpsRecoveryTick); CookieManager.getInstance().flush(); web.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); resumed=true; if (web != null) web.onResume(); CourierMessagingService.register(this); gpsRecovery.removeCallbacks(gpsRecoveryTick); gpsRecovery.post(gpsRecoveryTick); }
+    @Override public void onBackPressed() {
+        // Keep the authenticated PDV open: physical Back never traverses old login history.
+        if (backNotice != null) backNotice.cancel();
+        backNotice = android.widget.Toast.makeText(this, "Para desconectar, use Sair da conta.", android.widget.Toast.LENGTH_SHORT);
+        backNotice.show();
+    }
     @Override protected void onDestroy() {
         gpsGeneration++;gpsBinding.shutdownNow();
+        if (backNotice != null) backNotice.cancel();
         gpsRecovery.removeCallbacksAndMessages(null);
         clearPendingLocation(false);
         finishCameraRequest(false);
-        if (isFinishing()) stopService(new Intent(this, CourierTrackingService.class));
+        // The foreground GPS service is independent of the WebView lifecycle.
         if (web != null) web.destroy();
         super.onDestroy();
     }

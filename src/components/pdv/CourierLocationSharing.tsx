@@ -6,19 +6,21 @@ import { Button } from '@/components/ui/button';
 import { isCourierLocationStale, saoPauloDay, shouldSendCourierPosition, type CourierOperations } from '@/lib/courier-operations';
 import { useServerFn } from '@tanstack/react-start';
 import { createAndroidDevicePair } from '@/lib/android-device.functions';
-import { androidGpsHandoff, supportsAutomaticAndroidGps } from '@/lib/android-device';
+import { androidGpsHandoff, supportsAutomaticAndroidGps, supportsPersistentAndroidGps } from '@/lib/android-device';
 
 const REQUIRED_MESSAGE = 'A localização é obrigatória durante o turno. Registre a saída para desativar.';
 
 export function CourierLocationSharing() {
   const [nativeAndroid, setNativeAndroid] = useState<boolean | null>(null);
   const [automaticAndroid, setAutomaticAndroid] = useState(false);
+  const [persistentAndroid, setPersistentAndroid] = useState(false);
   const [pairBusy, setPairBusy] = useState(false);
   const [pairStatus, setPairStatus] = useState('');
   const createPair = useServerFn(createAndroidDevicePair);
   useEffect(() => {
     setNativeAndroid(navigator.userAgent.includes('UltraconnectEntregas/'));
     setAutomaticAndroid(supportsAutomaticAndroidGps(navigator.userAgent));
+    setPersistentAndroid(supportsPersistentAndroidGps(navigator.userAgent));
   }, []);
   const query = useQuery({
     queryKey: ['courier-location-sharing'],
@@ -216,7 +218,7 @@ export function CourierLocationSharing() {
           {!open && <Button className="w-full rounded-2xl" variant="outline" disabled={!id} onClick={() => void disableNative()}>Desativar localização</Button>}
         </> : !open && <Button className="h-11 w-full rounded-2xl" variant={sharing ? 'outline' : 'default'} disabled={!id} onClick={() => void toggleBrowserLocation()}>{sharing ? 'Desativar localização' : 'Autorizar localização'}</Button>}
       </div>
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground"><CheckCircle2 size={13} /> Alta precisão · somente com o aplicativo aberto ou minimizado</p>
+      <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground"><CheckCircle2 size={13} /> Alta precisão · {persistentAndroid ? "durante o turno, mesmo em segundo plano" : nativeAndroid ? "com o aplicativo aberto ou minimizado" : "com a página visível"}</p>
     </div>
   </section>;
 }

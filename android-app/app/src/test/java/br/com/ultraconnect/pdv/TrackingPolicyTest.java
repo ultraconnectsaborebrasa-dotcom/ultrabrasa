@@ -3,6 +3,17 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TrackingPolicyTest {
+    @Test public void serviceRestartRequiresLinkConsentPermissionAndVisibleNotification() {
+        assertTrue(TrackingPolicy.canRunService(true,true,true,true));
+        assertFalse(TrackingPolicy.canRunService(false,true,true,true));
+        assertFalse(TrackingPolicy.canRunService(true,false,true,true));
+        assertFalse(TrackingPolicy.canRunService(true,true,false,true));
+        assertFalse(TrackingPolicy.canRunService(true,true,true,false));
+        // Restart is allowed, but no fix is accepted before server shift confirmation.
+        assertFalse(TrackingPolicy.canHoldOffline(false,-1,1000));
+        assertTrue(TrackingPolicy.canHoldOffline(true,500,1000));
+        assertFalse(TrackingPolicy.canHoldOffline(true,500,60501));
+    }
     @Test public void collectsOnlyWithConsentAndOpenShift() {
         assertTrue(TrackingPolicy.canCollect(true, true, true));
         assertFalse(TrackingPolicy.canCollect(false, true, true));

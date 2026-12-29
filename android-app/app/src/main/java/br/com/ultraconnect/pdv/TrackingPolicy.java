@@ -7,6 +7,9 @@ final class TrackingPolicy {
     static final long GOOD_FIX_AGE_MS=20000, ACQUIRE_INTERVAL_MS=2000, NORMAL_INTERVAL_MS=5000;
     static boolean goodFix(long time,float accuracy,long now){return time>=now-GOOD_FIX_AGE_MS&&time<=now+15000&&Float.isFinite(accuracy)&&accuracy>0&&accuracy<=GOOD_ACCURACY;}
     static long gpsInterval(Long lastGoodSatelliteAt,long now){return lastGoodSatelliteAt!=null&&goodFix(lastGoodSatelliteAt,GOOD_ACCURACY,now)?NORMAL_INTERVAL_MS:ACQUIRE_INTERVAL_MS;}
+    static boolean canRunService(boolean linked, boolean consent, boolean permission, boolean notifications) {
+        return linked && consent && permission && notifications;
+    }
     static boolean canCollect(boolean consent, boolean enabled, boolean shiftOpen) { return consent && enabled && shiftOpen; }
     static boolean fresh(long observedAt,long now){return observedAt>=now-120000&&observedAt<=now+15000;}
     static boolean recent(long observedAt,long now){return observedAt>=now-60000&&observedAt<=now+15000;}
