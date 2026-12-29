@@ -38,6 +38,12 @@ export function DailyOfferAdmin({ renderPhoto }: { renderPhoto: (productId: stri
     });
   }, []);
 
+  // A change made in the general promotion editor must not be reverted by an old daily-offer form.
+  const effectivePrice = products.find(p => p.id === form?.productId)?.price;
+  useEffect(() => {
+    if (effectivePrice !== undefined) setForm(current => current ? { ...current, price: effectivePrice.toFixed(2) } : current);
+  }, [effectivePrice, form?.productId]);
+
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => current ? { ...current, [key]: value } : current);
   const selectProduct = (id: string) => {
     const product = products.find((p) => p.id === id);
@@ -76,7 +82,7 @@ export function DailyOfferAdmin({ renderPhoto }: { renderPhoto: (productId: stri
         <div className="grid gap-3 md:grid-cols-2">
           <label className="space-y-1 text-sm md:col-span-2"><span>Produto do PDV</span><select className="field" value={form.productId} onChange={(e) => selectProduct(e.target.value)}>{marmitas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label className="space-y-1 text-sm"><span>Título</span><Input maxLength={80} value={form.title} onChange={(e) => set('title', e.target.value)} /></label>
-          <label className="space-y-1 text-sm"><span>Preço promocional (R$)</span><Input inputMode="decimal" value={form.price} onChange={(e) => set('price', e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>Preço de venda atual (R$)</span><Input inputMode="decimal" value={form.price} onChange={(e) => set('price', e.target.value)} /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>Carnes e descrição do dia</span><Textarea rows={2} maxLength={300} value={form.description} onChange={(e) => set('description', e.target.value)} /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>Acompanhamentos — um por linha</span><Textarea rows={4} value={form.accompaniments} onChange={(e) => set('accompaniments', e.target.value)} /></label>
         </div>

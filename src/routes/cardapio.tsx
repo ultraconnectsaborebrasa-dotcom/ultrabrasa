@@ -2,13 +2,13 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, ChefHat, Clock3, Flame, MapPin, MessageCircle, Plus, Search, ShoppingBag, Sparkles, Truck, Utensils, X } from 'lucide-react';
+import { CatalogPrice } from '@/components/catalog/CatalogPrice';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { getPublicCatalog } from '@/lib/catalog.functions';
-import { catalogEditorialProducts, catalogSpotlight, catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
+import { reconcileCatalogCart, catalogEditorialProducts, catalogSpotlight, catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Brand } from '@/components/pdv/Brand';
-import { brl } from '@/lib/pdv-store';
 import { checkoutDrinkRecommendations } from '@/lib/order-beverages';
 
 const catalogQuery = queryOptions({ queryKey: ['public-catalog'], queryFn: () => getPublicCatalog(), staleTime: 15_000, refetchInterval: 15_000 });
@@ -44,6 +44,7 @@ function CardapioPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const s = data.settings;
   const stockExhausted = data.stockExhausted;
+  useEffect(() => setCart(current => reconcileCatalogCart(current, data.products)), [data.products]);
 
   useEffect(() => {
     const update = () => { const time = new Date(); setNow(time); setPeriod(currentPeriod(data.settings, time)); };
@@ -91,7 +92,7 @@ function CardapioPage() {
   const spotlight = catalogSpotlight(now);
   const dailyBanner = spotlight === 'lunch' && data.dailyOffer?.active ? data.dailyOffer : null;
   const editorialProducts = useMemo(() => catalogEditorialProducts(data.products, now), [data.products, now]);
-  const heroProduct = dailyBanner ? { image: dailyBanner.image, name: dailyBanner.title, category: 'Marmita do Dia', price: dailyBanner.price, id: dailyBanner.productId } : editorialProducts[0];
+  const heroProduct = dailyBanner ? { image: dailyBanner.image, name: dailyBanner.title, category: 'Marmita do Dia', price: dailyBanner.price, regularPrice: dailyBanner.regularPrice, id: dailyBanner.productId } : editorialProducts[0];
   const featured = editorialProducts.filter(product => product.id !== heroProduct?.id).slice(0, 3);
   const cartCount = cart.reduce((total, line) => total + line.qty, 0);
   const resultCount = visibleGroups.reduce((total, [, items]) => total + items.length, 0);
@@ -151,7 +152,7 @@ function CardapioPage() {
               <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-2 text-xs font-extrabold text-primary shadow-glow backdrop-blur-xl sm:right-6 sm:top-6"><Sparkles className="h-4 w-4" />{spotlight === 'lunch' ? 'Marmita do Dia · 08h–14h' : spotlight === 'burgers' ? 'Hambúrgueres em destaque' : 'Escolha da casa'}</div>
               {heroProduct && <div className="menu-hero-product absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 rounded-2xl border border-primary/20 bg-background/80 p-4 backdrop-blur-2xl sm:inset-x-6 sm:bottom-6 sm:p-5">
                 <div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{heroProduct.category}</p><p className="mt-1 line-clamp-2 font-display text-xl font-extrabold leading-tight sm:text-2xl">{heroProduct.name}</p></div>
-                <span className="shrink-0 font-display text-2xl font-extrabold text-primary sm:text-3xl">{brl(heroProduct.price)}</span>
+                <CatalogPrice price={heroProduct.price} regularPrice={heroProduct.regularPrice} className="shrink-0 font-display text-2xl font-extrabold text-primary sm:text-3xl"/>
               </div>}
             </div>
           </div>
@@ -175,7 +176,7 @@ function CardapioPage() {
             {data.dailyOffer?.active && marmitasVisible && <Link to="/marmita-do-dia" className="menu-feature-card menu-premium-feature menu-gold-halo group relative min-h-[390px] min-w-[84vw] snap-start overflow-hidden rounded-[1.75rem] border border-primary/30 bg-card sm:min-w-[380px] md:min-w-0">
               <MenuImage src={data.dailyOffer.image} alt="Marmita do dia" className="absolute inset-0 h-full w-full object-cover" />
               <div className="menu-feature-overlay absolute inset-0" />
-              <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-extrabold text-primary-foreground"><Flame className="h-3.5 w-3.5" />Marmita do dia</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">Oferta de hoje</p><h3 className="font-display text-3xl font-extrabold">{data.dailyOffer.title}</h3><p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{data.dailyOffer.description}</p><div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><b className="font-display text-3xl text-primary">{brl(data.dailyOffer.price)}</b><span className="flex items-center gap-1 text-sm font-bold">Conhecer a marmita<ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span></div></div>
+              <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-extrabold text-primary-foreground"><Flame className="h-3.5 w-3.5" />Marmita do dia</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">Oferta de hoje</p><h3 className="font-display text-3xl font-extrabold">{data.dailyOffer.title}</h3><p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{data.dailyOffer.description}</p><div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><CatalogPrice price={data.dailyOffer.price} regularPrice={data.dailyOffer.regularPrice} className="font-display text-3xl font-extrabold text-primary"/><span className="flex items-center gap-1 text-sm font-bold">Conhecer a marmita<ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span></div></div>
             </Link>}
             {featured.map((product, index) => <FeaturedProductCard key={product.id} product={product} index={index} qty={inCart(product.id)} canOrder={canAdd(product)} orderingDisabled={stockExhausted} onAdd={() => add(product)} onDetails={() => setSelectedId(product.id)} />)}
           </div>
@@ -219,7 +220,7 @@ function CardapioPage() {
               <DialogTitle className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{selectedProduct.name}</DialogTitle>
               <DialogDescription className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">{selectedProduct.description?.trim() || 'Este produto ainda não tem descrição cadastrada.'}</DialogDescription>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
-                <span className="font-display text-3xl font-extrabold text-primary">{brl(selectedProduct.price)}</span>
+                <CatalogPrice price={selectedProduct.price} regularPrice={selectedProduct.regularPrice} className="font-display text-3xl font-extrabold text-primary"/>
                 <Button disabled={!canAdd(selectedProduct)} className="menu-cta rounded-full px-6" onClick={() => { add(selectedProduct); setSelectedId(null); }}>
                   <Plus className="h-4 w-4" />{canAdd(selectedProduct) ? 'Adicionar ao pedido' : stockExhausted ? 'Pedidos pausados' : !selectedProduct.available ? 'Esgotado' : 'Fora do horário'}
                 </Button>
@@ -249,7 +250,7 @@ function FeaturedProductCard({ product, index, qty, canOrder, orderingDisabled, 
     <button type="button" aria-label={`Ver detalhes de ${product.name}`} onClick={onDetails} className="menu-detail-trigger absolute inset-0 z-10 rounded-[1.75rem]" />
     <MenuImage src={product.image} alt={product.name} className="absolute inset-0 h-full w-full object-cover" />
     <div className="menu-feature-overlay absolute inset-0" />
-    <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-1.5 text-xs font-extrabold text-primary backdrop-blur-xl"><Sparkles className="h-3.5 w-3.5" />Destaque da casa</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{product.category}</p><h3 className="line-clamp-2 font-display text-3xl font-extrabold">{product.name}</h3>{product.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>}<div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><b className="font-display text-3xl text-primary">{brl(product.price)}</b>{canOrder ? <Button onClick={onAdd} className="menu-cta menu-buy-pulse relative z-20 rounded-full px-5" aria-label={`Adicionar destaque ${product.name}`}><Plus className="h-4 w-4" />{qty ? `Adicionar mais · ${qty}` : 'Quero este'}</Button> : <span className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground">{orderingDisabled ? 'Pedidos pausados' : !product.available ? 'Esgotado' : 'Fora do horário'}</span>}</div></div>
+    <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-1.5 text-xs font-extrabold text-primary backdrop-blur-xl"><Sparkles className="h-3.5 w-3.5" />Destaque da casa</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{product.category}</p><h3 className="line-clamp-2 font-display text-3xl font-extrabold">{product.name}</h3>{product.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>}<div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><CatalogPrice price={product.price} regularPrice={product.regularPrice} className="font-display text-3xl font-extrabold text-primary"/>{canOrder ? <Button onClick={onAdd} className="menu-cta menu-buy-pulse relative z-20 rounded-full px-5" aria-label={`Adicionar destaque ${product.name}`}><Plus className="h-4 w-4" />{qty ? `Adicionar mais · ${qty}` : 'Quero este'}</Button> : <span className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground">{orderingDisabled ? 'Pedidos pausados' : !product.available ? 'Esgotado' : 'Fora do horário'}</span>}</div></div>
   </article>;
 }
 
@@ -268,7 +269,7 @@ function ProductCard({ product: p, index, scheduled, orderingDisabled, qty, onAd
       <h3 className="line-clamp-2 min-h-10 text-sm font-extrabold leading-tight sm:min-h-12 sm:text-base">{p.name}</h3>
       {p.description && <p className="mt-1.5 line-clamp-2 min-h-8 text-[11px] leading-relaxed text-muted-foreground sm:min-h-10 sm:text-xs">{p.description}</p>}
       <div className="mt-auto flex min-h-12 items-end justify-between gap-2 pt-3">
-        <span className="font-display text-lg font-extrabold text-primary sm:text-xl">{brl(p.price)}</span>
+        <CatalogPrice price={p.price} regularPrice={p.regularPrice} className="font-display text-lg font-extrabold text-primary sm:text-xl"/>
         {canOrder ? <Button onClick={onAdd} aria-label={`Adicionar ${p.name}`} size="icon" className="menu-add-button menu-cta menu-buy-pulse relative z-20 size-10 shrink-0 rounded-full shadow-glow sm:size-11"><Plus className="h-5 w-5" /></Button> : <span className="pb-1 text-[10px] font-bold text-muted-foreground">No momento, indisponível</span>}
       </div>
     </div>

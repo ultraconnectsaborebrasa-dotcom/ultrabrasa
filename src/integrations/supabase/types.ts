@@ -58,6 +58,8 @@ export type Database = {
           illustrative: boolean
           image_url: string | null
           product_id: string
+          promotion_price: number | null
+          regular_price: number | null
           published: boolean
           sort: number
           updated_at: string
@@ -69,6 +71,8 @@ export type Database = {
           illustrative?: boolean
           image_url?: string | null
           product_id: string
+          promotion_price?: number | null
+          regular_price?: number | null
           published?: boolean
           sort?: number
           updated_at?: string
@@ -79,6 +83,8 @@ export type Database = {
           illustrative?: boolean
           image_url?: string | null
           product_id?: string
+          promotion_price?: number | null
+          regular_price?: number | null
           published?: boolean
           sort?: number
           updated_at?: string
@@ -707,6 +713,7 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           id: string
+          map_color: string | null
           name: string
           operational_status: string
           phone: string
@@ -718,6 +725,7 @@ export type Database = {
           active?: boolean
           deleted_at?: string | null
           deleted_by?: string | null
+          map_color?: string | null
           id?: string
           name: string
           operational_status?: string
@@ -729,6 +737,7 @@ export type Database = {
           active?: boolean
           deleted_at?: string | null
           deleted_by?: string | null
+          map_color?: string | null
           id?: string
           name?: string
           operational_status?: string
@@ -2822,6 +2831,14 @@ export type Database = {
         Returns: undefined
       }
       revoke_pdv_access: { Args: { target: string }; Returns: undefined }
+      set_catalog_product_promotion: {
+        Args: { p_product_id: string; p_expected_price: number; p_expected_regular: number | null; p_promotion_price: number | null }
+        Returns: Json
+      }
+      set_delivery_courier_color: {
+        Args: { p_courier_id: string; p_color: string | null }
+        Returns: undefined
+      }
       save_catalog_daily_offer: { Args: { _input: Json }; Returns: undefined }
       save_catalog_product: {
         Args: {

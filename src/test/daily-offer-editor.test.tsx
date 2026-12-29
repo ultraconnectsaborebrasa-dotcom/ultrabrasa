@@ -6,8 +6,9 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(), upload: vi.fn(), error: vi.fn(),
 vi.mock('sonner', () => ({ toast: { error: mocks.error, success: mocks.success } }));
 vi.mock('@/lib/pdv-store', () => ({
   useStore: (select: (state: object) => unknown) => select({ products: [{ id: 'marmita', name: 'Marmita completa', category: 'Marmitas', price: 19.9, active: true, stock: 20, minStock: 5 }] }),
-  brl: (n: number) => `R$ ${n}`, setState: vi.fn(),
+  brl: (n: number) => `R$ ${n}`, setState: vi.fn(), isSaving: () => false, useSaving: () => false,
 }));
+vi.mock('@/lib/pdv-cloud', () => ({ refreshCloud: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   from: (table: string) => ({ select: () => table === 'catalog_products'
     ? Promise.resolve({ data: [{ product_id: 'marmita', description: '', image_url: '/original.jpg', published: true, featured: false, sort: 0 }], error: null })
@@ -38,6 +39,16 @@ describe('editor da Marmita do Dia', () => {
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('save_catalog_daily_offer', { _input: expect.objectContaining({ productId: 'marmita', title: 'Cardápio de quinta', description: 'Frango e carne assada', accompaniments: ['Arroz', 'Feijão', 'Salada'], price: 19.9, stock: 20 }) }));
   });
 
+  it('grava a promoção no preço compartilhado sem chamar o editor de estoque ou foto', async () => {
+    mocks.rpc.mockResolvedValue({ data: { price: 17.9, regularPrice: 19.9 }, error: null });
+    render(<CatalogAdmin />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Promoção de Marmita completa' }));
+    fireEvent.change(screen.getByLabelText('Preço promocional de Marmita completa'), { target: { value: '17,90' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar promoção' }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('set_catalog_product_promotion', { p_product_id: 'marmita', p_expected_price: 19.9, p_expected_regular: null, p_promotion_price: 17.9 }));
+    expect(mocks.rpc).not.toHaveBeenCalledWith('save_catalog_daily_offer', expect.anything());
+    expect(mocks.rpc).not.toHaveBeenCalledWith('save_catalog_product', expect.anything());
+  });
   it('mantém a foto anterior quando o salvamento falha', async () => {
     mocks.rpc.mockResolvedValue({ error: { message: 'Falha no salvamento' } });
     render(<CatalogAdmin />);

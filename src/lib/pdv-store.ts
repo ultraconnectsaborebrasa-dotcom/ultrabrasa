@@ -185,7 +185,8 @@ export const paid = (o: Order) => o.payments.reduce((a, p) => a + (p.verificatio
 export function addToDraft(prod: Product) {
   setState((s) => {
     const items = s.draft.items.map(i => ({...i}));
-    const ex = items.find((i) => i.productId === prod.id && !i.note);
+    // A new item must use the current sale price even if a previously quoted line exists.
+    const ex = items.find((i) => i.productId === prod.id && i.price === prod.price && !i.note);
     if (ex) ex.qty += 1;
     else items.push({ uid: uid(), productId: prod.id, name: prod.name, price: prod.price, qty: 1, note: "" });
     return { ...s, draft: { ...s.draft, items: items.map((i) => ({ ...i })) } };

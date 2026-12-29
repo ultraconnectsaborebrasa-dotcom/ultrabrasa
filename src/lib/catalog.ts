@@ -1,12 +1,12 @@
 export type CatalogProduct = {
-  id: string; name: string; category: string; price: number; available: boolean;
+  id: string; name: string; category: string; price: number; regularPrice?: number | null; available: boolean;
   description: string; image: string | null; illustrative: boolean; featured: boolean; sort: number;
 };
 export type DailyOfferConfig = {
   productId: string; title: string; description: string; accompaniments: string[]; active: boolean;
 };
 export type DailyOffer = DailyOfferConfig & {
-  name: string; price: number; stock: number | null; minStock: number; available: boolean; image: string | null;
+  name: string; price: number; regularPrice?: number | null; stock: number | null; minStock: number; available: boolean; image: string | null;
 };
 export type CatalogSettings = {
   lunchStart?: string; lunchEnd?: string; nightStart?: string; nightEnd?: string;
@@ -129,6 +129,24 @@ export function restorePlacedCatalogOrder(raw: string | null, now = new Date()):
   } catch { return null; }
 }
 export type CartLine = { productId: string; name: string; price: number; qty: number; note: string };
+/** Update only prospective cart lines; already registered orders keep their stored amounts. */
+export function reconcileCatalogCart(cart: CartLine[], products: Pick<CatalogProduct, 'id' | 'name' | 'price'>[]): CartLine[] {
+  let changed = false;
+  const next = cart.map(line => {
+    const product = products.find(p => p.id === line.productId);
+    if (!product || (product.price === line.price && product.name === line.name)) return line;
+    changed = true;
+    return { ...line, name: product.name, price: product.price };
+  });
+  return changed ? next : cart;
+}
+
+/** The checkout RPC, not the browser's earlier quote, determines the stored order prices. */
+export function confirmedCatalogCart(cart: CartLine[], summary: unknown): CartLine[] | null {
+  if (!Array.isArray(summary) || summary.length !== cart.length) return null;
+  if (!summary.every(row => row && typeof row.name === 'string' && Number.isFinite(row.price) && row.price > 0 && Number.isInteger(row.qty) && row.qty > 0)) return null;
+  return cart.map((line, index) => ({...line, name: summary[index].name, price: summary[index].price, qty: summary[index].qty, note: typeof summary[index].note === 'string' ? summary[index].note : line.note}));
+}
 export type PaymentChoice = 'Pix' | 'Crédito' | 'Débito' | 'Dinheiro';
 export type CheckoutForm = {
   customer: string; phone: string; type: 'Delivery' | 'Retirada';

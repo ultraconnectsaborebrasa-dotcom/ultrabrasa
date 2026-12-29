@@ -1,20 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useStore, brl, setState } from "@/lib/pdv-store";
+import { useStore, brl, setState, isSaving, useSaving } from "@/lib/pdv-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DailyOfferAdmin } from "@/components/pdv/DailyOfferAdmin";
+import { CatalogPromotionEditor } from "./CatalogPromotionEditor";
+import { activePromotionReference } from "@/lib/catalog-promotion";
+import { refreshCloud } from "@/lib/pdv-cloud";
 import { Camera } from "lucide-react";
 
-type Row = { product_id: string; description: string; image_url: string | null; illustrative: boolean; published: boolean; featured: boolean; sort: number };
+type Row = { product_id: string; description: string; image_url: string | null; illustrative: boolean; published: boolean; featured: boolean; sort: number; regular_price?: number | null; promotion_price?: number | null };
 
 export function CatalogAdmin() {
   const products = useStore((s) => s.products);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
+  const pendingShared = useSaving();
+  const [promotionBusy, setPromotionBusy] = useState(false);
   const [names, setNames] = useState<Record<string,string>>({});
 
   useEffect(() => {
@@ -26,7 +31,7 @@ export function CatalogAdmin() {
 
   const list = useMemo(() => products.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())), [products, q]);
   const get = (id: string): Row => rows[id] ?? { product_id: id, description: "", image_url: null, illustrative: false, published: true, featured: false, sort: 0 };
-  const set = (id: string, patch: Partial<Row>) => setRows((r) => ({ ...r, [id]: { ...get(id), ...patch } }));
+  const set = (id: string, patch: Partial<Row>) => setRows((r) => ({ ...r, [id]: { ...(r[id] ?? get(id)), ...patch } }));
 
   async function save(id: string, override?: Partial<Row>) {
     const name=(names[id]??products.find(p=>p.id===id)?.name??'').trim();
@@ -40,6 +45,22 @@ export function CatalogAdmin() {
     }
     error ? toast.error(error.message) : toast.success("Cardápio atualizado");
     return !error;
+  }
+
+  async function savePromotion(id: string, effective: number, original: number | null, next: number | null) {
+    if (promotionBusy || isSaving()) return false;
+    setPromotionBusy(true);
+    try {
+      const { data, error } = await supabase.rpc("set_catalog_product_promotion", { p_product_id: id, p_expected_price: effective, p_expected_regular: original, p_promotion_price: next });
+      if (error) { toast.error(error.message); return false; }
+      const result = data as { price: number; regularPrice: number | null };
+      set(id, { regular_price: result.regularPrice, promotion_price: result.regularPrice === null ? null : result.price });
+      try { if (!isSaving()) await refreshCloud(); }
+      catch { toast.warning("Promoção salva, mas a sincronização do caixa está pendente."); }
+      toast.success(next === null ? "Promoção encerrada" : "Promoção ativada em todos os canais");
+      return true;
+    } catch { toast.error("Não foi possível salvar a promoção. Confira a conexão."); return false; }
+    finally { setPromotionBusy(false); }
   }
 
   async function upload(id: string, file: File) {
@@ -75,7 +96,7 @@ export function CatalogAdmin() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-bold">Cardápio digital</h2>
-          <p className="text-sm text-muted-foreground">Edite foto, descrição e o que aparece em /cardapio. Preço e estoque vêm dos Produtos.</p>
+          <p className="text-sm text-muted-foreground">Edite foto, descrição e o que aparece em /cardapio. Configure promoções válidas em todos os canais. O estoque continua vindo do PDV.</p>
         </div>
         <div className="flex gap-2">
           <Input placeholder="Buscar produto" value={q} onChange={(e) => setQ(e.target.value)} className="w-56" />
@@ -90,6 +111,7 @@ export function CatalogAdmin() {
             </div>
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-center justify-between gap-2"><b className="truncate">{p.name}</b><span className="text-sm text-muted-foreground">{brl(p.price)}</span></div>
+              <CatalogPromotionEditor name={p.name} price={p.price} regularPrice={activePromotionReference(p.price, r.regular_price, r.promotion_price)} busy={promotionBusy || pendingShared || saving !== null} onSave={next => savePromotion(p.id, p.price, activePromotionReference(p.price, r.regular_price, r.promotion_price), next)} />
               <label className="block space-y-1 text-sm"><span>Nome do produto</span><Input aria-label={`Nome do produto ${p.name}`} maxLength={120} value={names[p.id]??p.name} onChange={e=>setNames(n=>({...n,[p.id]:e.target.value}))}/></label>
               <Textarea rows={2} maxLength={400} placeholder="Descrição" value={r.description} onChange={(e) => set(p.id, { description: e.target.value })} />
               <div className="flex gap-2">
