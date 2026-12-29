@@ -46,6 +46,7 @@ try {
     await card.click();
     const assignment = ready.getByRole('button',{name:'Designar Lucas',exact:true});
     await assignment.waitFor();
+    assert.ok(await assignment.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.closest('[aria-label="Lista de pedidos prontos"]').getBoundingClientRect();return r.top>=p.top-1&&r.bottom<=p.bottom+1;}),'Designação visível dentro da fila após selecionar');
     await card.click();
     assert.equal(await assignment.count(),0,'Segundo clique deve desmarcar');
     await page.getByRole('button',{name:'Pequi · Selecionar grupo'}).click();

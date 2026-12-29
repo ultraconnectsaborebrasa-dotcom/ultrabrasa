@@ -41,6 +41,8 @@ export function AvailableDeliveryPanel({ deliveries, rankingDeliveries = deliver
 }) {
   const config=useDistrictCatalog();
   const panelRef=useRef<HTMLElement>(null);
+  const listRef=useRef<HTMLDivElement>(null);
+  const assignmentRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(readyFocus){panelRef.current?.focus({preventScroll:true});panelRef.current?.scrollIntoView?.({block:'start',behavior:'smooth'});}},[readyFocus]);
   const client = useQueryClient();
   const locate = useServerFn(locateDeliveryOnMap);
@@ -59,6 +61,13 @@ export function AvailableDeliveryPanel({ deliveries, rankingDeliveries = deliver
   const selected = deliveries.find(delivery => delivery.id === selectedDeliveryId) ?? selectedDeliveries[0] ?? null;
   const selectionReady = selectedDeliveries.length > 0;
   const isGroup = groupSelection || selectedDeliveries.length > 1;
+  // Reveal the assignment choices inside the independently scrolling list, not the entire page.
+  useEffect(()=>{
+    const list=listRef.current, choices=assignmentRef.current;
+    if(!selectionReady||isGroup||!list||!choices)return;
+    const listRect=list.getBoundingClientRect(), choiceRect=choices.getBoundingClientRect();
+    if(choiceRect.bottom>listRect.bottom)list.scrollTop+=Math.min(choiceRect.bottom-listRect.bottom,choiceRect.top-listRect.top);
+  },[selectedDeliveryId,selectionReady,isGroup]);
   const point = selectedDeliveries.length === 1 ? deliveryCoordinates(selectedDeliveries[0]!) : null;
   const ranked = point ? rankCourierLocations(point, locations) : [];
   const distanceByCourier = new Map(ranked.map(location => [location.courier_id, location.distanceMeters]));
@@ -131,7 +140,7 @@ export function AvailableDeliveryPanel({ deliveries, rankingDeliveries = deliver
   if (!isGroup && selectionReady && selected && !visible.some(delivery => delivery.id === selected.id)) visible.push(selected);
 
   function assignmentChoices() {
-    return <div className="space-y-1.5 border-t border-primary/25 bg-primary/5 p-1.5" aria-label={isGroup ? 'Designar grupo' : 'Designar pedido selecionado'}>
+    return <div ref={isGroup?undefined:assignmentRef} className="space-y-1.5 border-t border-primary/25 bg-primary/5 p-1.5" aria-label={isGroup ? 'Designar grupo' : 'Designar pedido selecionado'}>
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h4 className="flex items-center gap-1 text-xs font-semibold"><Navigation size={13} className="text-primary"/>{isGroup ? `${selectedDeliveries.length} entregas selecionadas` : 'Motoboys recomendados'}</h4>
         {isGroup ? <Button size="sm" variant="ghost" className={actionClass} disabled={busy} onClick={() => onSelectDeliveries?.([])}><X/>Limpar</Button> : <Button size="sm" variant="outline" className={actionClass} disabled={busy || estimating || !candidates.some(candidate => locationQuality.get(candidate.courier.id) === 'live')} onClick={() => void calculateEstimates()}>{estimating ? <LoaderCircle className="animate-spin"/> : <Navigation/>}{estimating ? 'Calculando…' : 'Calcular tempo real'}</Button>}
@@ -177,13 +186,13 @@ export function AvailableDeliveryPanel({ deliveries, rankingDeliveries = deliver
     {isGroup && selectionReady && <div className="rounded-md border border-primary/30">{assignmentChoices()}</div>}
     {selected && !selectionReady && <p className="text-xs text-primary">Entrega já na rua. Não será designada novamente.</p>}
     <label className="relative block"><Search size={13} className="absolute left-2 top-2 text-muted-foreground"/><input aria-label="Buscar saída atual" className="field h-7 min-h-0 py-1 pl-7 text-xs" placeholder="Número, cliente ou endereço" value={query} onChange={event => {setQuery(event.target.value);setLimit(6);}}/></label>
-    {!deliveries.length ? <p className="rounded-md border border-dashed p-2 text-center text-xs text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div role="region" aria-label="Lista de pedidos prontos" tabIndex={0} className="grid max-h-[min(42dvh,360px)] content-start gap-1.5 overflow-y-auto pr-1 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--primary)_var(--muted)]">
+    {!deliveries.length ? <p className="rounded-md border border-dashed p-2 text-center text-xs text-muted-foreground">Nenhuma entrega aguardando designação.</p> : <div ref={listRef} role="region" aria-label="Lista de pedidos prontos" tabIndex={0} className="grid max-h-[min(42dvh,360px)] content-start gap-1.5 overflow-y-auto pr-1 [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--primary)_var(--muted)]">
       {visible.map(delivery => {
         const selectedCard = selectedIds.includes(delivery.id);
         const hasPoint = Boolean(deliveryCoordinates(delivery));
         const loading = locatingId === delivery.id;
         const ready = !delivery.route_id && !delivery.courier_id && delivery.status === 'Pronto para entrega';
-        return <article key={delivery.id} className={`min-w-0 rounded-md border bg-card ${isUrgentDelivery(delivery) ? 'border-red-500 ring-1 ring-red-500/40' : selectedCard ? 'border-primary' : 'hover:border-primary/50'}`}>
+        return <article key={delivery.id} className={`min-w-0 rounded-md border bg-card ${isUrgentDelivery(delivery) ? (selectedCard?'border-red-500 ring-2 ring-primary':'border-red-500 ring-1 ring-red-500/40') : selectedCard ? 'border-primary' : 'hover:border-primary/50'}`}>
           <button type="button" aria-pressed={selectedCard} disabled={busy || Boolean(locatingId)} onClick={() => void chooseDelivery(delivery)} className="flex w-full items-start gap-1.5 p-1.5 text-left">
             <span className={`grid size-6 shrink-0 place-items-center rounded ${selectedCard ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>{loading ? <LoaderCircle size={14} className="animate-spin"/> : selectedCard ? <Check size={14}/> : <MapPin size={14}/>}</span>
             <span className="min-w-0 flex-1">
