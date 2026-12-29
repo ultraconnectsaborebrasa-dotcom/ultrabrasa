@@ -1,3 +1,5 @@
+import { isUrgentDelivery } from '@/lib/delivery-priority';
+import { DeliveryUrgencyBadge } from './DeliveryUrgency';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -210,15 +212,16 @@ export function CourierDeliveryExperience({
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><ListOrdered size={19} /></span>
             <div className="min-w-0 flex-1"><h3 className="font-bold">Entregas pendentes · {activeStops.length}</h3><p className="mt-1 text-sm text-muted-foreground">{activeArrival ? 'Chegada confirmada: finalize ou informe um problema antes de trocar.' : 'Toque para abrir. Segure o puxador para reorganizar.'}</p></div>
           </div>
+          {activeStops.some(isUrgentDelivery)&&<p role="status" className="mt-2 rounded-lg border border-red-500/60 bg-red-500/10 p-2 text-sm font-semibold text-red-500">{activeStops.filter(isUrgentDelivery).length} entrega(s) URGENTE(S). Confira a prioridade indicada pela loja.</p>}
           <ol className="mt-3 grid gap-2">{displayedStops.map((stop, index) => {
             const arrived = Boolean(stop.arrived_at);
             return <li key={stop.id} data-route-stop={stop.id} data-order-scope={orderScope} className="min-w-0 rounded-xl">
               <div className="flex items-stretch gap-1.5">
-              <div className={`min-w-0 flex-1 overflow-hidden rounded-xl border transition-colors ${arrived ? 'border-primary bg-primary/5' : 'bg-background hover:border-primary/50'}`}>
+              <div className={`min-w-0 flex-1 overflow-hidden rounded-xl border transition-colors ${isUrgentDelivery(stop) ? 'border-red-500 bg-red-500/5 ring-1 ring-red-500/40' : arrived ? 'border-primary bg-primary/5' : 'bg-background hover:border-primary/50'}`}>
               <button type="button" disabled={!canFinishDelivery(stop.status) || Boolean(activeArrival && activeArrival.id !== stop.id)} title={activeArrival && activeArrival.id !== stop.id ? 'Conclua ou registre uma ocorrência na entrega já iniciada' : 'Abrir entrega'} onClick={() => setStopId(stop.id)} className="flex w-full min-w-0 items-start gap-3 p-3 text-left disabled:opacity-50">
                 <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-bold ${arrived ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{index + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <b className="block break-words text-base">#{stop.number} · {stop.customer || 'Cliente'}</b>
+                  <DeliveryUrgencyBadge delivery={stop} courier/><b className="block break-words text-base">#{stop.number} · {stop.customer || 'Cliente'}</b>
                   <span className="mt-1 block break-words text-sm font-medium">{addressText(stop.address) || 'Endereço não informado'}</span>
                   <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{arrived ? 'Chegada confirmada' : stop.status === 'Em rota' ? 'Em entrega' : stop.status}</span></span>
                   <span className="mt-2 block"><OrderTime createdAt={stop.created_at ?? null} compact /></span>
@@ -234,13 +237,13 @@ export function CourierDeliveryExperience({
         </section>
         </>}
 
-        {detailOpen && route && selectedStop && <article ref={detailRef} tabIndex={-1} aria-label={`Detalhes da entrega #${selectedStop.number}`} className="scroll-mt-24 overflow-hidden rounded-2xl border bg-card shadow-sm">
+        {detailOpen && route && selectedStop && <article ref={detailRef} tabIndex={-1} aria-label={`Detalhes da entrega #${selectedStop.number}`} className={`scroll-mt-24 overflow-hidden rounded-2xl border bg-card shadow-sm ${isUrgentDelivery(selectedStop)?'border-red-500':''}`}>
           <div className="flex items-center justify-between gap-2 border-b bg-primary/5 p-3">
             <Button type="button" variant="ghost" className="gap-2 px-2" disabled={finishingBusy} onClick={() => setStopId(null)}><ArrowLeft size={18} /> Todas as entregas</Button>
             <span className="text-xs font-semibold text-muted-foreground">{displayedStops.indexOf(selectedStop) + 1} de {displayedStops.length}</span>
           </div>
 
-          <div className="p-4 sm:p-5">
+          <div className="p-4 sm:p-5"><DeliveryUrgencyBadge delivery={selectedStop} courier/>
             <div className="mt-3 flex items-start justify-between gap-3">
               <div><h3 className="text-2xl font-black ">{selectedStop.customer || 'Cliente'}</h3><p className="mt-0.5 text-sm text-muted-foreground">Pedido #{selectedStop.number}</p></div>
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusClass(selectedStop.status)}`}>{selectedStop.status === 'Em rota' ? 'Em entrega' : selectedStop.status}</span>

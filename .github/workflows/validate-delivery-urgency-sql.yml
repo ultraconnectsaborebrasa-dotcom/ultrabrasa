@@ -1,0 +1,36 @@
+name: Validar urgência das entregas no PostgreSQL
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'drizzle/migrations/0225_delivery_urgency.sql'
+      - 'src/test/delivery-urgency.sql'
+      - '.github/workflows/validate-delivery-urgency-sql.yml'
+permissions:
+  contents: read
+jobs:
+  urgency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testar autorização, projeção e isolamento em banco descartável
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          {
+            cat src/test/delivery-reservations-fixture.sql
+            awk '/^CREATE OR REPLACE FUNCTION public.read_delivery_board_scoped/{emit=1} /^CREATE OR REPLACE FUNCTION public.search_pdv_order_history/{emit=0} emit' drizzle/migrations/0214_operation_performance.sql
+            cat docs/delivery-board-reservations.sql drizzle/migrations/0225_delivery_urgency.sql src/test/delivery-urgency.sql
+          } | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1

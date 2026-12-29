@@ -137,7 +137,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
           <OrderHistorySearch/>
           <WindowMode/>
           <Button variant="ghost" size="icon" title={alerts?'Desativar avisos de pedidos do celular':'Ativar avisos de pedidos do celular'} aria-label="Avisos de pedidos do celular" aria-pressed={alerts} onClick={toggleOrderAlerts}>{alerts?<Bell/>:<BellOff/>}</Button>
-          <Button variant="ghost" size="icon" title="Sair da conta" aria-label="Sair da conta" onClick={()=>void signOut()}><LogOut/></Button>
+          <Button variant="ghost" size="icon" title="Sair da conta com confirmação" aria-label="Sair da conta" onClick={()=>void signOut()}><LogOut/></Button>
           <CashierCurrentShift/><CashierDailySummary admin={admin} orders={orders}/>
           <Button variant="ghost" onClick={() => setTab("caixa")} className={`px-3 py-1 text-xs font-semibold ${cashOpen ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
             ● Caixa {cashOpen ? "aberto" : "fechado"}
