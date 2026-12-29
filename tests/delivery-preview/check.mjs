@@ -37,6 +37,13 @@ try {
     await indicators.getByRole('button',{name:'Prontos 6'}).click();
     assert.equal(await indicators.getByRole('button',{name:'Prontos 6'}).getAttribute('aria-pressed'),'true');
     assert.equal(await ready.getByText('URGENTE',{exact:true}).count(),1);
+    const urgencyButton=ready.getByRole('button',{name:/Remover urgência do pedido/});
+    const urgentCard=ready.locator('article').filter({has:page.getByText('URGENTE',{exact:true})});
+    assert.equal(await urgencyButton.count(),0,'Urgência não deve ocupar espaço nos cartões fechados');
+    await urgentCard.locator('summary').click();
+    await urgencyButton.waitFor({state:'visible'});
+    await urgentCard.locator('summary').click();
+    assert.equal(await urgencyButton.count(),0,'Urgência recolhida novamente');
     for(let i=0;i<3;i++){
       await page.evaluate(()=>window.history.back());
       await page.waitForFunction(n=>Number(document.body.dataset.backCount)===n,i+1);

@@ -39,7 +39,12 @@ describe('designação da entrega pelo motoboy mais próximo', () => {
     const list=screen.getByRole('region',{name:'Lista de pedidos prontos'});
     expect(within(list).getAllByRole('article')[0]).toHaveTextContent('#901');
     expect(within(list).getByText('URGENTE')).toBeVisible();
-    fireEvent.click(screen.getByRole('button',{name:'Remover urgência do pedido #901'}));
+    const action=screen.getByRole('button',{name:'Remover urgência do pedido #901'});
+    const details=action.closest('details');
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute('open');
+    details!.setAttribute('open',''); // JSDOM does not model native details visibility.
+    fireEvent.click(action);
     expect(toggle).toHaveBeenCalledWith(urgent,false);
     expect(assign).not.toHaveBeenCalled();
   });

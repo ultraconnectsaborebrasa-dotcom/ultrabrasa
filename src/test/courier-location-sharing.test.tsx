@@ -52,6 +52,12 @@ describe('Localização obrigatória durante o turno', () => {
     expect(assign).toHaveBeenCalledWith('/android-login#courier-gps=stop');
   });
 
+  it('informa a continuidade do GPS em segundo plano apenas na v13 ou posterior', async () => {
+    android('1.12.0');
+    render(<CourierLocationSharing />);
+    await screen.findByText(/durante o turno, mesmo em segundo plano/);
+  });
+
   it('permite tentar novamente após falha de conexão automática', async () => {
     const assign = android();
     createPair.mockRejectedValueOnce(new Error('offline'));

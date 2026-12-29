@@ -5,6 +5,11 @@ export function supportsAutomaticAndroidGps(userAgent: string): boolean {
   return !!version && (Number(version[1]) > 1 || (Number(version[1]) === 1 && Number(version[2]) >= 7));
 }
 
+export function supportsPersistentAndroidGps(userAgent: string): boolean {
+  const version = userAgent.match(/UltraconnectEntregas\/(\d+)\.(\d+)/);
+  return !!version && (Number(version[1]) > 1 || (Number(version[1]) === 1 && Number(version[2]) >= 12));
+}
+
 // The WebView intercepts this fragment before navigation: no capability in HTTP URLs or logs.
 export function androidGpsHandoff(code: string, explicit = false): string {
   if (!/^[a-f0-9]{32}$/.test(code)) throw new Error('Ativação inválida. Tente novamente.');
@@ -31,4 +36,12 @@ export async function sha256(value: string): Promise<string> {
 }
 export function newPairCode(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+// Only an explicit credential denial is permanent. A database/network outage must not
+// revoke the phone's local consent or require a new pairing.
+export function androidExchangeErrorStatus(message: string): 400 | 401 | 409 | 503 {
+  if (message === 'Aparelho sem autorização') return 401;
+  if (message === 'A localização é obrigatória durante o turno. Registre a saída para desativar.') return 409;
+  if (message === 'Localização inválida ou antiga') return 400;
+  return 503;
 }

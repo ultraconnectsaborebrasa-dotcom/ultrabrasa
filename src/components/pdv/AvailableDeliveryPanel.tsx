@@ -203,9 +203,9 @@ export function AvailableDeliveryPanel({ deliveries, rankingDeliveries = deliver
             </span>
           </button>
           <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1">
-            <DeliveryUrgencyButton delivery={delivery} busy={busy} onToggle={onUrgency}/>
             <details className="min-w-0 flex-1"><summary className="flex cursor-pointer list-none items-center justify-end gap-1 text-xs text-muted-foreground"><MoreHorizontal size={16}/>Detalhes · #{delivery.number}</summary>
             <div className="mt-1 flex flex-wrap items-start gap-1 border-t pt-1">
+            <DeliveryUrgencyButton delivery={delivery} busy={busy} onToggle={onUrgency}/>
             <OrderContactInfo compact phone={delivery.phone} claimedAt={paidClaims?.get(delivery.order_id)}/>
             {ready && onEditAddress && <Button size="sm" variant="outline" className={actionClass} disabled={busy || Boolean(locatingId)} onClick={() => onEditAddress(delivery)}><Pencil/>Editar endereço</Button>}
             {ready && onEditLocation && <Button size="sm" variant="outline" className={actionClass} disabled={busy || Boolean(locatingId)} aria-label={selectedCard ? 'Corrigir ponto no mapa' : 'Marcar no mapa'} onClick={() => onEditLocation(delivery)}><Crosshair/>Marcar no mapa</Button>}
