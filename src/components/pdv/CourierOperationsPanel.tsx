@@ -1,6 +1,6 @@
 import { isUrgentDelivery } from '@/lib/delivery-priority';
 import { DeliveryUrgencyBadge, DeliveryUrgencyButton, type ToggleDeliveryUrgency } from './DeliveryUrgency';
-import { courierMapColor } from '@/lib/courier-map-color';
+import { courierMapColor, courierColorText } from '@/lib/courier-map-color';
 import { useDistrictCatalog } from '@/lib/delivery-district-cloud';
 import { RouteOrderHandle, type ReorderRoute } from './RouteOrderHandle';
 import { useCustomerPaidClaims } from '@/lib/delivery-payment';
@@ -21,6 +21,7 @@ import { OrderAttentionBadges } from './OrderAttentionBadges';
 import { deliveryZone } from '@/lib/eunapolis-delivery';
 import { calculateDeliveryRoute, saveDeliveryMapPin } from '@/lib/delivery-route.functions';
 import { LiveDeliveryMap, type DeliveryLocationDraft, type DeliveryMapFocus } from './LiveDeliveryMap';
+import { CourierColorControl } from "./CourierColorControl";
 import { AvailableDeliveryPanel } from './AvailableDeliveryPanel';
 import { DeliveryOperationsReport } from './DeliveryOperationsReport';
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from '@/components/ui/dialog';
@@ -270,13 +271,16 @@ export function CourierOperationsPanel({ admin = false, manager = false, courier
             const assignedMarmitas = assigned.reduce((total, delivery) => total + deliveryMarmitaQuantity(delivery), 0);
             const selected = expandedCourier === driver.id;
             const ids=queued.map(d=>d.id);
-            const color=courierMapColor(driver.id);
+            const color=courierMapColor(driver.id,driver.map_color);
             return <article key={driver.id} className={`min-w-0 space-y-1.5 rounded-md border bg-background/70 p-1.5 transition-colors hover:border-primary/50 ${selected ? 'border-primary ring-1 ring-primary' : ''}`} style={{borderLeftColor:color,borderLeftWidth:4}}>
+              <div className="flex items-start gap-1">
               <button type="button" aria-expanded={selected} className="flex w-full items-start gap-1.5 text-left" onClick={()=>setExpandedCourier(selected?null:driver.id)}>
-                <div className="flex shrink-0 items-center gap-0.5 rounded-md p-1 text-xs font-bold text-[#101316]" style={{backgroundColor:color}}><Motorbike size={14} />{driver.name.trim().charAt(0).toUpperCase()}</div>
+                <div className="flex shrink-0 items-center gap-0.5 rounded-md p-1 text-xs font-bold text-[#101316]" style={{backgroundColor:color,color:courierColorText(color)}}><Motorbike size={14} />{driver.name.trim().charAt(0).toUpperCase()}</div>
                 <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1"><b className="[overflow-wrap:anywhere] text-xs">{driver.name}</b><span className={`rounded px-1 py-0.5 text-[10px] ${driver.operational_status === 'returning' ? 'bg-warning/10 text-warning' : (driver.operational_status ?? 'available') === 'available' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{driver.operational_status === 'returning' ? 'Voltando à base' : (driver.operational_status ?? 'available') === 'available' ? 'Disponível' : 'Indisponível'}</span></div><p className={`mt-0.5 flex items-center gap-1 text-[11px] ${location && !stale ? 'text-success' : 'text-muted-foreground'}`}><span className={`size-1.5 shrink-0 rounded-full ${location && !stale ? 'bg-success' : 'bg-muted-foreground'}`} />{location ? `${stale ? 'Sem atualização recente' : 'Ao vivo'} · ${clockTime(location.located_at)} · ${Math.round(location.accuracy_meters)} m` : 'Localização não compartilhada'}</p></div>
                 <span className="shrink-0 border-l pl-1.5 text-right text-[11px] font-semibold"><span className="block text-sm tabular-nums">{assigned.length} {selected?"▴":"▾"}</span><span className="text-muted-foreground">{assigned.filter(d=>d.status==="Em rota").length} em rota{assigned.some(isUrgentDelivery)&&<span className="block font-bold text-red-500">{assigned.filter(isUrgentDelivery).length} urgente(s)</span>}</span></span>
               </button>
+              {admin && <CourierColorControl courier={driver} />}
+              </div>
               {showMarmitas && (stock.remaining === null ? <p className="rounded border border-dashed px-1.5 py-1 text-[11px] text-muted-foreground">Sem carga registrada</p> : <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 rounded bg-muted px-1.5 py-1 text-[11px]"><span>Com ele <b>{stock.remaining}</b></span><span>Reservadas <b>{stock.reserved}</b></span><span>Livres <b className={(stock.available ?? 0) < 0 ? 'text-destructive' : 'text-primary'}>{stock.available}</b></span></div>)}
               {selected&&<>
               <div className="min-w-0">

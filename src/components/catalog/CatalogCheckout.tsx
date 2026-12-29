@@ -3,7 +3,7 @@ import { Minus, Plus, ShoppingBag, X, MessageCircle, CheckCircle2 } from 'lucide
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { brl } from '@/lib/pdv-store';
-import { buildOrderMessage, cartTotal, validateCheckout, hasCatalogLocation, whatsappLink, restorePlacedCatalogOrder, type PlacedCatalogOrder, type CartLine, type CheckoutForm, type PaymentChoice } from '@/lib/catalog';
+import { buildOrderMessage, confirmedCatalogCart, cartTotal, validateCheckout, hasCatalogLocation, whatsappLink, restorePlacedCatalogOrder, type PlacedCatalogOrder, type CartLine, type CheckoutForm, type PaymentChoice } from '@/lib/catalog';
 import type { CatalogProduct } from '@/lib/catalog';
 import { DrinkRecommendation } from './DrinkRecommendation';
 
@@ -106,8 +106,9 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
     });
     setSending(false);
     if (rpcError || !data) { setError(rpcError?.message || 'Não foi possível registrar o pedido. Tente novamente.'); return; }
-    const code = (data as { code: string }).code;
-    const p = { code, link: whatsappLink(buildOrderMessage(code, form, cart, channel)), createdAt: Date.now() };
+    const { code, items } = data as { code: string; items: unknown };
+    const confirmed = confirmedCatalogCart(cart, items);
+    const p = { code, link: whatsappLink(confirmed ? buildOrderMessage(code, form, confirmed, channel) : `Pedido ${code} — Já registrei pelo cardápio e gostaria de confirmar com a loja.`), createdAt: Date.now() };
     setPlaced(p);
     localStorage.setItem(PLACED_KEY, JSON.stringify(p));
     localStorage.setItem('ub-catalog-customer', JSON.stringify({ customer: form.customer, phone: form.phone, address: form.address }));

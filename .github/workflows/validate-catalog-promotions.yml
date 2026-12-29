@@ -1,0 +1,32 @@
+name: Validar promoções e cores dos entregadores
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'drizzle/migrations/0227_catalog_promotions_and_courier_colors.sql'
+      - '.github/workflows/validate-catalog-promotions.yml'
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar preço, histórico, permissões e cores em banco descartável
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat src/test/catalog-promotion-fixture.sql drizzle/migrations/0227_catalog_promotions_and_courier_colors.sql src/test/catalog-promotion.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1

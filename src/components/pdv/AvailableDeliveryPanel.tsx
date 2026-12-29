@@ -13,7 +13,7 @@ import { addressText, canFinishDelivery, canReceiveCourierAssignments, courierMa
 import { formatCourierDistance, isCourierLocationStale, rankCourierLocations, type CourierLiveLocation } from '@/lib/courier-operations';
 import { groupDeliveriesByDistrict, rankDispatchCouriers, type CourierLocationQuality } from '@/lib/delivery-dispatch';
 import { estimateCourierDelivery, locateDeliveryOnMap } from '@/lib/delivery-route.functions';
-import { courierMapColor } from '@/lib/courier-map-color';
+import { courierMapColor, courierColorText } from '@/lib/courier-map-color';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
 
 export function AvailableDeliveryPanel({ deliveries, rankingDeliveries = deliveries, couriers, locations, showMarmitas = true, paidClaims, baseAddress, selectedDeliveryId, selectedDeliveryIds, groupSelection = false, busy = false, onFocusDelivery, onSelectDeliveries, onLocated, onEditLocation, onEditAddress, onAssign, onDeliverUnassigned, onUrgency, readyFocus=0, lateMinutes=DELIVERY_LATE_MINUTES }: {
@@ -153,11 +153,11 @@ export function AvailableDeliveryPanel({ deliveries, rankingDeliveries = deliver
           const recommended = driver.id === recommendedId;
           const candidate = candidateByCourier.get(driver.id);
           const realEstimate = estimates[driver.id];
-          const color = courierMapColor(driver.id);
+          const color = courierMapColor(driver.id,driver.map_color);
           const label = isGroup ? recommended ? `Designar ${selectedDeliveries.length} entregas para ${driver.name}` : `Designar grupo para ${driver.name}` : `Designar ${driver.name}`;
           return <article key={driver.id} className="min-w-0">
             <button type="button" aria-label={label} disabled={busy || !baseAddress} onClick={() => assign(driver.id)} className={`flex h-full w-full flex-col gap-0.5 rounded-md border bg-card p-1.5 text-left text-xs focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${recommended ? 'ring-1 ring-success' : 'hover:bg-accent'}`} style={{borderLeftColor:color,borderLeftWidth:3}}>
-              <span className="flex min-w-0 items-center gap-1"><span className="grid size-5 shrink-0 place-items-center rounded text-[11px] font-bold text-[#101316]" style={{backgroundColor:color}}>{driver.name.trim().charAt(0).toUpperCase()}</span><b className="min-w-0 [overflow-wrap:anywhere]">{driver.name}</b></span>
+              <span className="flex min-w-0 items-center gap-1"><span className="grid size-5 shrink-0 place-items-center rounded text-[11px] font-bold text-[#101316]" style={{backgroundColor:color,color:courierColorText(color)}}>{driver.name.trim().charAt(0).toUpperCase()}</span><b className="min-w-0 [overflow-wrap:anywhere]">{driver.name}</b></span>
               {recommended && <span className="text-[10px] font-semibold text-success">{isGroup ? 'Melhor encaixe' : 'Recomendado'}</span>}
               <span className="break-words text-[11px] text-muted-foreground">{candidate?.pending ?? 0} pendente(s){showMarmitas ? ` · ${courierMarmitaStock(driver, rankingDeliveries).available ?? 0} livres` : ''}{candidate?.fitsExistingRoute ? ' · encaixa na rota' : ''}</span>
               <span className={`break-words text-[10px] ${quality === 'live' ? 'text-success' : 'text-muted-foreground'}`}>{distance !== undefined && `${formatCourierDistance(distance)} · `}{realEstimate?.durationSeconds ? `${Math.ceil(realEstimate.durationSeconds / 60)} min por vias` : quality === 'live' ? distance === undefined ? 'GPS ao vivo' : 'linha reta · GPS ao vivo' : quality === 'stale' ? 'GPS desatualizado' : 'Sem GPS: distância não calculada'}</span>

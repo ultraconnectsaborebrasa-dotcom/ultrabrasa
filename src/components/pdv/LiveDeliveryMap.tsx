@@ -2,7 +2,7 @@ import { appendContourPoint, canSaveContours, changeDistrictContour, undoContour
 import { DEFAULT_DISTRICTS, neighborhoodKey, type DeliveryDistrict } from '@/lib/eunapolis-delivery';
 import { boundsForMapPoints, cityMapConstraints, cityMapCenter, mapBoundsContains, urbanNavigationOptions, measuredUrbanMinimum, urbanMapFrame, shouldRecenterOnResize, URBAN_CITY_BOUNDS, insideCoverage, shouldFitCityOnLoad, urbanFitPadding, districtOverlayAppearance, URBAN_MAP_STYLES, validMapPoint, type MapBounds } from '@/lib/delivery-map-view';
 import { useDistrictCatalog, useSaveDistricts } from '@/lib/delivery-district-cloud';
-import { courierMapColor } from '@/lib/courier-map-color';
+import { courierMapColor, courierColorText } from '@/lib/courier-map-color';
 import { toast } from 'sonner';
 import { addressText } from '@/lib/delivery';
 import { useEffect, useRef, useState } from 'react';
@@ -42,15 +42,15 @@ const tokenColor = (name: string) => getComputedStyle(document.documentElement).
 function markerIcon(api: GoogleApi, kind: 'base' | 'courier' | 'circle', color: string, selected: boolean) {
   const foreground = tokenColor('primary-foreground');
   const drawing = kind === 'courier'
-    ? `<g fill="none" stroke="#111827" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="43" r="7"/><circle cx="47" cy="43" r="7"/><path d="M17 43l10-15 10 15H17m20 0 7-18h-8m-13 3h11"/></g>`
+    ? `<g fill="none" stroke="${courierColorText(color)}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="43" r="7"/><circle cx="47" cy="43" r="7"/><path d="M17 43l10-15 10 15H17m20 0 7-18h-8m-13 3h11"/></g>`
     : `<g fill="none" stroke="${foreground}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 29l17-13 17 13v21H15z"/><path d="M24 50V35h16v15M11 29h42"/></g>`;
   if (kind === 'circle') {
     const width = selected ? 50 : 42;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64" viewBox="0 0 72 64"><path d="M36 3C19 3 6 15 6 30c0 14 14 21 30 31 16-10 30-17 30-31C66 15 53 3 36 3Z" fill="${(color.startsWith('hsl(')?color:tokenColor(color))}" stroke="#111820" stroke-width="3"/></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="64" viewBox="0 0 72 64"><path d="M36 3C19 3 6 15 6 30c0 14 14 21 30 31 16-10 30-17 30-31C66 15 53 3 36 3Z" fill="${(color.startsWith('hsl(')||color.startsWith('#')?color:tokenColor(color))}" stroke="#111820" stroke-width="3"/></svg>`;
     return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(width, width * 64 / 72), anchor: new api.maps.Point(width / 2, width * 59 / 72), labelOrigin: new api.maps.Point(width / 2, width * 29 / 72) };
   }
   const size = selected ? 49 : 42;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="${(color.startsWith('hsl(')?color:tokenColor(color))}" stroke="${tokenColor(selected ? 'warning' : 'background')}" stroke-width="${selected ? 5 : 3}"/>${drawing}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="${(color.startsWith('hsl(')||color.startsWith('#')?color:tokenColor(color))}" stroke="${tokenColor(selected ? 'warning' : 'background')}" stroke-width="${selected ? 5 : 3}"/>${drawing}</svg>`;
   return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new api.maps.Size(size, size), anchor: new api.maps.Point(size / 2, size / 2), labelOrigin: new api.maps.Point(size / 2, kind === 'courier' ? size * .27 : 72) };
 }
 
@@ -322,7 +322,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       seen.add(key);
       const signature=JSON.stringify([label,color,selected,kind,Boolean(onDragEnd)]);
       let entry=markers.current.get(key);
-      const options=()=>({title,label:kind!=='base'?{text:label,color:tokenColor('primary-foreground'),fontWeight:'700',fontSize:'14px'}:null,zIndex:selected?20:kind==='courier'?10:1,draggable:Boolean(onDragEnd),icon:markerIcon(api,kind,color,selected)});
+      const options=()=>({title,label:kind!=='base'?{text:label,color:color.startsWith('#')?courierColorText(color):tokenColor('primary-foreground'),fontWeight:'700',fontSize:'14px'}:null,zIndex:selected?20:kind==='courier'?10:1,draggable:Boolean(onDragEnd),icon:markerIcon(api,kind,color,selected)});
       if(!entry){
         const marker=new api.maps.Marker({map:map.current,position,...options()});
         entry={marker,position,title,signature};
@@ -363,7 +363,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
         'courier:'+location.courier_id,{ lat: location.latitude, lng: location.longitude },
         `${location.name} · ${isCourierLocationStale(location.located_at) ? 'GPS DESATUALIZADO' : 'GPS AO VIVO'} · ${assigned.length} entrega(s) aberta(s)${showMarmitas ? ` · ${stock} · ${marmitas} marmita(s)` : ''} · atualizado ${new Date(location.located_at).toLocaleTimeString('pt-BR')}`,
         location.name.trim().charAt(0).toUpperCase() || '?',
-        courierMapColor(location.courier_id), 10,
+        courierMapColor(location.courier_id,driver.map_color), 10,
         () => onSelectCourier?.(location.courier_id),
         focus?.type === 'courier' && focus.courierId === location.courier_id,
         'courier',
@@ -387,7 +387,7 @@ export function LiveDeliveryMap({ base, locations, deliveries, couriers, admin =
       addMarker(
         'delivery:'+delivery.id,{ lat: point.latitude, lng: point.longitude },
         `#${delivery.number} · ${delivery.customer} · ${editing ? 'PONTO EM CORREÇÃO · ' : available ? 'DISPONÍVEL · ' : ''}${showMarmitas && deliveryMarmitaQuantity(delivery) > 0 ? `${deliveryMarmitaQuantity(delivery)} marmita(s) · ` : ''}${delivery.status} · ${addressText(delivery.address)}`,
-        orderNumbers?.has(delivery.id) ? String(orderNumbers.get(delivery.id)) : `#${delivery.number}`, editing ? 'destructive' : delivery.courier_id ? courierMapColor(delivery.courier_id) : available ? 'ember' : 'warning', available ? 8 : 6,
+        orderNumbers?.has(delivery.id) ? String(orderNumbers.get(delivery.id)) : `#${delivery.number}`, editing ? 'destructive' : delivery.courier_id ? courierMapColor(delivery.courier_id,couriers.find(c=>c.id===delivery.courier_id)?.map_color) : available ? 'ember' : 'warning', available ? 8 : 6,
         !editingLocation ? () => onSelectDelivery?.(delivery.id) : undefined, selected, 'circle',
         editing ? onDeliveryPositionChange : undefined,
       );

@@ -2,12 +2,13 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, ChefHat, Clock3, Flame, MapPin, MessageCircle, ShoppingBag, Sparkles, Truck, Utensils } from 'lucide-react';
+import { reconcileCatalogCart } from "@/lib/catalog";
+import { CatalogPrice } from '@/components/catalog/CatalogPrice';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { Brand } from '@/components/pdv/Brand';
 import { Button } from '@/components/ui/button';
 import { getPublicCatalog } from '@/lib/catalog.functions';
 import { catalogScheduleAvailable, dailyOfferHasLowStock, dailyOfferState, type CartLine } from '@/lib/catalog';
-import { brl } from '@/lib/pdv-store';
 import { checkoutDrinkRecommendations } from '@/lib/order-beverages';
 
 const dailyQuery = queryOptions({
@@ -41,6 +42,7 @@ function DailyMenuPage() {
   const [now, setNow] = useState<Date | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
+  useEffect(() => setCart(current => reconcileCatalogCart(current, [...data.products, ...(offer ? [{id: offer.productId, name: offer.name, price: offer.price}] : [])])), [data.products, offer]);
   useEffect(() => { const update = () => setNow(new Date()); update(); const timer = setInterval(update, 30_000); return () => clearInterval(timer); }, []);
 
   if (!offer) return <main className="grid min-h-screen place-items-center bg-background p-6 text-center"><div><Brand /><h1 className="mt-4 text-2xl font-bold">Oferta não configurada</h1><p className="mt-2 text-muted-foreground">A loja ainda não publicou a marmita do dia.</p></div></main>;
@@ -80,7 +82,7 @@ function DailyMenuPage() {
             <div className="menu-hero-image relative min-h-[310px] overflow-hidden sm:min-h-[390px]">
               {offer.image && <img src={offer.image} alt="Marmita do dia com carnes e acompanhamentos" width={700} height={700} fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />}
               <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-extrabold text-primary-foreground shadow-glow"><Sparkles className="h-4 w-4" />Promoção de hoje</span>
-              <div className="absolute bottom-4 left-4 rounded-2xl border border-primary/30 bg-background/85 px-5 py-3 shadow-glow backdrop-blur-xl"><p className="text-xs font-bold text-muted-foreground">Cada marmita</p><p className="font-display text-4xl font-extrabold text-primary">{brl(offer.price)}</p></div>
+              <div className="absolute bottom-4 left-4 rounded-2xl border border-primary/30 bg-background/85 px-5 py-3 shadow-glow backdrop-blur-xl"><p className="text-xs font-bold text-muted-foreground">Cada marmita</p><CatalogPrice price={offer.price} regularPrice={offer.regularPrice} className="font-display text-4xl font-extrabold text-primary"/></div>
             </div>
           </div>
         </section>

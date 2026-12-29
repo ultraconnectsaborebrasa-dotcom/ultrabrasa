@@ -83,6 +83,22 @@ try {
       assert.ok(r.scrollHeight>r.height,r.name+' tem rolagem independente');
     }
     assert.deepEqual(result.clipped,[],'Botões sem corte');
+    await team.getByRole('button',{name:'Alterar cor de Lucas',exact:true}).click();
+    const colorDialog=page.getByRole('dialog',{name:'Cor de Lucas'});
+    await colorDialog.getByRole('button',{name:'Escolher cor #22c55e'}).click();
+    assert.equal(await colorDialog.getByRole('button',{name:'Escolher cor #22c55e'}).getAttribute('aria-pressed'),'true');
+    await page.screenshot({path:path.join(output,label+'-cor.png'),fullPage:false,animations:'disabled'});
+    await colorDialog.getByRole('button',{name:'Salvar cor'}).click();
+    await colorDialog.waitFor({state:'hidden'});
+    await page.goto(origin+'/?promocao');
+    await page.getByRole('button',{name:'Promoção de Hambúrguer em promoção'}).click();
+    await page.getByRole('textbox',{name:'Preço promocional de Hambúrguer em promoção'}).fill('49,97');
+    await page.getByRole('button',{name:'Salvar promoção'}).click();
+    await page.getByText('PROMOÇÃO',{exact:true}).waitFor();
+    assert.equal(await page.locator('s').filter({hasText:'67,90'}).count(),2);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Cartão de promoção sem rolagem horizontal');
+    assert.ok(await page.locator('article').evaluateAll(articles=>articles.every(a=>a.scrollWidth<=a.clientWidth+1)),'Preços e botão sem corte');
+    await page.screenshot({path:path.join(output,label+'-promocao.png'),fullPage:true,animations:'disabled'});
     assert.deepEqual(errors,[],'Sem exceções de JavaScript');
     assert.deepEqual(external,[],'Nenhuma consulta externa na prévia');
     await page.close();
