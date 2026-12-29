@@ -27,6 +27,7 @@ import { BulkDeliveryDeparture } from './BulkDeliveryDeparture';
 import { EditOpenOrderDialog } from './EditOpenOrderDialog';
 import { canEditOpenOrder } from '@/lib/open-order-edit';
 import { KitchenNumber } from './KitchenNumber';
+import { KitchenDeliveryAddress, useKitchenDeliveryAddresses } from './KitchenDeliveryAddress';
 import { KitchenShiftControl } from './KitchenShiftControl';
 import { kitchenOrderCompare } from '@/lib/kitchen-number';
 import { EMPLOYEE_CONSUMPTION_METHOD } from '@/lib/employee-consumption';
@@ -101,6 +102,7 @@ export function KitchenView() {
   useTick();
   const settings = useStore(s => s.settings);
   const orders = useStore((s) => s.orders).filter((o) => o.status === "cozinha" || o.status === "pronto");
+  const deliveryAddresses = useKitchenDeliveryAddresses(orders);
   const [bulkBusy, setBulkBusy] = useState(false);
   async function markAllReady() {
     const count = orders.filter(o => o.status === 'cozinha').length;
@@ -134,6 +136,7 @@ export function KitchenView() {
               <div className="flex justify-between"><span className="font-display text-lg font-bold">Pedido #{o.number}</span></div>
               <div className="mt-2 text-2xl font-bold text-primary">{tableLabel(o)}</div>
               <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{o.customer}</span><span>{o.status==='cozinha'?'Em preparação':'Pronto para servir'}</span></div>
+              <KitchenDeliveryAddress order={o} fallback={deliveryAddresses.data?.get(o.id)} loading={deliveryAddresses.isFetching} failed={deliveryAddresses.isError} />
               {o.sellerName&&<div className="mt-2 text-xs text-muted-foreground">Atendente · {o.sellerName}</div>}
               <OrderAttentionBadges createdAt={o.createdAt ?? null} note={o.note} items={o.items} className="mt-3" />
               <ul className="my-3 space-y-1.5">{o.items.map((i) => <li key={i.uid}><b className="text-primary">{i.qty}×</b> {i.name}</li>)}</ul>
