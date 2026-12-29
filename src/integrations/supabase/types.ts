@@ -58,7 +58,9 @@ export type Database = {
           illustrative: boolean
           image_url: string | null
           product_id: string
+          promotion_price: number | null
           published: boolean
+          regular_price: number | null
           sort: number
           updated_at: string
         }
@@ -69,7 +71,9 @@ export type Database = {
           illustrative?: boolean
           image_url?: string | null
           product_id: string
+          promotion_price?: number | null
           published?: boolean
+          regular_price?: number | null
           sort?: number
           updated_at?: string
         }
@@ -79,7 +83,9 @@ export type Database = {
           illustrative?: boolean
           image_url?: string | null
           product_id?: string
+          promotion_price?: number | null
           published?: boolean
+          regular_price?: number | null
           sort?: number
           updated_at?: string
         }
@@ -707,6 +713,7 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           id: string
+          map_color: string | null
           name: string
           operational_status: string
           phone: string
@@ -719,6 +726,7 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          map_color?: string | null
           name: string
           operational_status?: string
           phone?: string
@@ -730,6 +738,7 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          map_color?: string | null
           name?: string
           operational_status?: string
           phone?: string
@@ -2910,6 +2919,15 @@ export type Database = {
         Returns: undefined
       }
       search_pdv_order_history: { Args: { p_query: string }; Returns: Json }
+      set_catalog_product_promotion: {
+        Args: {
+          p_expected_price: number
+          p_expected_regular: number
+          p_product_id: string
+          p_promotion_price: number
+        }
+        Returns: Json
+      }
       set_courier_availability: {
         Args: { p_status: string }
         Returns: undefined
@@ -2936,6 +2954,10 @@ export type Database = {
       }
       set_delivery_courier_availability: {
         Args: { p_courier_id: string; p_status: string }
+        Returns: undefined
+      }
+      set_delivery_courier_color: {
+        Args: { p_color: string; p_courier_id: string }
         Returns: undefined
       }
       set_delivery_courier_state: {

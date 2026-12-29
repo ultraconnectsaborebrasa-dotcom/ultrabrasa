@@ -1597,6 +1597,13 @@
       "when": 1798515000000,
       "tag": "0227_catalog_promotions_and_courier_colors",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1798516804267,
+      "tag": "0228_apply_0227_marker",
+      "breakpoints": true
     }
   ]
 }

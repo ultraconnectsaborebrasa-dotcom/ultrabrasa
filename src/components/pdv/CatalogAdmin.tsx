@@ -51,7 +51,7 @@ export function CatalogAdmin() {
     if (promotionBusy || isSaving()) return false;
     setPromotionBusy(true);
     try {
-      const { data, error } = await supabase.rpc("set_catalog_product_promotion", { p_product_id: id, p_expected_price: effective, p_expected_regular: original, p_promotion_price: next });
+      const { data, error } = await supabase.rpc("set_catalog_product_promotion", { p_product_id: id, p_expected_price: effective, p_expected_regular: original as number, p_promotion_price: next as number });
       if (error) { toast.error(error.message); return false; }
       const result = data as { price: number; regularPrice: number | null };
       set(id, { regular_price: result.regularPrice, promotion_price: result.regularPrice === null ? null : result.price });

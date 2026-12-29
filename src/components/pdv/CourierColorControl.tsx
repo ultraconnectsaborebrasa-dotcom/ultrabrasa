@@ -18,7 +18,7 @@ export function CourierColorControl({ courier }: { courier: Courier }) {
     if (busy) return;
     setBusy(true);
     try {
-      const { error } = await supabase.rpc('set_delivery_courier_color', { p_courier_id: courier.id, p_color: value });
+      const { error } = await supabase.rpc('set_delivery_courier_color', { p_courier_id: courier.id, p_color: value as string });
       if (error) { toast.error(error.message); return; }
       await client.invalidateQueries({ queryKey: ['delivery-board'] });
       setOpen(false);
