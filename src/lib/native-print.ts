@@ -1,6 +1,6 @@
 // Dedicated Windows WebView2 host: no network bridge, credentials or printer APIs
 // are exposed to the normal PDV/browser. The host verifies the exact HTTPS route.
-type HostMessage = {id?:string;ok?:boolean;ready?:boolean;error?:string;event?:string};
+type HostMessage = {id?:string;ok?:boolean;ready?:boolean;printerAvailable?:boolean;printing?:boolean;error?:string;event?:string};
 type NativeHost = {postMessage(message:unknown):void;addEventListener(type:'message',listener:(event:{data:unknown})=>void):void;removeEventListener(type:'message',listener:(event:{data:unknown})=>void):void};
 type NativeWindow = Window & {__ultrabrasaPrintV1?:boolean;chrome?:{webview?:NativeHost}};
 function host():NativeHost|undefined {
@@ -27,6 +27,7 @@ async function request(action:'ready'|'print',payload:Record<string,unknown>={},
   try{bridge.postMessage({id,action,...payload});}catch(e){cleanup();reject(e);}
  });
 }
+export async function nativePrinterHealth(){const r=await request('ready');return {available:r.printerAvailable??(r.ready===true),printing:r.printing===true};}
 export async function nativePrinterReady(){return (await request('ready')).ready===true;}
 export async function printNativeReceipt(html:string,paperWidth:58|80){
  await request('print',{html,paperWidth},110000);
