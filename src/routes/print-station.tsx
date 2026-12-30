@@ -31,7 +31,7 @@ function PrintStation(){
    if(!roles.data.some(r=>r.role==='admin'||r.role==='cashier'))throw new Error('Apenas administrador ou caixa pode operar a central.');
    retry.current=false;if(attempt===generation.current)setAuthorized(true);
   }catch(e){if(attempt===generation.current){retry.current=true;setAuthorized(false);setError(e instanceof Error?e.message:'Não foi possível verificar o acesso.');}}
-  finally{checkingRef.current=false;if(attempt===generation.current)setChecking(false);}
+  finally{if(attempt===generation.current){checkingRef.current=false;setChecking(false);}}
  }
  useEffect(()=>{
   const present=isNativePrintStation();setNative(present);
@@ -40,11 +40,11 @@ function PrintStation(){
   // Keep the SDK's standard refresh running while the dedicated app is minimized.
   void supabase.auth.startAutoRefresh();
   const {data}=supabase.auth.onAuthStateChange(event=>{
-   if(event==='SIGNED_OUT'){retry.current=false;generation.current++;setAuthorized(false);setChecking(false);}
+   if(event==='SIGNED_OUT'){retry.current=false;checkingRef.current=false;generation.current++;setAuthorized(false);setChecking(false);}
   });
   const wake=()=>{if(retry.current&&!checkingRef.current&&navigator.onLine&&Date.now()>=retryAt.current){retryAt.current=Date.now()+30000;void verify();}};
   const unbind=bindNativeWake(wake);window.addEventListener('online',wake);
-  return()=>{generation.current++;unbind();window.removeEventListener('online',wake);data.subscription.unsubscribe();void supabase.auth.stopAutoRefresh();};
+  return()=>{generation.current++;checkingRef.current=false;unbind();window.removeEventListener('online',wake);data.subscription.unsubscribe();void supabase.auth.stopAutoRefresh();};
  },[]);
  useEffect(()=>native&&authorized?startRemotePrintSession(true):undefined,[native,authorized]);
  async function login(e:React.FormEvent){
@@ -55,7 +55,7 @@ function PrintStation(){
  }
  async function signOut(){
   if(!window.confirm('Sair da conta e parar a central neste computador?'))return;
-  retry.current=false;generation.current++;setAuthorized(false);setBusy(true);
+  retry.current=false;checkingRef.current=false;generation.current++;setAuthorized(false);setBusy(true);
   try{const r=await supabase.auth.signOut({scope:'local'});if(r.error)throw r.error;}
   catch{setError('Não foi possível concluir a saída. Confirme a conexão e tente novamente.');}
   finally{setBusy(false);}
