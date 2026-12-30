@@ -49,8 +49,8 @@ export function AccountGate({children}:{children:(admin:boolean,name:string,sign
  if(!access)return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6 py-8"><Brand large/><div className="text-center"><h1 className="font-display text-3xl font-bold">Ultraconnect</h1><p className="mt-1 text-sm text-muted-foreground">Sabor e Brasa</p></div><p role="alert" className="my-3 text-center text-sm text-muted-foreground">{error}</p><Button className="h-11" onClick={()=>navigate({to:'/auth'})}>Entrar na conta</Button><Button variant="outline" onClick={()=>void load()}>Verificar acesso</Button><Button variant="ghost" onClick={()=>void signOut()}>Sair</Button></main>;
  return access.admin?<>{children(true,access.name,confirmStaffSignOut)}</>:access.cashier?<CashierSessionGate signOut={signOut}>{exit=><CashierDesk name={access.name} signOut={exit}/>}</CashierSessionGate>:access.courier?<CourierDesk name={access.name} signOut={signOut}/>:<OperatorDesk name={access.name} signOut={confirmStaffSignOut}/>;
 }
-export function AdminTeam(){
- const [view,setView]=useState<'team'|'worksheet'|'fiscal'>('team');
+export function AdminTeam({initialView='team'}:{initialView?:'team'|'worksheet'|'fiscal'}={}){
+ const [view,setView]=useState<'team'|'worksheet'|'fiscal'>(initialView);
  return <div className="space-y-5"><nav aria-label="Administração" className="flex flex-wrap gap-2"><Button variant={view==='team'?'default':'outline'} onClick={()=>setView('team')}>Equipe e acessos</Button><Button variant={view==='worksheet'?'default':'outline'} onClick={()=>setView('worksheet')}>Planilha de acertos</Button><Button variant={view==='fiscal'?'default':'outline'} onClick={()=>setView('fiscal')}>Cadastro fiscal</Button></nav>{view==='fiscal'?<FiscalRegistry/>:view==='worksheet'?<TeamSettlementWorksheet/>:<AdminTeamPeople/>}</div>;
 }
 function AdminTeamPeople(){
