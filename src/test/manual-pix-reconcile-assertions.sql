@@ -50,14 +50,14 @@ SELECT public.archive_unlinked_receipt(id) FROM public.payment_receipts WHERE ph
 DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.payment_receipts WHERE phone='5573999999999' AND state='archived') THEN RAISE EXCEPTION 'Archive failed'; END IF;
 END $$;
-DO $ BEGIN
+DO $$ BEGIN
  BEGIN
   PERFORM public.confirm_receipt_without_order(id) FROM public.payment_receipts WHERE phone='5573999999999';
   RAISE EXCEPTION 'Archive unexpectedly confirmed by stale client';
  EXCEPTION WHEN OTHERS THEN
   IF SQLERRM NOT LIKE 'Reabra o comprovante arquivado%' THEN RAISE; END IF;
  END;
-END $;
+END $$;
 SELECT public.reopen_archived_receipt(id) FROM public.payment_receipts WHERE phone='5573999999999';
 DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.payment_receipts WHERE phone='5573999999999' AND state='review') THEN RAISE EXCEPTION 'Reopen failed'; END IF;
