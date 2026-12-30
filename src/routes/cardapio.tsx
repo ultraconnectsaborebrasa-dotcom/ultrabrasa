@@ -1,17 +1,15 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, ChefHat, Clock3, Flame, MapPin, MessageCircle, Plus, Search, ShoppingBag, Sparkles, Truck, Utensils, X } from 'lucide-react';
 import { CatalogPrice } from '@/components/catalog/CatalogPrice';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
-import { getPublicCatalog } from '@/lib/catalog.functions';
+import { publicCatalogQuery as catalogQuery } from '@/lib/public-catalog-query';
 import { reconcileCatalogCart, catalogEditorialProducts, catalogSpotlight, catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Brand } from '@/components/pdv/Brand';
 import { checkoutDrinkRecommendations } from '@/lib/order-beverages';
-
-const catalogQuery = queryOptions({ queryKey: ['public-catalog'], queryFn: () => getPublicCatalog(), staleTime: 15_000, refetchInterval: 15_000 });
 
 export const Route = createFileRoute('/cardapio')({
   head: () => ({
