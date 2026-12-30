@@ -62,3 +62,23 @@ describe('RPC inventory validation',()=>{
   expect(decodePdvSyncResponse(base,null,6,wire)).toBeNull();
  });
 });
+
+// Synthetic history bigger than the current production history; never connects to the database.
+describe('incremental transport under repeated large histories',()=>{
+ it('reconstructs 2,000 orders through 30 sequential revisions and keeps the local draft',()=>{
+  const orders=Array.from({length:2000},(_,i)=>order('synthetic-'+i));
+  let expected:State={...base,orders};
+  let state=expected;
+  let version=1;
+  for(let i=0;i<30;i++){
+   const index=(i*67)%orders.length;
+   const replacement={...expected.orders[index],status:'pronto' as const,note:'synthetic '+i};
+   const nextOrders=expected.orders.map((o,j)=>j===index?replacement:o);
+   const payload={baseRevision:version,revision:version+1,orderIds:nextOrders.map(o=>o.id),removedIds:[],upserts:[replacement],shared:{...shared,nextNumber:version+1}};
+   const result=applyPdvDelta(state,version,payload);
+   expect(result).not.toBeNull();expected={...expected,nextNumber:version+1,orders:nextOrders};
+   expect(result?.state).toEqual(expected);expect(result?.state.draft).toBe(base.draft);
+   state=result!.state;version++;
+  }
+ });
+});

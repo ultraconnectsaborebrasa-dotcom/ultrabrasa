@@ -1,3 +1,4 @@
+import { watchPublicCatalogClock } from '@/lib/public-catalog-clock';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -46,9 +47,7 @@ function CardapioPage() {
 
   useEffect(() => {
     const update = () => { const time = new Date(); setNow(time); setPeriod(currentPeriod(data.settings, time)); };
-    update();
-    const timer = setInterval(update, 30_000);
-    return () => clearInterval(timer);
+    return watchPublicCatalogClock(update);
   }, [data.settings]);
 
   const marmitasVisible = now !== null && catalogScheduleAvailable('Marmitas', s, now);

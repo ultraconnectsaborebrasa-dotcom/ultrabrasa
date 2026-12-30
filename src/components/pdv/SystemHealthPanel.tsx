@@ -98,6 +98,8 @@ export function SystemHealthPanel(){
       <div><h3 className="text-sm font-semibold">Sincronização incremental (teste)</h3><p className="mt-1 text-xs text-muted-foreground">Ative individualmente nos computadores administrativos após validar o piloto. Se falhar, a leitura completa continua automaticamente. Não muda salvamentos.</p>
       <p className="mt-1 text-xs text-muted-foreground">Nesta sessão: {syncMetrics.delta} incrementais · {syncMetrics.full} completas · {syncMetrics.fallback} retornos ao modo completo (atualize o diagnóstico).</p>
       <p className="mt-1 text-xs text-muted-foreground">Salvamentos confirmados: {value(syncMetrics.saved)} · falhas: {value(syncMetrics.saveFailures)} · último envio: {value(syncMetrics.lastSaveChars)} caracteres JSON. Contadores locais desde a abertura da página; não são métricas globais.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Última gravação: {value(syncMetrics.lastSaveMs)} ms · leitura completa: {value(syncMetrics.lastFullMs)} ms · incremental: {value(syncMetrics.lastDeltaMs)} ms (tempo da chamada, não inclui fila).</p>
+      {delta&&<p className="mt-1 text-xs text-muted-foreground">Amostras do piloto, JSON sem compressão: completa {value(syncMetrics.lastFullChars)} caracteres · incremental {value(syncMetrics.lastDeltaChars)} caracteres (inclui inventário quando usado). Não equivale a bytes transferidos ou economia da fatura.</p>}
       {deltaError&&<p role="alert" className="text-xs text-warning">Não foi possível alterar a preferência local.</p>}</div>
       <Button variant="outline" aria-pressed={delta} onClick={toggleDelta}>{delta?'Desativar teste':'Ativar teste neste navegador'}</Button>
     </section>

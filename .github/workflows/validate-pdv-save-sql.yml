@@ -30,3 +30,41 @@ jobs:
         run: |
           set -euo pipefail
           cat src/test/pdv-save-fixture.sql src/test/pdv-save-before.sql drizzle/migrations/0241_pdv_save_lookup_optimized.sql src/test/pdv-save-after.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1
+      - name: Restore synthetic backup in a separate database and compare
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          # This container has only synthetic fixtures, no external connection or secrets.
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -Fc postgres > synthetic.dump
+          docker exec "$PG_CONTAINER" createdb -U postgres restored
+          docker exec -i "$PG_CONTAINER" pg_restore -U postgres --exit-on-error -d restored < synthetic.dump
+          sql="SELECT revision, jsonb_array_length(data->'orders'), md5(data::text), (SELECT count(*) FROM public.test_trigger_log), (SELECT md5(pg_get_functiondef(oid)) FROM pg_proc WHERE oid='public.save_pdv_state(jsonb,integer)'::regprocedure), (SELECT proacl::text FROM pg_proc WHERE oid='public.save_pdv_state(jsonb,integer)'::regprocedure), (SELECT count(*) FROM pg_trigger WHERE tgrelid='public.pdv_state'::regclass AND NOT tgisinternal AND tgenabled='O') FROM public.pdv_state WHERE id=1"
+          docker exec "$PG_CONTAINER" psql -U postgres -d postgres -At -v ON_ERROR_STOP=1 -c "$sql" > before.txt
+          docker exec "$PG_CONTAINER" psql -U postgres -d restored -At -v ON_ERROR_STOP=1 -c "$sql" > restored.txt
+          diff -u before.txt restored.txt
+          docker exec "$PG_CONTAINER" psql -U postgres -d restored -v ON_ERROR_STOP=1 -c "SELECT public.test_save_errors()"
+          echo "Synthetic restore: revision, order count, JSON checksum, trigger count, function definition and ACL match."
+      - name: Two simultaneous writes with the same revision in the restored fixture
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          before=$(docker exec "$PG_CONTAINER" psql -U postgres -d restored -At -c 'SELECT revision FROM public.pdv_state WHERE id=1')
+          triggers=$(docker exec "$PG_CONTAINER" psql -U postgres -d restored -At -c 'SELECT count(*) FROM public.test_trigger_log')
+          # Use identical synthetic revision; exactly one transaction can commit.
+          cmd="BEGIN; SET LOCAL request.jwt.claim.sub='00000000-0000-0000-0000-000000000001'; SELECT (public.save_pdv_state((SELECT data FROM public.pdv_state WHERE id=1), $before)).revision; COMMIT;"
+          set +e
+          docker exec "$PG_CONTAINER" psql -U postgres -d restored -v ON_ERROR_STOP=1 -c "$cmd" > first.log 2>&1 & one=$!
+          docker exec "$PG_CONTAINER" psql -U postgres -d restored -v ON_ERROR_STOP=1 -c "$cmd" > second.log 2>&1 & two=$!
+          wait "$one"; a=$?
+          wait "$two"; b=$?
+          set -e
+          if [ "$a" -eq 0 ] && [ "$b" -ne 0 ]; then grep -q 'Dados atualizados em outro terminal' second.log
+          elif [ "$b" -eq 0 ] && [ "$a" -ne 0 ]; then grep -q 'Dados atualizados em outro terminal' first.log
+          else cat first.log second.log; exit 1; fi
+          after=$(docker exec "$PG_CONTAINER" psql -U postgres -d restored -At -c 'SELECT revision FROM public.pdv_state WHERE id=1')
+          count=$(docker exec "$PG_CONTAINER" psql -U postgres -d restored -At -c 'SELECT count(*) FROM public.test_trigger_log')
+          test "$after" -eq "$((before+1))"
+          test "$count" -eq "$((triggers+1))"
+          echo "Concurrent synthetic writes: one commit, one revision rejection, one trigger."
