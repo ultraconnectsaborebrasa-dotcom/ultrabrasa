@@ -33,12 +33,16 @@ jobs:
           if (!(Test-Path -LiteralPath $exe)) { throw 'Executavel ausente' }
           $public = Join-Path $out 'UltrabrasaPrint-UsoInterno.cer'
           $thumb = $null
+          Write-Host 'Pacote de origem validado; gerando certificado de assinatura'
           try {
             $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Ultrabrasa Print - Uso interno' -FriendlyName 'Ultrabrasa Print - Uso interno' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(1)
             $thumb = $cert.Thumbprint
             Export-Certificate -Cert $cert -FilePath $public -Type CERT | Out-Null
-            Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
+            Write-Host 'Confianca temporaria apenas neste runner Windows'
+            & certutil.exe -f -addstore Root $public
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao configurar confianca temporaria no runner' }
             Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\CurrentUser\TrustedPublisher' | Out-Null
+            Write-Host 'Certificado criado e importado; localizando SignTool'
             $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
             if (!$tool) { throw 'SignTool ausente' }
             & $tool.FullName sign /sha1 $thumb /s My /fd SHA256 /v $exe
@@ -70,7 +74,7 @@ jobs:
           } finally {
             if ($thumb) {
               Remove-Item "Cert:\CurrentUser\TrustedPublisher\$thumb" -ErrorAction SilentlyContinue
-              Remove-Item "Cert:\CurrentUser\Root\$thumb" -ErrorAction SilentlyContinue
+              Remove-Item "Cert:\LocalMachine\Root\$thumb" -ErrorAction SilentlyContinue
               Remove-Item "Cert:\CurrentUser\My\$thumb" -DeleteKey -ErrorAction SilentlyContinue
             }
           }
