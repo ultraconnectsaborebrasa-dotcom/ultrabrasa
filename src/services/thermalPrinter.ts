@@ -1,4 +1,6 @@
 import type { Order } from '@/lib/pdv-store';
+import { supabase } from '@/integrations/supabase/client';
+import { routeOrderPrint,type CentralJob,type PrintDestination } from '@/lib/remote-print';
 import { totals, getState, isSaving } from '@/lib/pdv-store';
 import { kitchenPrintLines } from '@/lib/kitchen-number';
 import { addressText, type Delivery, type DeliveryAddress } from '@/lib/delivery';
@@ -197,11 +199,11 @@ async function ensurePrinter(target?: PrintTarget) {
  const specific = target === 'kitchen' ? printerPreferences.kitchenPrinter : target === 'cashier' ? printerPreferences.cashierPrinter : '';
  return specific || printerPreferences.selectedPrinter || 'EPSON TM-T20';
 }
-async function sendText(printerName: string, text: string, qrSvg?: string) {
- const width = paperWidthForPrinter(printerName, printerPreferences.printerModel);
+async function sendText(printerName: string, text: string, qrSvg?: string, model=printerPreferences.printerModel) {
+ const width = paperWidthForPrinter(printerName, model);
  return qrSvg ? printBrowserReceipt(text, width, qrSvg) : printBrowserReceipt(text, width);
 }
-type Job = { target: PrintTarget | undefined; order: Order; pct: number; manual: boolean; force: boolean; text?: (columns: PrintColumns) => string; qrDelivery?: Delivery; resolve: () => void; reject: (error: unknown) => void };
+type Job = { target: PrintTarget | undefined; central?: boolean | undefined; deadline?:number|undefined; order: Order; pct: number; manual: boolean; force: boolean; text?: (columns: PrintColumns) => string; qrDelivery?: Delivery; resolve: () => void; reject: (error: unknown) => void };
 const queue: Job[] = [];
 let working = false;
 async function drain() {
@@ -216,22 +218,24 @@ async function drain() {
     if (!job.text && (!job.order || !Array.isArray(job.order.items) || job.order.items.length === 0)) throw new Error('Pedido sem itens para imprimir.');
     if (!job.text && job.order.items.some(i => !i || typeof i.name !== 'string' || !Number.isFinite(Number(i.qty)))) throw new Error('Pedido com itens inválidos; não foi possível imprimir.');
      // Local submissions print only after the database has assigned the operational identity.
-     if (!job.text) {
+     if (!job.text && !job.central) {
        const deadline = Date.now() + 15000;
        while (isSaving() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
        if (isSaving()) throw new Error('Aguarde salvar a comanda antes de imprimir.');
        const saved = getState().orders.find(order => order.id === job.order.id);
-       if (saved?.kitchen) job.order = { ...job.order, kitchen: saved.kitchen };
+       if (!job.central && saved?.kitchen) job.order = { ...job.order, kitchen: saved.kitchen };
      }
      if (job.qrDelivery && !hasReceiptAddress(job.qrDelivery.address)) throw new Error('Pedido Delivery sem endereço completo (rua, número e bairro). Confira em Rotas antes de imprimir.');
      const receiptOrder = job.text ? job.order : await receiptOrderWithDelivery(job.order);
      await connectPrinter();
-    const printerName = await ensurePrinter(job.target);
-    const columns = receiptColumnsForPrinter(printerName, printerPreferences.printerModel);
+    const printerName = job.central ? 'EPSON TM-T20' : await ensurePrinter(job.target);
+    const model:PrinterModel=job.central?'epson-tm-t20':printerPreferences.printerModel;
+    const columns = receiptColumnsForPrinter(printerName, model);
     const text = job.text ? job.text(columns) : formatReceipt(receiptOrder, job.pct, columns);
     log('Opening print dialog:', job.order.number, printerName, columns);
      const qrSvg = job.qrDelivery ? await receiptDeliveryQr(job.qrDelivery.order_id, job.qrDelivery) : !job.text && isDeliveryOrder(receiptOrder) ? await receiptDeliveryQr(receiptOrder.id, receiptOrder) : undefined;
-     await sendText(printerName, text, qrSvg);
+     if(job.deadline!==undefined&&Date.now()>job.deadline)throw new Error('Reserva de impressão muito antiga; confira a fila.');
+     await sendText(printerName, text, qrSvg, model);
     if (!job.manual) {
      const ids = printed(); ids.add(job.order.id); saveSet('printedOrderIds', ids);
      const waiting = pending(); waiting.delete(job.order.id); saveSet('pendingOrderIds', waiting);
@@ -244,22 +248,53 @@ async function drain() {
   }
  } finally { working = false; }
 }
-export function printOrder(order: Order, serviceFeePct: number, options: { manual?: boolean; force?: boolean; target?: PrintTarget } = {}) {
+function printOrderLocally(order: Order, serviceFeePct: number, options: { manual?: boolean; force?: boolean; target?: PrintTarget; central?:boolean; deadline?:number } = {}) {
  return new Promise<void>((resolve, reject) => {
   if (!options.manual && (queue.some(j => !j.manual && j.order.id === order.id) || (!options.force && wasAutomaticallyPrinted(order.id)))) { resolve(); return; }
   log('Queue order:', order.number);
-  queue.push({ target: options.target, order, pct: serviceFeePct, manual: Boolean(options.manual), force: Boolean(options.force), resolve, reject });
+  queue.push({ target: options.target, central:options.central,deadline:options.deadline,order, pct: serviceFeePct, manual: Boolean(options.manual), force: Boolean(options.force), resolve, reject });
   void drain();
  });
 }
+// A saved order ID is the only remote payload. Local mode is used only when the
+// server explicitly returns it (or outside an authenticated PDV screen).
+export async function printOrder(order:Order,serviceFeePct:number,options:{manual?:boolean;force?:boolean;target?:PrintTarget;automatic?:boolean}={}):Promise<PrintDestination>{
+ const deadline=Date.now()+15000;
+ while(isSaving()&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+ if(isSaving())throw new Error('Aguarde salvar a comanda antes de imprimir.');
+ const destination=await routeOrderPrint(order.id,options.target??'cashier',options.automatic===true||!options.manual);
+ if(destination==='central')return destination;
+ await printOrderLocally(order,serviceFeePct,options);
+ return 'local';
+}
 // Imprime o cupom de entrega com endereço. Manual e sem registro de automática:
 // o entregador pode reimprimir quantas vezes precisar.
-export function printDeliveryTicket(delivery: Delivery) {
+function printDeliveryTicketLocally(delivery: Delivery,central=false,deadline?:number) {
  return new Promise<void>((resolve, reject) => {
   const order = { id: 'delivery-' + delivery.id, number: delivery.number, items: [] } as unknown as Order;
-  queue.push({ target: undefined, order, pct: 0, manual: true, force: true, text: columns => formatDeliveryTicket(delivery, columns), qrDelivery: delivery, resolve, reject });
+  queue.push({ target: undefined,central,deadline, order, pct: 0, manual: true, force: true, text: columns => formatDeliveryTicket(delivery, columns), qrDelivery: delivery, resolve, reject });
   void drain();
  });
+}
+export async function printDeliveryTicket(delivery:Delivery):Promise<PrintDestination>{
+ const destination=await routeOrderPrint(delivery.order_id,'delivery',false);
+ if(destination==='central')return destination;
+ await printDeliveryTicketLocally(delivery);return 'local';
+}
+// A claimed job bypasses remote routing, using the existing serialized local
+// printer adapter, canonical order from the server and the fixed Epson format.
+export async function printCentralJob(job:CentralJob):Promise<void>{
+ // Leave time for the browser adapter's 120-second timeout within the 3-minute lease.
+ const deadline=Date.now()+45000;
+ if(job.target==='delivery'){
+  const result=await supabase.rpc('read_delivery_board' as never);
+  if(result.error)throw new Error('Não foi possível consultar a entrega para imprimir.');
+  const board=result.data as unknown as {deliveries?:Delivery[]}|null;
+  const delivery=board?.deliveries?.find(item=>item.order_id===job.order.id);
+  if(!delivery)throw new Error('Entrega não encontrada para imprimir.');
+  await printDeliveryTicketLocally(delivery,true,deadline);return;
+ }
+ await printOrderLocally(job.order,job.pct,{manual:true,force:true,target:job.target,central:true,deadline});
 }
 export async function testPrinter(target?: PrintTarget) {
  await connectPrinter();

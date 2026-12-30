@@ -1,5 +1,6 @@
 import { installPdvBackGuard } from '@/lib/pdv-back-guard';
 import { confirmAction } from '@/lib/confirm-action';
+import { startRemotePrintSession } from '@/lib/remote-print-station';
 import { resetDistrictCatalog } from '@/lib/delivery-district-cloud';
 import { CashierSessionGate } from './CashierSession';
 import { useEffect,useRef,useState,type ReactNode } from 'react';
@@ -38,6 +39,7 @@ export function AccountGate({children}:{children:(admin:boolean,name:string,sign
  setAccess({admin,courier:roles.data.some(r=>r.role==='courier'),cashier:roles.data.some(r=>r.role==='cashier'),name:profile.data?.display_name??'Atendente'});
  }catch{setError('Não foi possível verificar sua conta agora. Confira a conexão e toque em Verificar acesso; sua conta não foi desconectada.');}finally{loading.current=false;setBusy(false);}}
  useEffect(()=>{void load();return()=>configurePersistence(null);},[]);
+ useEffect(()=>{if(!access||(!access.admin&&!access.cashier&&access.courier))return;return startRemotePrintSession(access.admin||access.cashier);},[access]);
  useEffect(()=>{if(!access?.admin)return;return watchCloud();},[access]);
  useEffect(()=>{if(access)return;const retry=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void load();};window.addEventListener('online',retry);window.addEventListener('focus',retry);document.addEventListener('visibilitychange',retry);return()=>{window.removeEventListener('online',retry);window.removeEventListener('focus',retry);document.removeEventListener('visibilitychange',retry);};},[access]);
  async function signOut(){backGuardCleanup.current?.();backGuardCleanup.current=null;invalidatePdvDelta();resetDistrictCatalog();configurePersistence(null);setAccess(null);await query.cancelQueries();query.clear();replaceState({...getState(),draft:emptyDraft(),orders:[],products:[]});await supabase.auth.signOut();await navigate({to:'/auth',replace:true});}

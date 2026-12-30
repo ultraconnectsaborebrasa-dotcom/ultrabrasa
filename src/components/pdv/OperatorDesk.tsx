@@ -33,8 +33,8 @@ export function OperatorDesk({ name, signOut }: { name: string; signOut: () => P
     try{
       const order={id:o.id,number:o.number,kitchen:o.kitchen,type:o.type,tableNumber:o.tableNumber,customer:o.customer,note:o.note,createdAt:o.createdAt,items:o.items.map(i=>({productId:'',name:i.name,qty:i.qty,price:i.price??0,note:i.note})),discount:0,fee:0,serviceFee:false,payments:[]} as unknown as StoreOrder;
       toast.info(`Imprimindo pedido #${o.number}...`);
-      await printOrder(order,0,{manual:!automatic,target:'kitchen'});
-      toast.success(`Pedido #${o.number} impresso`);
+      const destination=await printOrder(order,0,{manual:!automatic,target:'kitchen'});
+      toast.info(destination==='central'?`Pedido #${o.number} encaminhado à central`:`Impressão do pedido #${o.number} encerrada; confira o cupom`);
     }catch(e){toast.error(e instanceof Error?e.message:'Falha ao imprimir');}
   }
   const [tab,setTab]=useState<'sell'|'orders'|'history'|'printer'|'routes'>('sell'); const [q,setQ]=useState(''); const [cat,setCat]=useState('Todos');

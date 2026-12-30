@@ -7,7 +7,7 @@ import { setState, type Order } from '@/lib/pdv-store';
 const { openCloud, printOrder, rpc } = vi.hoisted(() => ({
   openCloud: vi.fn(), printOrder: vi.fn(), rpc: vi.fn(),
 }));
-vi.mock('@/lib/pdv-cloud', () => ({ openCloud }));
+vi.mock('@/lib/pdv-cloud', () => ({ openCloud, refreshCloud:openCloud }));
 vi.mock('@/services/thermalPrinter', () => ({ printOrder }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc } }));
 vi.mock('@/components/pdv/ReceiptReview', () => ({ ReceiptReview: () => null }));

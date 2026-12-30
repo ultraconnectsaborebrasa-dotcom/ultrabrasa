@@ -31,13 +31,13 @@ describe('cupom automático ao receber durante a montagem', () => {
 
   it('imprime uma venda local paga no Pix durante a montagem', async () => {
     await expect(autoPrintPaidPixReceipt(paidOrder)).resolves.toBe(true);
-    expect(printOrder).toHaveBeenCalledWith(paidOrder, 0, { manual: true, force: true, target: 'cashier' });
+    expect(printOrder).toHaveBeenCalledWith(paidOrder, 0, { manual: true, force: true, target: 'cashier',automatic:true });
   });
 
   it.each(['Dinheiro', 'Cartão'])('imprime ao cobrar com %s durante a montagem', async method => {
     const order = { ...paidOrder, payments: [{ method, amount: 19.9 }] };
     await expect(autoPrintPaidReceipt(order)).resolves.toBe(true);
-    expect(printOrder).toHaveBeenCalledWith(order, 0, { manual: true, force: true, target: 'cashier' });
+    expect(printOrder).toHaveBeenCalledWith(order, 0, { manual: true, force: true, target: 'cashier',automatic:true });
   });
 
   it('imprime uma única vez um recebimento dividido', async () => {

@@ -1,0 +1,45 @@
+import { startAdaptivePolling } from '@/lib/adaptive-polling';
+import { attachPrintClient, claimCentralPrint, finishCentralPrint, forgetPrintStation, getPrintStationToken, isWindowsPrintTerminal, PRINT_STATION_EVENT, type CentralJob } from '@/lib/remote-print';
+import { printCentralJob } from '@/services/thermalPrinter';
+
+// Isolated runner: a job is claimed before entering the local print queue.
+// No replay of a timed-out print; server moves an expired claim to review.
+export async function processCentralPrint(token:string,print:(job:CentralJob)=>Promise<void>,isCurrent:()=>boolean):Promise<'idle'|'printed'|'revoked'|'stopped'>{
+ const response=await claimCentralPrint(token);
+ if(!response.active)return 'revoked';
+ if(!response.job)return 'idle';
+ const job=response.job;
+ if(!isCurrent()){await finishCentralPrint(token,job,'needs_review');return 'stopped';}
+ let result:'submitted'|'needs_review'='submitted';
+ try{await print(job);}catch{result='needs_review';}
+ // If acknowledgement fails, do not print again. The server retains this lease.
+ await finishCentralPrint(token,job,result);
+ return 'printed';
+}
+// Mount with an authorized PDV session, not only while the printer settings are open.
+export function startRemotePrintSession(canRun:boolean){
+ const detach=attachPrintClient();
+ if(!canRun||!isWindowsPrintTerminal())return detach;
+ let polling:ReturnType<typeof startAdaptivePolling>|undefined;
+ let currentToken:string|null=null, generation=0, stopped=false;
+ function start(){
+  if(stopped)return;
+  const token=getPrintStationToken();
+  if(token===currentToken&&polling)return;
+  polling?.stop();polling=undefined;currentToken=token;const epoch=++generation;
+  if(!token)return;
+  let delay=5000;
+  polling=startAdaptivePolling(async()=>{
+   const isCurrent=()=>!stopped&&epoch===generation&&getPrintStationToken()===token;
+   if(!isCurrent())return true;
+   const result=await processCentralPrint(token,printCentralJob,isCurrent);
+   if(result==='revoked'&&isCurrent()){forgetPrintStation(token);return true;}
+   delay=result==='printed'?400:5000;
+   return true;
+  },()=>delay,{online:()=>navigator.onLine,retryMs:5000,maxRetryMs:30000});
+ }
+ const onStorage=()=>start();const wake=()=>polling?.wake();
+ window.addEventListener(PRINT_STATION_EVENT,start);window.addEventListener('storage',onStorage);window.addEventListener('online',wake);
+ document.addEventListener('visibilitychange',wake);start();
+ return()=>{stopped=true;generation++;polling?.stop();detach();window.removeEventListener(PRINT_STATION_EVENT,start);window.removeEventListener('storage',onStorage);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);};
+}
