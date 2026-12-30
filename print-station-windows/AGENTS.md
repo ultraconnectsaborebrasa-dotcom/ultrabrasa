@@ -1,0 +1,3 @@
+- This separate x64 Windows printing app must not bundle or modify the Electron PDV. Use the shared Windows WebView2 Runtime and .NET Framework 4.8. Keep startup opt-in, use a single instance and an isolated local WebView profile.
+- The WebView host navigates only to the exact fixed HTTPS /print-station published route. No generic IPC, credentials, privileged filesystem or network APIs from page messages. Verify origin and message shape; only ready and print actions. A separate script-free receipt WebView blocks external resources and navigation. No fallback or blind replay after an uncertain driver send.
+- Build via the dedicated Windows GitHub Actions workflow; no signing credentials in source. Physical Epson test remains required.

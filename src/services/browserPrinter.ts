@@ -1,4 +1,5 @@
 import { modernReceiptMarkup, modernReceiptStyles } from './receiptPresentation';
+import { isNativePrintStation, printNativeReceipt } from '@/lib/native-print';
 
 // Browser printing uses the installed operating-system driver, never a local bridge.
 // The browser owns printer selection; closing its dialog does not prove paper was printed.
@@ -36,6 +37,11 @@ export async function printBrowserReceipt(text: string, paperWidth: 58 | 80, qrS
     box.appendChild(label);
     if (modern) receipt.insertBefore(box, receipt.querySelector('.receipt-footer'));
     else printDocument.body.appendChild(box);
+  }
+  if (isNativePrintStation()) {
+    try { await printNativeReceipt('<!doctype html>'+printDocument.documentElement.outerHTML,paperWidth); }
+    finally { frame.remove(); }
+    return;
   }
   await new Promise<void>((resolve, reject) => {
     const cleanup = () => { window.clearTimeout(timer); frame.remove(); };

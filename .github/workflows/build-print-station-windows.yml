@@ -1,0 +1,44 @@
+name: Validar e empacotar Ultrabrasa Print
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'print-station-windows/**'
+      - 'src/lib/native-print.ts'
+      - 'src/routes/print-station.tsx'
+      - 'src/services/browserPrinter.ts'
+      - '.github/workflows/build-print-station-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Compile Windows x64 app
+        run: dotnet build print-station-windows/UltrabrasaPrint.csproj -c Release -p:Platform=x64
+      - name: Package dedicated printing application
+        shell: pwsh
+        run: |
+          $build = Get-ChildItem print-station-windows/bin -Recurse -Filter UltrabrasaPrint.exe | Select-Object -First 1
+          if (!$build) { throw 'Windows executable not found' }
+          $out = Join-Path $env:RUNNER_TEMP 'UltrabrasaPrint'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          Copy-Item -Path "$($build.Directory.FullName)\*" -Destination $out -Recurse -Force
+          Copy-Item print-station-windows/README.md "$out\LEIA-ME.md"
+          if (!(Test-Path "$out\Microsoft.Web.WebView2.Core.dll") -or !(Test-Path "$out\Microsoft.Web.WebView2.WinForms.dll")) { throw 'WebView2 dependencies missing' }
+          $loader = Get-ChildItem $out -Recurse -Filter WebView2Loader.dll | Select-Object -First 1
+          if (!$loader) { throw 'WebView2 native loader missing' }
+          Get-ChildItem $out -Recurse -File | Where-Object { $_.Extension -in '.pdb','.xml' } | Remove-Item
+          Get-ChildItem $out -Recurse -File | Get-FileHash -Algorithm SHA256 | Format-Table -AutoSize
+          Compress-Archive -Path "$out\*" -DestinationPath "$env:RUNNER_TEMP\UltrabrasaPrint-Windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UltrabrasaPrint-Windows-x64
+          path: ${{ runner.temp }}/UltrabrasaPrint-Windows-x64.zip
+          if-no-files-found: error

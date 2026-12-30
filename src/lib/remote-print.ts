@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Order } from '@/lib/pdv-store';
+import {isNativePrintStation,nativePrinterReady} from '@/lib/native-print';
 
 export type PrintDestination = 'local' | 'central';
 export type CentralTarget = 'kitchen'|'cashier'|'delivery';
@@ -17,6 +18,7 @@ function setToken(token:string|null,notify=true){
  if(notify)window.dispatchEvent(new Event(PRINT_STATION_EVENT));
 }
 export function isWindowsPrintTerminal(userAgent=typeof navigator==='undefined'?'':navigator.userAgent){
+ if(isNativePrintStation())return true;
  return /Windows NT/i.test(userAgent)&&/(?:Chrome|Edg)\//i.test(userAgent)&&!/Mobile|Electron|Android/i.test(userAgent);
 }
 async function rpc<T>(name:string,args:Record<string,unknown>={}):Promise<T>{
@@ -33,11 +35,12 @@ export async function routeOrderPrint(orderId:string,target:CentralTarget,automa
 }
 export const readPrintStation=()=>rpc<CentralStatus>('pdv_print_station_status');
 export async function pairPrintStation(){
- if(!isWindowsPrintTerminal())throw new Error('Abra o PDV no Chrome ou Edge do notebook Windows configurado para imprimir sem janela.');
+ if(!isWindowsPrintTerminal())throw new Error('Abra o Ultrabrasa Print ou o Chrome/Edge configurado no notebook Windows.');
+ if(isNativePrintStation()&&!await nativePrinterReady())throw new Error('Selecione uma impressora disponível no Ultrabrasa Print antes de ativar.');
  const old=getPrintStationToken(),token=crypto.randomUUID();
  // Confirm storage before pairing; don't leave the central without a local key.
  setToken(token,false);
- try{await rpc('pdv_pair_print_station',{_token:token,_label:'Notebook principal · Epson TM-T20'});}
+ try{await rpc('pdv_pair_print_station',{_token:token,_label:isNativePrintStation()?'Ultrabrasa Print · Epson TM-T20':'Notebook principal · Epson TM-T20'});}
  catch(e){setToken(old,false);throw e;}
  window.dispatchEvent(new Event(PRINT_STATION_EVENT));
 }
@@ -48,3 +51,4 @@ export const resolvePrintJob=(job:string,action:'retry'|'dismiss')=>rpc<void>('p
 export const claimCentralPrint=(token:string)=>rpc<{active:boolean;job?:CentralJob}>('pdv_claim_print',{_token:token});
 export const finishCentralPrint=(token:string,job:CentralJob,outcome:'submitted'|'needs_review')=>rpc('pdv_finish_print',{_token:token,_job:job.id,_lease:job.lease,_outcome:outcome});
 export function forgetPrintStation(token:string){if(getPrintStationToken()===token)setToken(null);}
+
