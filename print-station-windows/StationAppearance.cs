@@ -76,7 +76,7 @@ namespace UltrabrasaPrint {
             header.Controls.Add(logo, 0, 0); header.SetRowSpan(logo, 2);
             header.Controls.Add(TextLabel("Ultrabrasa Print", 18F, Primary, true), 1, 0);
             header.Controls.Add(TextLabel("Central de impressão remota", 9F, Muted), 1, 1);
-            var edition = TextLabel("WINDOWS\n2.1", 9F, Accent, true);
+            var edition = TextLabel("WINDOWS\n2.2", 9F, Accent, true);
             edition.TextAlign = ContentAlignment.MiddleRight;
             header.Controls.Add(edition, 2, 0); header.SetRowSpan(edition, 2);
             shell.Controls.Add(header, 0, 0);

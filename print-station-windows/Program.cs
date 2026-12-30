@@ -19,6 +19,7 @@ namespace UltrabrasaPrint {
             if (args.Contains("--self-test")) return StationForm.SelfTest();
             using (var mutex = new Mutex(true, @"Local\UltrabrasaPrint_v1", out bool first)) {
                 if (!first) {
+                    if (args.Contains("--minimized")) return 0;
                     MessageBox.Show("O Ultrabrasa Print já está aberto. Procure o ícone perto do relógio do Windows.", "Ultrabrasa Print");
                     return 0;
                 }
@@ -66,7 +67,7 @@ namespace UltrabrasaPrint {
 
         internal StationForm(bool minimized) {
             minimizedOnStart = minimized;
-            Text = "Ultrabrasa Print 2.1";
+            Text = "Ultrabrasa Print 2.2";
             Font = new Font("Segoe UI", 10F);
             BackColor = ShellBackground;
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -78,7 +79,9 @@ namespace UltrabrasaPrint {
             selectedName = ReadPreference("Printer");
             RefreshPrinters();
             startupLoading = true;
-            try { using (var key = Registry.CurrentUser.OpenSubKey(StartupKey)) startup.Checked = key?.GetValue(StartupName) != null; } catch { }
+            // Default to automatic startup on first open of this version. Preserve an
+            // explicit opt-out made here and repair the path when upgraded/moved.
+            startup.Checked = ReadPreference("StartupEnabled") != "false";
             startupLoading = false;
             printer.SelectedIndexChanged += (_, __) => {
                 if (loadingPrinters) return;
@@ -87,6 +90,7 @@ namespace UltrabrasaPrint {
                 UpdateStatus();
             };
             startup.CheckedChanged += (_, __) => SetStartup();
+            SetStartup();
             var menu = new ContextMenuStrip();
             menu.Items.Add("Abrir central", null, (_, __) => RestoreWindow());
             menu.Items.Add("Atualizar impressoras", null, (_, __) => RefreshPrinters());
@@ -141,10 +145,11 @@ namespace UltrabrasaPrint {
                     if (key == null) throw new InvalidOperationException();
                     if (startup.Checked) key.SetValue(StartupName, "\"" + Application.ExecutablePath + "\" --minimized");
                     else key.DeleteValue(StartupName, false);
+                    SavePreference("StartupEnabled", startup.Checked ? "true" : "false");
                 }
             } catch {
                 startupLoading = true; startup.Checked = false; startupLoading = false;
-                MessageBox.Show("Não foi possível alterar a inicialização automática do Windows.", Text);
+                MessageBox.Show("Não foi possível configurar a inicialização automática do Windows. Verifique a permissão do usuário.", Text);
             }
         }
         private void RestoreWindow() { Show(); WindowState = FormWindowState.Normal; Activate(); }

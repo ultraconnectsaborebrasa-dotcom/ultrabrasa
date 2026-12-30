@@ -9,6 +9,7 @@ import { receiptOrderWithDelivery, isDeliveryOrder, hasReceiptAddress } from './
 import { paperWidthForPrinter, parsePrinterModel, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
 import { printBrowserReceipt } from './browserPrinter';
 import { receiptDeliveryQr } from './deliveryQr';
+import { isDeliveryQrEligible } from '@/lib/delivery-qr';
 import { customerObservation, splitCatalogOrderNote } from '@/lib/order-observation';
 import { softDrinkItems } from '@/lib/order-beverages';
 
@@ -203,7 +204,7 @@ async function sendText(printerName: string, text: string, qrSvg?: string, model
  const width = paperWidthForPrinter(printerName, model);
  return qrSvg ? printBrowserReceipt(text, width, qrSvg) : printBrowserReceipt(text, width);
 }
-type Job = { target: PrintTarget | undefined; central?: boolean | undefined; deadline?:number|undefined; order: Order; pct: number; manual: boolean; force: boolean; text?: (columns: PrintColumns) => string; qrDelivery?: Delivery; resolve: () => void; reject: (error: unknown) => void };
+type Job = { target: PrintTarget | undefined; central?: boolean | undefined; deadline?:number|undefined; order: Order; pct: number; manual: boolean; force: boolean; text?: (columns: PrintColumns) => string; qrDelivery?: Delivery; deviceReceipt?:CentralJob['deviceReceipt']; resolve: () => void; reject: (error: unknown) => void };
 const queue: Job[] = [];
 let working = false;
 async function drain() {
@@ -226,14 +227,32 @@ async function drain() {
        if (!job.central && saved?.kitchen) job.order = { ...job.order, kitchen: saved.kitchen };
      }
      if (job.qrDelivery && !hasReceiptAddress(job.qrDelivery.address)) throw new Error('Pedido Delivery sem endereço completo (rua, número e bairro). Confira em Rotas antes de imprimir.');
-     const receiptOrder = job.text ? job.order : await receiptOrderWithDelivery(job.order);
+     let receiptOrder=job.order;
+     if(!job.text){
+       if(job.deviceReceipt&&isDeliveryOrder(job.order)){
+         // Canonical receipt address or the leased order's scoped delivery projection.
+         const d=job.deviceReceipt.delivery;
+         if(!hasReceiptAddress(receiptOrder.delivery?.address)){
+           if(!d||!hasReceiptAddress(d.address))throw new Error('Pedido Delivery sem endereço completo (rua, número e bairro). Confira em Rotas antes de imprimir.');
+           receiptOrder={...receiptOrder,customerPhone:receiptOrder.customerPhone||d.phone,delivery:{...receiptOrder.delivery,address:d.address,paymentMethod:d.payment_method??receiptOrder.delivery?.paymentMethod??'',cashFor:''}};
+         }
+       }else if(!job.deviceReceipt)receiptOrder=await receiptOrderWithDelivery(job.order);
+     }
      await connectPrinter();
     const printerName = job.central ? 'EPSON TM-T20' : await ensurePrinter(job.target);
     const model:PrinterModel=job.central?'epson-tm-t20':printerPreferences.printerModel;
     const columns = receiptColumnsForPrinter(printerName, model);
     const text = job.text ? job.text(columns) : formatReceipt(receiptOrder, job.pct, columns);
     log('Opening print dialog:', job.order.number, printerName, columns);
-     const qrSvg = job.qrDelivery ? await receiptDeliveryQr(job.qrDelivery.order_id, job.qrDelivery) : !job.text && isDeliveryOrder(receiptOrder) ? await receiptDeliveryQr(receiptOrder.id, receiptOrder) : undefined;
+     let qrSvg:string|undefined;
+     if(job.deviceReceipt){
+       const deliveryOrder=job.qrDelivery??(!job.text&&isDeliveryOrder(receiptOrder)?receiptOrder:undefined);
+       if(deliveryOrder&&isDeliveryQrEligible(deliveryOrder)&&!job.deviceReceipt.delivery)throw new Error('Entrega não encontrada para preparar o QR code.');
+       if(job.deviceReceipt.qrCode){
+         const {default:QRCode}=await import('qrcode');
+         qrSvg=await QRCode.toString(job.deviceReceipt.qrCode,{type:'svg',errorCorrectionLevel:'M',margin:4});
+       }
+     }else qrSvg=job.qrDelivery?await receiptDeliveryQr(job.qrDelivery.order_id,job.qrDelivery):!job.text&&isDeliveryOrder(receiptOrder)?await receiptDeliveryQr(receiptOrder.id,receiptOrder):undefined;
      if(job.deadline!==undefined&&Date.now()>job.deadline)throw new Error('Reserva de impressão muito antiga; confira a fila.');
      await sendText(printerName, text, qrSvg, model);
     if (!job.manual) {
@@ -248,11 +267,11 @@ async function drain() {
   }
  } finally { working = false; }
 }
-function printOrderLocally(order: Order, serviceFeePct: number, options: { manual?: boolean; force?: boolean; target?: PrintTarget; central?:boolean; deadline?:number } = {}) {
+function printOrderLocally(order: Order, serviceFeePct: number, options: { manual?: boolean; force?: boolean; target?: PrintTarget; central?:boolean; deadline?:number; deviceReceipt?:CentralJob['deviceReceipt'] } = {}) {
  return new Promise<void>((resolve, reject) => {
   if (!options.manual && (queue.some(j => !j.manual && j.order.id === order.id) || (!options.force && wasAutomaticallyPrinted(order.id)))) { resolve(); return; }
   log('Queue order:', order.number);
-  queue.push({ target: options.target, central:options.central,deadline:options.deadline,order, pct: serviceFeePct, manual: Boolean(options.manual), force: Boolean(options.force), resolve, reject });
+  queue.push({ target: options.target, central:options.central,deadline:options.deadline,deviceReceipt:options.deviceReceipt,order, pct: serviceFeePct, manual: Boolean(options.manual), force: Boolean(options.force), resolve, reject });
   void drain();
  });
 }
@@ -269,10 +288,10 @@ export async function printOrder(order:Order,serviceFeePct:number,options:{manua
 }
 // Imprime o cupom de entrega com endereço. Manual e sem registro de automática:
 // o entregador pode reimprimir quantas vezes precisar.
-function printDeliveryTicketLocally(delivery: Delivery,central=false,deadline?:number) {
+function printDeliveryTicketLocally(delivery: Delivery,central=false,deadline?:number,deviceReceipt?:CentralJob['deviceReceipt']) {
  return new Promise<void>((resolve, reject) => {
   const order = { id: 'delivery-' + delivery.id, number: delivery.number, items: [] } as unknown as Order;
-  queue.push({ target: undefined,central,deadline, order, pct: 0, manual: true, force: true, text: columns => formatDeliveryTicket(delivery, columns), qrDelivery: delivery, resolve, reject });
+  queue.push({ target: undefined,central,deadline,deviceReceipt, order, pct: 0, manual: true, force: true, text: columns => formatDeliveryTicket(delivery, columns), qrDelivery: delivery, resolve, reject });
   void drain();
  });
 }
@@ -287,6 +306,10 @@ export async function printCentralJob(job:CentralJob):Promise<void>{
  // Leave time for the browser adapter's 120-second timeout within the 3-minute lease.
  const deadline=Date.now()+45000;
  if(job.target==='delivery'){
+  if(job.deviceReceipt){
+   if(!job.deviceReceipt.delivery)throw new Error('Entrega não encontrada para imprimir.');
+   await printDeliveryTicketLocally(job.deviceReceipt.delivery,true,deadline,job.deviceReceipt);return;
+  }
   const result=await supabase.rpc('read_delivery_board' as never);
   if(result.error)throw new Error('Não foi possível consultar a entrega para imprimir.');
   const board=result.data as unknown as {deliveries?:Delivery[]}|null;
@@ -294,7 +317,7 @@ export async function printCentralJob(job:CentralJob):Promise<void>{
   if(!delivery)throw new Error('Entrega não encontrada para imprimir.');
   await printDeliveryTicketLocally(delivery,true,deadline);return;
  }
- await printOrderLocally(job.order,job.pct,{manual:true,force:true,target:job.target,central:true,deadline});
+ await printOrderLocally(job.order,job.pct,{manual:true,force:true,target:job.target,central:true,deadline,deviceReceipt:job.deviceReceipt});
 }
 export async function testPrinter(target?: PrintTarget) {
  await connectPrinter();
@@ -305,3 +328,4 @@ export async function testPrinter(target?: PrintTarget) {
  const { line, center, wrap } = receiptLayout(columns);
  await sendText(printerName, [center('TESTE DE ALINHAMENTO'), line, center(`PAPEL ${paperWidth} MM / ${columns} COLUNAS`), 'INICIO DA LINHA', 'PEDIDO COMPLETO', 'SUBTOTAL', 'TOTAL', '1234567890', 'R$ 123,45', 'ABCDEFGHIJKLMNOPQRSTUVWX', '-'.repeat(columns), 'FIM DA LINHA', line, ...wrap('Impressora: ' + printerName), date.toLocaleString('pt-BR'), '', '', '', ''].join('\n'));
 }
+
