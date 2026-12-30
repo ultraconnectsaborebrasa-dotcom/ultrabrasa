@@ -1618,6 +1618,13 @@
       "when": 1798590876745,
       "tag": "0230_apply_0229_marker",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1798599600000,
+      "tag": "0231_reconcile_manual_pix_receipts",
+      "breakpoints": true
     }
   ]
 }

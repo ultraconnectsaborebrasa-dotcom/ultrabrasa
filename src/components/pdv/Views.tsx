@@ -242,7 +242,7 @@ export function CashView() {
   return (
     <div className="space-y-5">
       <Header title="Caixa do turno" sub={`Aberto em ${new Date(cash.openedAt ?? since).toLocaleString("pt-BR")}`} />
-      <p className="text-sm text-warning">Baixas por comprovante ainda não verificadas: {brl(summarizeSales(paidOrders).unverified)}</p>
+      {summarizeSales(paidOrders).unverified>0&&<p className="text-sm text-warning">Baixas por comprovante ainda não verificadas: {brl(summarizeSales(paidOrders).unverified)}</p>}
       <ReceiptReview/>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi k="Faturamento" v={brl(revenue)} />
