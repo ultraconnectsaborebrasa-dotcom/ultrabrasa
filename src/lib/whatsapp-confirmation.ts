@@ -7,7 +7,7 @@ export const NIGHT_ORDER_CONFIRMED_MESSAGE = 'Prontinho! Seu pedido foi confirma
 
 export function isNightOrderConfirmation(now = new Date()): boolean {
   const minutes = bahiaMinutes(now);
-  return minutes >= 16 * 60 || minutes < 8 * 60;
+  return minutes >= 16 * 60 || minutes < 6 * 60;
 }
 
 /** Não usar almoço como fallback depois do encerramento noturno. */

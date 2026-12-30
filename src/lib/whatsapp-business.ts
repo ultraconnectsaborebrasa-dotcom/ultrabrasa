@@ -15,7 +15,7 @@ export const businessSchema = z.object({
   autoReceiptPayment: z.boolean().default(false),
   pdfPath: z.string().max(300).default(''),
   reminderMinutes: z.number().int().min(1).max(120).default(5),
-  advanceFrom: z.string().regex(/^\d{2}:\d{2}$/).default('10:00'),
+  advanceFrom: z.string().regex(/^\d{2}:\d{2}$/).default('06:00'),
   departureFrom: z.string().regex(/^\d{2}:\d{2}$/).default('11:00'),
   hours: z.array(z.object({ day: z.number().int().min(0).max(6), lunchEnd: z.string().regex(/^\d{2}:\d{2}$/).or(z.literal('')), nightStart: z.string().regex(/^\d{2}:\d{2}$/).or(z.literal('')), nightEnd: z.string().regex(/^\d{2}:\d{2}$/).or(z.literal('')) })).max(7).default([]),
   acceptAdvanceOrders: z.boolean().default(true),

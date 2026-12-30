@@ -5,13 +5,13 @@ describe('WhatsApp business rules',()=>{
   it('keeps the specified ingredients',()=>expect(defaultBusiness.lunchMenu).toBe('churrasco de carne assada, linguiça de frango, arroz, salada, macarrão e farofa de feijão'));
   it('enables free delivery inside Eunapolis',()=>expect(defaultBusiness.freeDelivery&&inEunapolis('Eunápolis')).toBe(true));
   it('does not treat outside cities as the promotion area',()=>expect(inEunapolis('Porto Seguro')).toBe(false));
-  it('starts advance orders at 10h',()=>expect(defaultBusiness.advanceFrom).toBe('10:00'));
+  it('starts advance orders at 6h',()=>expect(defaultBusiness.advanceFrom).toBe('06:00'));
   it('starts departure at 11h',()=>expect(defaultBusiness.departureFrom).toBe('11:00'));
   it('does not invent missing business hours',()=>expect(businessPeriod(defaultBusiness)).toBe('closed'));
   it('requires an explicit cash change response',()=>expect(missingOrderFields(conversationDraftSchema.parse({payment:'Dinheiro'}))).toContain('troco (ou sem troco)'));
   it('does not re-request a supplied name',()=>expect(missingOrderFields(conversationDraftSchema.parse({customer:'Ana'}))).not.toContain('nome'));
-  it('opens for advance orders at 10 local time',()=>expect(businessPeriod({...defaultBusiness,hours:[{day:2,lunchEnd:'14:00',nightStart:'18:00',nightEnd:'23:00'}]},new Date('2026-11-03T13:00:00Z'))).toBe('lunch'));
-  it('is closed before 10 local time',()=>expect(businessPeriod({...defaultBusiness,hours:[{day:2,lunchEnd:'14:00',nightStart:'18:00',nightEnd:'23:00'}]},new Date('2026-11-03T12:59:00Z'))).toBe('closed'));
+  it('opens for advance orders at 6 local time',()=>expect(businessPeriod({...defaultBusiness,hours:[{day:2,lunchEnd:'14:00',nightStart:'18:00',nightEnd:'23:00'}]},new Date('2026-11-03T09:00:00Z'))).toBe('lunch'));
+  it('is closed before 6 local time',()=>expect(businessPeriod({...defaultBusiness,hours:[{day:2,lunchEnd:'14:00',nightStart:'18:00',nightEnd:'23:00'}]},new Date('2026-11-03T08:59:00Z'))).toBe('closed'));
 });import { followUpMessage as fu, initialLunchMessage as ilm, defaultBusiness as db0 } from '@/lib/whatsapp-business';
 describe('marmita natural',()=>{
   it('asks only house number',()=>expect(fu(['número'])).toBe('Me passa só o número da casa.'));
@@ -31,8 +31,8 @@ describe('menu request outside night',()=>{
   it('never adds the digital menu link or PDF to marmita',()=>{const t=mom(b,{...base,now:afternoon});expect(t).not.toContain('https://');expect(t).not.toContain('PDF');});
   it('drops the PDF line when no PDF is registered',()=>expect(mom(b,{...base,pdfOffer:false,now:afternoon})).not.toContain('PDF'));
   it('uses today departure time before 11h',()=>expect(mom(b,{...base,now:morning})).toContain('As entregas de hoje começam a sair às 11h.'));
-  it('points to the next lunch after today is over',()=>{const t=mom(b,{...base,now:afternoon});expect(t).toContain('A próxima leva sai amanhã, a partir das 10:00.');expect(t).not.toContain('começam a sair');});
-  it('says politely when marmitas are gone',()=>expect(mom(b,{...base,available:false,now:morning})).toBe('Nossas marmitas de hoje já acabaram, mas a próxima leva sai amanhã, a partir das 10:00.'));
+  it('points to the next lunch after today is over',()=>{const t=mom(b,{...base,now:afternoon});expect(t).toContain('A próxima leva sai amanhã, a partir das 06:00.');expect(t).not.toContain('começam a sair');});
+  it('says politely when marmitas are gone',()=>expect(mom(b,{...base,available:false,now:morning})).toBe('Nossas marmitas de hoje já acabaram, mas a próxima leva sai amanhã, a partir das 06:00.'));
 });
 import { isMenuAsk, isPriceAsk, lunchPriceMessage, closedMenuMessage } from '@/lib/whatsapp-business';
 describe('cardápio e preço por período',()=>{
@@ -42,7 +42,7 @@ describe('cardápio e preço por período',()=>{
   it('detecta "Qual a faixa de preço do seu cardápio?"',()=>{const t='Qual a faixa de preço do seu cardápio?';expect(isPriceAsk(t)).toBe(true);expect(isMenuAsk(t)).toBe(true);});
   it('às 04:26 com almoço no dia: apresenta a marmita e a abertura, sem listar a loja',()=>{
     const t=closedMenuMessage(b,{price:19.9,menuUrl:url,pdfOffer:true,now:new Date('2026-11-03T07:26:00Z')});
-    expect(t).toContain('Bom dia!');expect(t).toContain('Hoje começamos às 10:00');
+    expect(t).toContain('Bom dia!');expect(t).toContain('Hoje começamos às 06:00');
     expect(t).toContain('R$\u00a019,90');expect(t).toContain('carne assada');
     expect(t).toContain('pedido adiantado');expect(t).not.toContain(url);
   });

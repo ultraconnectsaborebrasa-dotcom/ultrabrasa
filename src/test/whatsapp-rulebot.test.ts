@@ -13,11 +13,14 @@ describe('bot tradicional', () => {
     expect(botWindow(at('18:00'))).toBe('night');
     expect(botWindow(at('23:29'))).toBe('night');
     expect(botWindow(at('23:30'))).toBe('closed');
-    expect(botWindow(at('07:59'))).toBe('closed');
+    expect(botWindow(at('05:59'))).toBe('closed');
   });
-  it('aceita pedidos antecipados a partir das 08h', () => {
-    expect(botWindow(at('07:59'))).toBe('closed');
-    expect(botWindow(at('08:00'))).toBe('lunch');
+  it('aceita pedidos antecipados a partir das 06h', () => {
+    expect(botWindow(at('05:59'))).toBe('closed');
+    expect(botWindow(at('06:00'))).toBe('lunch');
+    expect(botWindow(at('07:59'))).toBe('lunch');
+    expect(lunchMenuOpen(at('06:00'))).toBe(true);
+    expect(lunchMenuOpen(at('05:59'))).toBe(false);
   });
   it('abre o agendamento noturno às 16h e mantém o mesmo período', () => {
     expect(botWindow(at('15:59'))).toBe('afterLunch');
@@ -25,9 +28,9 @@ describe('bot tradicional', () => {
     expect(windowStart(at('16:00'))).toBe(at('16:00').toISOString());
     expect(windowStart(at('17:30'))).toBe(at('16:00').toISOString());
   });
-  it('seleciona promoção somente das 08h às 10h', () => {
-    expect(isEarlyLunch(at('07:59'))).toBe(false);
-    expect(isEarlyLunch(at('08:00'))).toBe(true);
+  it('seleciona promoção somente das 06h às 10h', () => {
+    expect(isEarlyLunch(at('05:59'))).toBe(false);
+    expect(isEarlyLunch(at('06:00'))).toBe(true);
     expect(isEarlyLunch(at('09:59'))).toBe(true);
     expect(isEarlyLunch(at('10:00'))).toBe(false);
   });
@@ -37,7 +40,7 @@ describe('bot tradicional', () => {
     expect(windowStart(at('15:30'))).toBe(at('15:30').toISOString());
   });
   it('não reinicia a campanha na passagem das 10h', () => {
-    expect(windowStart(at('08:00'))).toBe(at('08:00').toISOString());
+    expect(windowStart(at('06:00'))).toBe(at('06:00').toISOString());
     expect(windowStart(at('10:00'))).toBe(windowStart(at('09:59')));
   });
   it('guarda referência e preserva informações nas respostas seguintes', () => {

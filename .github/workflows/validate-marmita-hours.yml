@@ -1,0 +1,43 @@
+name: Validar abertura de marmitas
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/whatsapp-*.ts'
+      - 'src/lib/catalog*.ts'
+      - 'src/test/whatsapp-*.test.ts'
+      - 'src/test/catalog-spotlight.test.ts'
+      - 'drizzle/migrations/0239_marmita_opening_06.sql'
+      - '.github/workflows/validate-marmita-hours.yml'
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund --include=dev --include=optional --no-save @testing-library/dom@10 @zxing/library@0.21.3
+      - run: npm test -- src/lib/catalog.test.ts src/test/catalog-spotlight.test.ts src/test/whatsapp-rulebot.test.ts src/test/whatsapp-business.test.ts src/test/whatsapp-lunch-flow.test.ts src/test/whatsapp-confirmation.test.ts src/test/whatsapp-stock-exhausted.test.ts src/test/whatsapp-service-return.test.ts
+  isolated-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+        ports: ['5432:5432']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate migration on isolated fixture
+        env:
+          PGPASSWORD: test-only
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f src/test/marmita-opening-isolated.sql

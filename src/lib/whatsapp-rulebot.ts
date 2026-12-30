@@ -5,7 +5,7 @@ import { personalizeRobotMessage } from './whatsapp-personalization';
 
 /** Bot tradicional (sem IA): textos fixos, janelas de horário e extração por regras. */
 export const GREETING_MESSAGE = 'Olá, tudo bem?';
-export const LUNCH_CLOSED_MESSAGE = 'Infelizmente, os pedidos de marmitas de hoje já foram encerrados!\n\nAgradecemos muito pela procura e pela preferência.\n\nAmanhã estaremos recebendo novos pedidos a partir das 08:00.\n\nSerá um prazer atender você!';
+export const LUNCH_CLOSED_MESSAGE = 'Infelizmente, os pedidos de marmitas de hoje já foram encerrados!\n\nAgradecemos muito pela procura e pela preferência.\n\nAmanhã estaremos recebendo novos pedidos a partir das 06:00.\n\nSerá um prazer atender você!';
 export const NIGHT_MESSAGE = 'Olá, tudo bem?\n\nJá estamos nos preparando para atender você nesta noite!\n\nA partir das 16:00 temos salgados, acompanhamentos e hambúrgueres disponíveis. Os preparos começam às 18:00.\n\nMe conta o que você gostaria de pedir!';
 export const NIGHT_MENU_MESSAGE = 'Boa noite, {{primeiro_nome}}! Tudo bem? 😊\n\nQue tal o melhor hambúrguer de Eunápolis hoje?\n\nTemos hambúrgueres artesanais a partir de R$ 22,00, espetinhos a partir de R$ 8,00 e combos a partir de R$ 34,99.\n\nE a entrega é por nossa conta, em qualquer bairro de Eunápolis!\n\nFaz seu pedido pelo cardápio que já adiantamos o preparo pra você:\n👉 https://ultraconnectbrasa.com.br/cardapio';
 export const NIGHT_REMINDER_MESSAGE = '{{primeiro_nome}}, conseguiu fazer seu pedido? Se precisar de uma ajudinha, posso montar por aqui mesmo pra você! 😊';
@@ -117,7 +117,7 @@ export function earlyLunchMessage(b: Business, price: number): string {
   return earlyLunchMessages(b, price).join('\n\n');
 }
 
-/** Abertura das 08h às 10h, dividida em mensagens com disponibilidade real. */
+/** Abertura das 06h às 10h, dividida em mensagens com disponibilidade real. */
 export function earlyLunchMessages(b: Business, price: number): string[] {
   return [
     GREETING_MESSAGE,
@@ -140,19 +140,19 @@ export function regularLunchMessages(b: Business, price: number): string[] {
 
 export const isEarlyLunch = (now = new Date()): boolean => {
   const time = spHM(now);
-  return time >= '08:00' && time < '10:00';
+  return time >= '06:00' && time < '10:00';
 };
 export const lunchMenuOpen = (now = new Date()): boolean => {
   const time = spHM(now);
-  return time >= '08:00' && time < '15:30';
+  return time >= '06:00' && time < '15:30';
 };
 
 export type BotWindow = 'lunch' | 'afterLunch' | 'night' | 'closed';
 const spHM = (now: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
-/** 08:00–15:30 pedidos de marmita · noite a partir das 16:00 · encerramento às 23:30. */
+/** 06:00–15:30 pedidos de marmita · noite a partir das 16:00 · encerramento às 23:30. */
 export function botWindow(now = new Date()): BotWindow {
   const t = spHM(now);
-  if (t >= '08:00' && t < '15:30') return 'lunch';
+  if (t >= '06:00' && t < '15:30') return 'lunch';
   if (t >= '15:30' && t < '16:00') return 'afterLunch';
   if (t >= '16:00' && t < '23:30') return 'night';
   return 'closed';
@@ -163,7 +163,7 @@ export function windowStart(now = new Date()): string {
   const dayStart = (d: Date) => { const s = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d); return new Date(`${s}T00:00:00-03:00`).getTime(); };
   const base = dayStart(now);
   const at = (hm: string, offsetDays = 0) => new Date(base + offsetDays * 86400000 + (Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3))) * 60000).toISOString();
-  if (w === 'lunch') return at('08:00');
+  if (w === 'lunch') return at('06:00');
   if (w === 'afterLunch') return at('15:30');
   if (w === 'night') return at('16:00');
   return t >= '23:30' ? at('23:30') : at('23:30', -1);

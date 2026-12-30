@@ -102,10 +102,10 @@ describe('marmitas: atendimento por regras', () => {
   it.each(['2026-12-18', '2026-12-19'])('estoque encerrado envia aviso de descanso uma única vez em %s', async day => {
     vi.useFakeTimers();
     const flow = attendance(null, true);
-    await flow.receive('Bom dia', '10:31', 'sabbath-1', 'text', day);
+    await flow.receive('Bom dia', '06:00', 'sabbath-1', 'text', day);
     expect(flow.queued).toHaveLength(1);
     expect(flow.queued[0]?.payload.text).toBe(SABBATH_STOCK_EXHAUSTED_MESSAGE);
-    await flow.receive('Quero uma marmita', '10:32', 'sabbath-2', 'text', day);
+    await flow.receive('Quero uma marmita', '06:01', 'sabbath-2', 'text', day);
     expect(flow.queued).toHaveLength(1);
     expect(flow.requests).toEqual([]);
   });
@@ -122,29 +122,29 @@ describe('marmitas: atendimento por regras', () => {
   it('com estoque esgotado, avisa quem chamar uma única vez sem iniciar pedido', async () => {
     vi.useFakeTimers();
     const flow = attendance(null, true);
-    await flow.receive('Bom dia', '11:00', 'sold-out-1');
+    await flow.receive('Bom dia', '06:00', 'sold-out-1');
     expect(flow.queued).toHaveLength(1);
     expect(flow.queued[0]?.payload.text).toBe(STOCK_EXHAUSTED_MESSAGE);
-    await flow.receive('Quero 2 marmitas, meu nome é Maria, Rua A, 12, bairro Centro, Pix', '11:01', 'sold-out-2');
+    await flow.receive('Quero 2 marmitas, meu nome é Maria, Rua A, 12, bairro Centro, Pix', '06:01', 'sold-out-2');
     expect(flow.queued).toHaveLength(1);
     expect(flow.requests).toEqual([]);
     expect(generateResponse).not.toHaveBeenCalled();
   });
 
-  it('08h: abertura única, guarda dados, resumo antes da confirmação e um único aceite', async () => {
+  it('06h: abertura única, guarda dados, resumo antes da confirmação e um único aceite', async () => {
     vi.useFakeTimers();
     const flow = attendance(null, false, false, true);
-    await flow.receive('Bom dia', '08:00', 'in-1');
+    await flow.receive('Bom dia', '06:00', 'in-1');
     expect(flow.queued).toHaveLength(1);
     expect(flow.queued[0]?.payload.text).toBe(FIRST_CONTACT_MESSAGE);
     expect(flow.queued[0]?.dedup_key).toContain('first-contact:');
-    await flow.receive('1', '08:01', 'in-2');
+    await flow.receive('1', '06:01', 'in-2');
     expect(flow.draft().items).toEqual([{ productId: 'm', qty: 1, note: '' }]);
-    await flow.receive('Meu nome é Maria, Rua A, 12, bairro Centro, Pix', '08:02', 'in-3');
+    await flow.receive('Meu nome é Maria, Rua A, 12, bairro Centro, Pix', '06:02', 'in-3');
     expect(flow.draft().summarySent).toBe(true);
     expect(flow.draft().quotedTotal).toBe(19.9);
     expect(flow.requests).toEqual([]);
-    await flow.receive('Sim', '08:03', 'in-4');
+    await flow.receive('Sim', '06:03', 'in-4');
     expect(flow.requests).toEqual(['wa_confirm_request']);
     expect(generateResponse).not.toHaveBeenCalled();
   });
@@ -160,21 +160,21 @@ describe('marmitas: atendimento por regras', () => {
   it('monta o rascunho durante bloqueio de envio sem confirmar resumo não enviado', async () => {
     vi.useFakeTimers();
     const flow = attendance(null, false, true);
-    await flow.receive('Quero 1 marmita, meu nome é Maria, Rua A, 12, bairro Centro, Pix', '08:00', 'blocked-1');
+    await flow.receive('Quero 1 marmita, meu nome é Maria, Rua A, 12, bairro Centro, Pix', '06:00', 'blocked-1');
     expect(flow.draft().items).toEqual([{ productId: 'm', qty: 1, note: '' }]);
     expect(flow.draft().summarySent).toBe(false);
     expect(flow.queued.at(-1)?.payload.summaryVersion).toBe(1);
-    await flow.receive('Sim', '08:01', 'blocked-2');
+    await flow.receive('Sim', '06:01', 'blocked-2');
     expect(flow.requests).not.toContain('wa_confirm_request');
   });
 
   it.each([{ text: '👍', kind: 'text' }, { text: '[imagem]', kind: 'image' }])('qualquer interação após o resumo confirma: $kind', async ({ text, kind }) => {
     vi.useFakeTimers();
     const flow = attendance();
-    await flow.receive('Quero 1 marmita, meu nome é Maria, Rua A, 12, bairro Centro, Pix', '08:00', 'summary-1');
+    await flow.receive('Quero 1 marmita, meu nome é Maria, Rua A, 12, bairro Centro, Pix', '06:00', 'summary-1');
     expect(flow.draft().summarySent).toBe(true);
     expect(flow.requests).toEqual([]);
-    await flow.receive(text, '08:01', 'interaction-1', kind);
+    await flow.receive(text, '06:01', 'interaction-1', kind);
     expect(flow.requests).toEqual(['wa_confirm_request']);
     expect(generateResponse).not.toHaveBeenCalled();
   });

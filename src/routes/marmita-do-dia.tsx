@@ -72,7 +72,7 @@ function DailyMenuPage() {
               <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.04] sm:text-5xl">Comida caseira com <span className="text-ember-gradient">sabor de brasa.</span></h1>
               <p className="mt-4 text-lg font-semibold">{offer.title}</p>
               <p className="mt-2 leading-relaxed text-muted-foreground">{offer.description}</p>
-              <div className="mt-5 flex items-center gap-2 text-sm font-bold text-muted-foreground"><Clock3 className="h-4 w-4 text-primary" />Pedidos das 08:00 às 15:30</div>
+              <div className="mt-5 flex items-center gap-2 text-sm font-bold text-muted-foreground"><Clock3 className="h-4 w-4 text-primary" />Pedidos das 06:00 às 15:30</div>
               <Button className="menu-cta mt-6 hidden h-13 w-fit rounded-full px-6 text-base md:flex" disabled={state !== 'available'} onClick={order}>{BUTTON_LABEL[state]}<ArrowRight className="h-4 w-4" /></Button>
             </div>
             <div className="menu-hero-image relative min-h-[310px] overflow-hidden sm:min-h-[390px]">
@@ -107,7 +107,7 @@ function DailyMenuPage() {
         {data.stockExhausted && <p role="status" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-center font-bold text-destructive">Cardápio indisponível no momento. Não estamos recebendo novos pedidos.</p>}
         {lowStock && <p role="status" className="mt-4 rounded-xl border border-warning/40 bg-warning/10 p-3 text-center text-sm font-bold text-warning">Poucas unidades disponíveis hoje.</p>}
         {state === 'sold-out' && <p role="status" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-center font-bold text-destructive">Esgotado por hoje</p>}
-        {state === 'closed' && <p className="mt-4 text-center text-sm text-muted-foreground">Pedidos da marmita disponíveis das 08:00 às 15:30.</p>}
+        {state === 'closed' && <p className="mt-4 text-center text-sm text-muted-foreground">Pedidos da marmita disponíveis das 06:00 às 15:30.</p>}
         <div className="mt-5 flex items-start justify-center gap-2 text-center text-xs leading-relaxed text-muted-foreground"><ShoppingBag className="mt-0.5 h-4 w-4 shrink-0" /><p>Seu pedido entra direto no sistema da loja. A equipe confirma o pedido e o pagamento pelo WhatsApp.</p></div>
         <Link to="/cardapio" className="mx-auto mt-6 flex w-fit items-center gap-2 text-sm font-bold text-primary">Ver cardápio completo<ArrowRight className="h-4 w-4" /></Link>
       </main>
