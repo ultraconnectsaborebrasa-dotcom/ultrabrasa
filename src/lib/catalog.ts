@@ -65,7 +65,7 @@ export type Period = 'lunch' | 'night' | 'closed';
 export function catalogSpotlight(now: Date | null): 'lunch' | 'burgers' | 'general' {
   if (!now) return 'general';
   const minutes = bahiaMinutes(now);
-  if (minutes >= 8 * 60 && minutes < 15 * 60 + 30) return 'lunch';
+  if (minutes >= 6 * 60 && minutes < 15 * 60 + 30) return 'lunch';
   return minutes >= 15 * 60 + 30 ? 'burgers' : 'general';
 }
 
@@ -86,7 +86,7 @@ export function catalogEditorialProducts(products: CatalogProduct[], now: Date |
 
 export function currentPeriod(s: CatalogSettings | null, now = new Date()): Period {
   const t = bahiaMinutes(now);
-  if (t >= 8 * 60 && t < 15 * 60 + 30) return 'lunch';
+  if (t >= 6 * 60 && t < 15 * 60 + 30) return 'lunch';
   const ns = 16 * 60, ne = 23 * 60 + 30;
   if (ns <= ne ? t >= ns && t < ne : t >= ns || t < ne) return 'night';
   return 'closed';
@@ -95,7 +95,7 @@ export function currentPeriod(s: CatalogSettings | null, now = new Date()): Peri
 export function catalogScheduleAvailable(category: string, s: CatalogSettings | null, now = new Date()) {
   const c = normalizeCategory(category);
   const t = bahiaMinutes(now);
-  if (c === 'Marmitas') return t >= 8 * 60 && t < 15 * 60 + 30;
+  if (c === 'Marmitas') return t >= 6 * 60 && t < 15 * 60 + 30;
   if (['Hambúrgueres', 'Espetinhos', 'Acompanhamentos'].includes(c)) return t >= 16 * 60 && t < 23 * 60 + 30;
   return true;
 }

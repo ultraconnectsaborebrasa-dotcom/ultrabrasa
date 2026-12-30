@@ -147,7 +147,7 @@ function CardapioPage() {
               {!dailyBanner && heroProduct && <button type="button" aria-label={`Ver detalhes de ${heroProduct.name}`} onClick={() => setSelectedId(heroProduct.id)} className="menu-detail-trigger absolute inset-0 z-10 rounded-[2rem]" />}
               <MenuImage src={heroProduct?.image} alt={heroProduct?.name ?? 'Sabor e Brasa'} eager className="absolute inset-0 h-full w-full object-cover" />
               <div className="menu-premium-photo-shade absolute inset-0" />
-              <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-2 text-xs font-extrabold text-primary shadow-glow backdrop-blur-xl sm:right-6 sm:top-6"><Sparkles className="h-4 w-4" />{spotlight === 'lunch' ? 'Marmita do Dia · 08h–14h' : spotlight === 'burgers' ? 'Hambúrgueres em destaque' : 'Escolha da casa'}</div>
+              <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-2 text-xs font-extrabold text-primary shadow-glow backdrop-blur-xl sm:right-6 sm:top-6"><Sparkles className="h-4 w-4" />{spotlight === 'lunch' ? 'Marmita do Dia · 06h–14h' : spotlight === 'burgers' ? 'Hambúrgueres em destaque' : 'Escolha da casa'}</div>
               {heroProduct && <div className="menu-hero-product absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 rounded-2xl border border-primary/20 bg-background/80 p-4 backdrop-blur-2xl sm:inset-x-6 sm:bottom-6 sm:p-5">
                 <div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{heroProduct.category}</p><p className="mt-1 line-clamp-2 font-display text-xl font-extrabold leading-tight sm:text-2xl">{heroProduct.name}</p></div>
                 <CatalogPrice price={heroProduct.price} regularPrice={heroProduct.regularPrice} className="shrink-0 font-display text-2xl font-extrabold text-primary sm:text-3xl"/>
@@ -189,7 +189,7 @@ function CardapioPage() {
               <MenuStep number="03" icon={<MessageCircle className="h-5 w-5" />} title="Receba a confirmação" text="Nossa equipe confirma seu pedido pelo WhatsApp." />
             </ol>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-border pt-4 text-xs font-semibold text-muted-foreground">
-              <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-primary" />Marmitas: 08:00–15:30</span>
+              <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-primary" />Marmitas: 06:00–15:30</span>
               <span className="flex items-center gap-1.5"><ChefHat className="h-4 w-4 text-primary" />Lanches: 16:00–23:30 · preparo às 18:00</span>
               <span className="flex items-center gap-1.5"><Truck className="h-4 w-4 text-primary" />Entregas saem a partir das {s?.deliveryStart ?? '11:00'}</span>
             </div>

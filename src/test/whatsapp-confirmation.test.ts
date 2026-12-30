@@ -24,7 +24,10 @@ describe('Confirmed-order notification ownership', () => {
     expect(orderConfirmedMessage(new Date('2026-11-22T22:50:00Z'))).toBe(NIGHT_ORDER_CONFIRMED_MESSAGE);
     expect(orderConfirmedMessage(new Date('2026-11-22T14:00:00Z'))).toBe(ORDER_CONFIRMED_MESSAGE);
   });
-  it.each(['22:10', '22:49', '23:29', '23:30', '23:59', '00:10'])('não anuncia saída às 11h na confirmação noturna às %s', time => {
+  it.each(['06:00', '07:59', '08:00'])('mantém confirmação matinal às %s', time => {
+    expect(orderConfirmedMessage(new Date(`2026-12-27T${time}:00-03:00`))).toBe(ORDER_CONFIRMED_MESSAGE);
+  });
+  it.each(['05:59', '22:10', '22:49', '23:29', '23:30', '23:59', '00:10'])('não anuncia saída às 11h na confirmação noturna às %s', time => {
     expect(orderConfirmedMessage(new Date(`2026-12-27T${time}:00-03:00`))).toBe(NIGHT_ORDER_CONFIRMED_MESSAGE);
   });
   it('uses one order-keyed acceptance job, not the inbound reply', () => {

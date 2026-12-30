@@ -6,25 +6,26 @@ const base: CheckoutForm = { customer: 'Ana', phone: '73 99999-0000', type: 'Del
 
 describe('catalog local schedule', () => {
   const at = (time: string) => new Date(`2026-11-15T${time}:00-03:00`);
-  it('marmitas open at 08:00 and close exactly at 15:30 even with legacy 15:00 settings', () => {
-    expect(catalogScheduleAvailable('Marmitas', { lunchEnd: '15:00' }, at('07:59'))).toBe(false);
+  it('marmitas open at 06:00 and close exactly at 15:30 even with legacy 15:00 settings', () => {
+    expect(catalogScheduleAvailable('Marmitas', { lunchEnd: '15:00' }, at('05:59'))).toBe(false);
+    expect(catalogScheduleAvailable('Marmitas', { lunchEnd: '15:00' }, at('06:00'))).toBe(true);
     expect(catalogScheduleAvailable('Marmitas', { lunchEnd: '15:00' }, at('08:00'))).toBe(true);
     expect(catalogScheduleAvailable('Marmitas', { lunchEnd: '15:00' }, at('15:29'))).toBe(true);
     expect(catalogScheduleAvailable('Marmitas', { lunchEnd: '15:00' }, at('15:30'))).toBe(false);
   });
-  it('shows marmitas and their daily highlight only from 08:00 until 15:30', () => {
+  it('shows marmitas and their daily highlight only from 06:00 until 15:30', () => {
     const product = (id: string, category: string): CatalogProduct => ({ id, name: id, category, price: 10, available: true, description: '', image: null, illustrative: false, featured: false, sort: 0 });
     const products = [product('marmita', 'Marmitas'), product('bebida', 'Bebidas')];
     const categoriesAt = (time: string) => catalogGroupsForDisplay(products, null, at(time)).map(([category]) => category);
-    expect(categoriesAt('07:59')).toEqual(['Bebidas']);
-    expect(categoriesAt('08:00')).toEqual(['Marmitas', 'Bebidas']);
+    expect(categoriesAt('05:59')).toEqual(['Bebidas']);
+    expect(categoriesAt('06:00')).toEqual(['Marmitas', 'Bebidas']);
     expect(categoriesAt('15:29')).toEqual(['Marmitas', 'Bebidas']);
     expect(categoriesAt('15:30')).toEqual(['Bebidas']);
     expect(catalogScheduleAvailable('Marmitas', null, at('15:30'))).toBe(false);
   });
-  it('marmitas open at 08:00 despite a legacy stored 09:00 setting', () => {
-    expect(catalogScheduleAvailable('Marmitas', { lunchStart: '09:00', lunchEnd: '15:30' }, at('07:59'))).toBe(false);
-    expect(catalogScheduleAvailable('Marmitas', { lunchStart: '09:00', lunchEnd: '15:30' }, at('08:00'))).toBe(true);
+  it('marmitas open at 06:00 despite a legacy stored 09:00 setting', () => {
+    expect(catalogScheduleAvailable('Marmitas', { lunchStart: '09:00', lunchEnd: '15:30' }, at('05:59'))).toBe(false);
+    expect(catalogScheduleAvailable('Marmitas', { lunchStart: '09:00', lunchEnd: '15:30' }, at('06:00'))).toBe(true);
   });
   it('hamburgers open exactly at 16:00 before preparation', () => {
     expect(catalogScheduleAvailable('Hambúrgueres', null, at('15:59'))).toBe(false);

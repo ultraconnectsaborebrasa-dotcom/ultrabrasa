@@ -96,7 +96,7 @@ export function DailyOfferAdmin({ renderPhoto }: { renderPhoto: (productId: stri
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.productAvailable} onChange={(e) => set('productAvailable', e.target.checked)} />Produto disponível para venda no PDV</label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          <p className="text-xs text-muted-foreground">Preço, disponibilidade e estoque são os mesmos do PDV. Entrega grátis somente em Eunápolis · pedidos das 08:00 às 15:30 · pagamento continua manual.</p>
+          <p className="text-xs text-muted-foreground">Preço, disponibilidade e estoque são os mesmos do PDV. Entrega grátis somente em Eunápolis · pedidos das 06:00 às 15:30 · pagamento continua manual.</p>
           <Button disabled={saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar oferta do dia'}</Button>
         </div>
       </>}
