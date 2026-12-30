@@ -29,15 +29,16 @@ export function watchCloud(){
  let baseline:PdvDeltaBaseline|null=null,baselineGeneration=-1,deltaRetryAt=0;
  let inFlightAbort:AbortController|null=null;
  function receive(snapshot:SharedSnapshot,nextBaseline:PdvDeltaBaseline|null=null){
-  if(!active)return;
-  const current=getState();const merged=mergeSnapshot(current,snapshot,revision);if(!merged)return;
-  if(isSaving()){if(!pending||pending.revision<snapshot.revision)pending=snapshot;return;}
+  if(!active)return false;
+  const current=getState();const merged=mergeSnapshot(current,snapshot,revision);if(!merged)return false;
+  if(isSaving()){if(!pending||pending.revision<snapshot.revision)pending=snapshot;return true;}
   const kitchenIds=new Set(current.orders.filter(o=>o.status==='cozinha').map(o=>o.id));
   const incoming=merged.orders.filter(o=>o.status==='cozinha'&&!kitchenIds.has(o.id));
   revision=snapshot.revision;invalidatePdvDelta();
   baseline=nextBaseline;baselineGeneration=deltaGeneration;
   replaceState(merged);
   if(printerPreferences.autoPrintEnabled)incoming.forEach(o=>{void printOrder(o,merged.settings.serviceFeePct,{target:'kitchen'}).catch((error:unknown)=>{const detail=error instanceof Error?error.message:'verifique a conexão e a impressora selecionada';toast.error(`Comanda #${o.number} recebida, mas não foi possível imprimir: ${detail}`);});});
+  return true;
  }
  async function timedRead<T>(read:(signal:AbortSignal)=>PromiseLike<T>,ms:number):Promise<T>{
   const abort=new AbortController();inFlightAbort=abort;
@@ -88,10 +89,11 @@ export function watchCloud(){
  const poll=startAdaptivePolling(refresh,()=>realtime?30000:3000,{online:()=>navigator.onLine,immediate:false});
  const unsubscribe=subscribeState(()=>{if(pending&&!isSaving()){const next=pending;pending=null;receive(next);}});
  const channel=supabase.channel('pdv-live-devices').on('postgres_changes',{event:'*',schema:'public',table:'pdv_state',filter:'id=eq.1'},p=>{
-  if('revision' in p.new&&typeof p.new['revision']==='number'&&'data' in p.new){
-   const snapshot=p.new as SharedSnapshot;
-   if(snapshot.revision<=revision)return;
-   if(mergeSnapshot(getState(),snapshot,revision)){receive(snapshot);return;}
+  if(!active)return;
+  if('revision' in p.new&&typeof p.new['revision']==='number'&&Number.isSafeInteger(p.new['revision'])&&p.new['revision']>0){
+   // A replayed or partial event for an already known revision needs no read.
+   if(p.new['revision']<=Math.max(revision,pending?.revision??0))return;
+   if('data' in p.new&&receive(p.new as SharedSnapshot))return;
   }
   // Oversized or incomplete realtime payloads must never be treated as a full snapshot.
   poll.wake();
