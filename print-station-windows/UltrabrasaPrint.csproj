@@ -8,13 +8,16 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AssemblyName>UltrabrasaPrint</AssemblyName>
     <RootNamespace>UltrabrasaPrint</RootNamespace>
-    <Version>2.0.0</Version>
-    <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
+    <Version>2.2.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <Reference Include="System.Web.Extensions" />
+    <EmbeddedResource Include="app.ico" LogicalName="UltrabrasaPrint.app.ico" />
+    <EmbeddedResource Include="brand.png" LogicalName="UltrabrasaPrint.brand.png" />
   </ItemGroup>
 </Project>
+

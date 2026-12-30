@@ -1,10 +1,11 @@
 import { supabase } from '@/integrations/supabase/client';
+import type { Delivery } from '@/lib/delivery';
 import type { Order } from '@/lib/pdv-store';
 import {isNativePrintStation,nativePrinterReady} from '@/lib/native-print';
 
 export type PrintDestination = 'local' | 'central';
 export type CentralTarget = 'kitchen'|'cashier'|'delivery';
-export type CentralJob = {id:string;lease:string;target:CentralTarget;order:Order;pct:number};
+export type CentralJob = {id:string;lease:string;target:CentralTarget;order:Order;pct:number;deviceReceipt?:{delivery:Delivery|null;qrCode:string|null}};
 export type CentralHistory = {id:string;order_number:string;target:CentralTarget;automatic:boolean;attempts:number;state:'pending'|'claimed'|'submitted'|'needs_review'|'cancelled';created_at:string;updated_at:string;last_error:string|null};
 export type CentralStatus = {enabled:boolean;label:string|null;online:boolean;canManage:boolean;pending:number;review:number;jobs:CentralHistory[]};
 const TOKEN_KEY='ultrabrasa-print-station-token';
@@ -57,4 +58,5 @@ export const claimCentralPrint=(token:string)=>rpc<{active:boolean;job?:CentralJ
 export const pingPrintStation=(token:string)=>rpc<boolean>('pdv_ping_print_station',{_token:token},12000);
 export const finishCentralPrint=(token:string,job:CentralJob,outcome:'submitted'|'needs_review')=>rpc('pdv_finish_print',{_token:token,_job:job.id,_lease:job.lease,_outcome:outcome},15000);
 export function forgetPrintStation(token:string){if(getPrintStationToken()===token)setToken(null);}
+
 

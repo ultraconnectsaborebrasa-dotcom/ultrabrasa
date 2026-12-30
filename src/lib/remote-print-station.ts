@@ -1,26 +1,29 @@
 import { startAdaptivePolling } from '@/lib/adaptive-polling';
 import { attachPrintClient, claimCentralPrint, finishCentralPrint, forgetPrintStation, getPrintStationToken, pingPrintStation, isWindowsPrintTerminal, PRINT_STATION_EVENT, type CentralJob } from '@/lib/remote-print';
+import { claimDevicePrint,finishDevicePrint,pingDevicePrint } from '@/lib/device-print-access';
 import { printCentralJob } from '@/services/thermalPrinter';
 import {bindNativeWake,isNativePrintStation,nativePrinterReady} from '@/lib/native-print';
 
 // Isolated runner: a job is claimed before entering the local print queue.
 // No replay of a timed-out print; server moves an expired claim to review.
-export async function processCentralPrint(token:string,print:(job:CentralJob)=>Promise<void>,isCurrent:()=>boolean):Promise<'idle'|'printed'|'revoked'|'stopped'>{
- const response=await claimCentralPrint(token);
+export async function processCentralPrint(token:string,print:(job:CentralJob)=>Promise<void>,isCurrent:()=>boolean,deviceOnly=false):Promise<'idle'|'printed'|'revoked'|'stopped'>{
+ const claim=deviceOnly?claimDevicePrint:claimCentralPrint;
+ const finish=deviceOnly?finishDevicePrint:finishCentralPrint;
+ const response=await claim(token);
  if(!response.active)return 'revoked';
  if(!response.job)return 'idle';
  const job=response.job;
- if(!isCurrent()){await finishCentralPrint(token,job,'needs_review');return 'stopped';}
+ if(!isCurrent()){await finish(token,job,'needs_review');return 'stopped';}
  let result:'submitted'|'needs_review'='submitted';
  try{await print(job);}catch{result='needs_review';}
  // If acknowledgement fails, do not print again. The server retains this lease.
- await finishCentralPrint(token,job,result);
+ await finish(token,job,result);
  return 'printed';
 }
 // Mount with an authorized PDV session, not only while the printer settings are open.
-export function startRemotePrintSession(canRun:boolean){
- const detach=attachPrintClient();
- if(!canRun||!isWindowsPrintTerminal())return detach;
+export function startRemotePrintSession(canRun:boolean,deviceOnly=false){
+ const detach=deviceOnly?()=>{}:attachPrintClient();
+ if(!canRun||!isWindowsPrintTerminal()||(deviceOnly&&!isNativePrintStation()))return detach;
  let polling:ReturnType<typeof startAdaptivePolling>|undefined;
  let heartbeat:ReturnType<typeof startAdaptivePolling>|undefined;
  let lastContact=0;
@@ -36,7 +39,7 @@ export function startRemotePrintSession(canRun:boolean){
   // It only runs when the normal queue has not recently answered.
   if(isNativePrintStation())heartbeat=startAdaptivePolling(async()=>{
    if(!isCurrent()||Date.now()-lastContact<12000)return true;
-   const active=await pingPrintStation(token);
+   const active=await (deviceOnly?pingDevicePrint:pingPrintStation)(token);
    if(isCurrent()){if(!active)forgetPrintStation(token);else lastContact=Date.now();}
    return true;
   },()=>15000,{online:()=>navigator.onLine,retryMs:5000,maxRetryMs:15000});
@@ -46,7 +49,7 @@ export function startRemotePrintSession(canRun:boolean){
    // A missing/paused Windows printer leaves pending jobs untouched.
    if(isNativePrintStation()&&!await nativePrinterReady()) { delay=5000;return true; }
    if(!isCurrent())return true;
-   const result=await processCentralPrint(token,printCentralJob,isCurrent);
+   const result=await processCentralPrint(token,printCentralJob,isCurrent,deviceOnly);
    if(isCurrent())lastContact=Date.now();
    if(result==='revoked'&&isCurrent()){forgetPrintStation(token);return true;}
    delay=result==='printed'?400:5000;
@@ -58,4 +61,5 @@ export function startRemotePrintSession(canRun:boolean){
  document.addEventListener('visibilitychange',wake);const detachNative=bindNativeWake(wake);start();
  return()=>{stopped=true;generation++;polling?.stop();heartbeat?.stop();detachNative();detach();window.removeEventListener(PRINT_STATION_EVENT,start);window.removeEventListener('storage',onStorage);window.removeEventListener('online',online);document.removeEventListener('visibilitychange',wake);};
 }
+
 

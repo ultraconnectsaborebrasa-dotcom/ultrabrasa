@@ -15,27 +15,33 @@ using Microsoft.Web.WebView2.WinForms;
 namespace UltrabrasaPrint {
     internal static class Program {
         [STAThread]
-        private static void Main(string[] args) {
+        private static int Main(string[] args) {
+            if (args.Contains("--self-test")) return StationForm.SelfTest();
             using (var mutex = new Mutex(true, @"Local\UltrabrasaPrint_v1", out bool first)) {
                 if (!first) {
+                    if (args.Contains("--minimized")) return 0;
                     MessageBox.Show("O Ultrabrasa Print já está aberto. Procure o ícone perto do relógio do Windows.", "Ultrabrasa Print");
-                    return;
+                    return 0;
                 }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new StationForm(args.Contains("--minimized")));
                 GC.KeepAlive(mutex);
             }
+            return 0;
         }
     }
 
-    internal sealed class StationForm : Form {
-        // Deliberately fixed to the same published HTTPS origin as the existing desktop.
-        private const string StationUrl = "https://ultrabrasa.lovable.app/print-station";
+    internal sealed partial class StationForm : Form {
+        // The former lovable.app address redirects to this canonical production route.
+        // Navigate directly; never allow arbitrary redirected origins or paths.
+        private const string StationOrigin = "https://ultraconnectbrasa.com.br";
+        private const string StationPath = "/print-station";
+        private const string StationUrl = StationOrigin + StationPath;
         private const string PrefKey = @"Software\UltrabrasaPrint";
         private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string StartupName = "UltrabrasaPrint";
-        private const string BridgeScript = @"if(window.top===window && location.origin==='https://ultrabrasa.lovable.app' && location.pathname==='/print-station'){Object.defineProperty(window,'__ultrabrasaPrintV1',{value:true,writable:false,configurable:false});}";
+        private const string BridgeScript = @"if(window.top===window && location.origin==='" + StationOrigin + @"' && location.pathname==='" + StationPath + @"' && !location.search && !location.hash){Object.defineProperty(window,'__ultrabrasaPrintV1',{value:true,writable:false,configurable:false});}";
         private readonly WebView2 station = new WebView2 { Dock = DockStyle.Fill };
         private readonly WebView2 receipt = new WebView2 { Dock = DockStyle.Fill };
         private readonly ComboBox printer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 255 };
@@ -50,33 +56,32 @@ namespace UltrabrasaPrint {
         private DateTime nextNavigation = DateTime.MinValue;
         private string connection = "Conectando ao servidor…";
         private bool connected;
-        private readonly Icon appIcon = CreatePrinterIcon();
+        private readonly Icon appIcon = LoadBrandIcon();
+        private Image brandImage;
+        private bool pageResponsive;
+        private DateTime pageDeadline = DateTime.MaxValue;
+        private DateTime lastPageResponse = DateTime.MinValue;
+        private ulong? navigationId;
+        private string detail = "Preparando ambiente de impressão do Windows.";
         private string selectedName = "";
 
         internal StationForm(bool minimized) {
             minimizedOnStart = minimized;
-            Text = "Ultrabrasa Print 2.0";
+            Text = "Ultrabrasa Print 2.2";
             Font = new Font("Segoe UI", 10F);
-            BackColor = Color.FromArgb(19,22,28);
+            BackColor = ShellBackground;
+            AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(680, 850);
-            MinimumSize = new Size(480, 610);
+            Size = new Size(740, 850);
+            MinimumSize = new Size(560, 630);
             Icon = appIcon; tray.Icon = appIcon;
-            var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 94, Padding = new Padding(12,8,12,5), WrapContents = true, BackColor = Color.FromArgb(29,33,40), ForeColor = Color.WhiteSmoke };
-            var refresh = NativeButton("Atualizar");
-            var reconnect = NativeButton("Reconectar");
-            top.Controls.Add(new Label { Text = "Impressora Windows", AutoSize = true, Padding = new Padding(0,7,0,0), ForeColor = Color.WhiteSmoke });
-            top.Controls.Add(printer); top.Controls.Add(refresh); top.Controls.Add(reconnect);
-            startup.ForeColor = Color.WhiteSmoke; startup.Margin = new Padding(5,6,5,0); top.Controls.Add(startup);
-            reconnect.Click += (_, __) => { if (!ready || printing || navigating) return; nextNavigation = DateTime.MinValue; retryNavigation = true; TryReconnect(); };
-            // Receipt rendering shares the window but sits behind the station UI.
-            // It never loads remote pages, never has a JS bridge and never executes script.
-            Controls.Add(receipt); Controls.Add(station); station.BringToFront();
-            Controls.Add(status); Controls.Add(top);
+            BuildShell();
             selectedName = ReadPreference("Printer");
             RefreshPrinters();
             startupLoading = true;
-            try { using (var key = Registry.CurrentUser.OpenSubKey(StartupKey)) startup.Checked = key?.GetValue(StartupName) != null; } catch { }
+            // Default to automatic startup on first open of this version. Preserve an
+            // explicit opt-out made here and repair the path when upgraded/moved.
+            startup.Checked = ReadPreference("StartupEnabled") != "false";
             startupLoading = false;
             printer.SelectedIndexChanged += (_, __) => {
                 if (loadingPrinters) return;
@@ -84,12 +89,12 @@ namespace UltrabrasaPrint {
                 SavePreference("Printer", selectedName);
                 UpdateStatus();
             };
-            refresh.Click += (_, __) => RefreshPrinters();
             startup.CheckedChanged += (_, __) => SetStartup();
+            SetStartup();
             var menu = new ContextMenuStrip();
             menu.Items.Add("Abrir central", null, (_, __) => RestoreWindow());
             menu.Items.Add("Atualizar impressoras", null, (_, __) => RefreshPrinters());
-            menu.Items.Add("Reconectar central", null, (_, __) => { if (ready && !printing && !navigating) { nextNavigation=DateTime.MinValue; retryNavigation=true; TryReconnect(); } });
+            menu.Items.Add("Reconectar central", null, (_, __) => RequestReconnect());
             menu.Items.Add("Sair e parar impressão", null, (_, __) => {
                 if (printing) { MessageBox.Show("Aguarde o envio atual terminar.", Text); return; }
                 quitting = true; Close();
@@ -100,34 +105,32 @@ namespace UltrabrasaPrint {
             FormClosing += (_, e) => {
                 if (!quitting && e.CloseReason == CloseReason.UserClosing && ready) { e.Cancel = true; Hide(); }
             };
-            FormClosed += (_, __) => { heartbeat.Stop(); tray.Visible = false; tray.Dispose(); appIcon.Dispose(); };
+            FormClosed += (_, __) => { heartbeat.Stop(); tray.Visible = false; tray.Dispose(); appIcon.Dispose(); brandImage?.Dispose(); };
             heartbeat.Tick += (_, __) => OnHeartbeat();
             Shown += async (_, __) => await InitializeAsync();
         }
 
-        private static Button NativeButton(string text) {
-            var button = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(50,55,65), ForeColor = Color.WhiteSmoke, Padding = new Padding(4,2,4,2) };
-            button.FlatAppearance.BorderColor = Color.FromArgb(90,96,108);
-            return button;
-        }
-        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr handle);
-        private static Icon CreatePrinterIcon() {
-            using (var bitmap = new Bitmap(64,64)) using (var g = Graphics.FromImage(bitmap)) {
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent);
-                using (var background = new SolidBrush(Color.FromArgb(224,99,32))) g.FillEllipse(background,2,2,60,60);
-                using (var paper = new SolidBrush(Color.White)) { g.FillRectangle(paper,20,11,24,16); g.FillRectangle(paper,14,25,36,21); g.FillRectangle(paper,20,40,24,13); }
-                using (var detail = new SolidBrush(Color.FromArgb(224,99,32))) { g.FillRectangle(detail,23,43,18,2); g.FillRectangle(detail,23,48,14,2); g.FillEllipse(detail,42,29,4,4); }
-                var handle = bitmap.GetHicon();
-                try { using (var icon = System.Drawing.Icon.FromHandle(handle)) return (Icon)icon.Clone(); } finally { DestroyIcon(handle); }
-            }
-        }
         private static bool IsStationUrl(string value) {
-            return Uri.TryCreate(value, UriKind.Absolute, out var uri)
-                && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort
-                && String.Equals(uri.Host, "ultrabrasa.lovable.app", StringComparison.OrdinalIgnoreCase)
-                && uri.UserInfo.Length == 0 && uri.AbsolutePath == "/print-station"
-                && uri.Query.Length == 0 && uri.Fragment.Length == 0;
+            return String.Equals(value, StationUrl, StringComparison.Ordinal);
+        }
+        internal static int SelfTest() {
+            try {
+                if (!IsStationUrl("https://ultraconnectbrasa.com.br/print-station")) return 1;
+                foreach (var unsafeUrl in new[] {
+                    null, "http://ultraconnectbrasa.com.br/print-station",
+                    "https://ultrabrasa.lovable.app/print-station",
+                    "https://ultraconnectbrasa.com.br.evil.example/print-station",
+                    "https://ultraconnectbrasa.com.br:8443/print-station",
+                    "https://user@ultraconnectbrasa.com.br/print-station",
+                    StationUrl + "/other", StationUrl + "?other=1", StationUrl + "#other"
+                }) if (IsStationUrl(unsafeUrl)) return 2;
+                if (!BridgeScript.Contains(StationOrigin) || !BridgeScript.Contains(StationPath)) return 3;
+                using (var icon = LoadBrandIcon())
+                using (var image = LoadBrandImage()) {
+                    if (icon.Width < 16 || image.Width != 256 || image.Height != 256) return 4;
+                }
+                return 0;
+            } catch { return 5; }
         }
         private string ReadPreference(string key) {
             try { using (var prefs = Registry.CurrentUser.OpenSubKey(PrefKey)) return prefs?.GetValue(key) as string ?? ""; } catch { return ""; }
@@ -142,10 +145,11 @@ namespace UltrabrasaPrint {
                     if (key == null) throw new InvalidOperationException();
                     if (startup.Checked) key.SetValue(StartupName, "\"" + Application.ExecutablePath + "\" --minimized");
                     else key.DeleteValue(StartupName, false);
+                    SavePreference("StartupEnabled", startup.Checked ? "true" : "false");
                 }
             } catch {
                 startupLoading = true; startup.Checked = false; startupLoading = false;
-                MessageBox.Show("Não foi possível alterar a inicialização automática do Windows.", Text);
+                MessageBox.Show("Não foi possível configurar a inicialização automática do Windows. Verifique a permissão do usuário.", Text);
             }
         }
         private void RestoreWindow() { Show(); WindowState = FormWindowState.Normal; Activate(); }
@@ -173,10 +177,24 @@ namespace UltrabrasaPrint {
             UpdateStatus();
         }
         private void UpdateStatus() {
-            if (!ready) { status.Text = "Inicializando central…"; return; }
             var available = PrinterReady();
-            status.Text = connection + "  |  " + (printing ? "Enviando ao Windows…" : available ? "Impressora selecionada" : "Impressora indisponível");
-            tray.Text = connected ? "Ultrabrasa Print · página carregada" : "Ultrabrasa Print · reconectando";
+            status.Text = connection + "  |  " + (printing ? "Enviando ao Windows…" : available ? "Driver selecionado" : "Driver indisponível");
+            tray.Text = connected ? "Ultrabrasa Print · central carregada" : "Ultrabrasa Print · reconectando";
+            UpdateShell(available);
+        }
+        private void ScheduleReconnect(string summary, string reason) {
+            connected = false; pageResponsive = false; retryNavigation = true;
+            failures = Math.Min(failures + 1, 5);
+            nextNavigation = DateTime.UtcNow.AddSeconds(Math.Min(60, 5 * Math.Pow(2, failures - 1)));
+            connection = summary;
+            detail = reason;
+            UpdateStatus();
+        }
+        private void RequestReconnect() {
+            if (!ready || printing || navigating) return;
+            nextNavigation = DateTime.MinValue;
+            retryNavigation = true;
+            TryReconnect();
         }
         private async Task InitializeAsync() {
             try {
@@ -190,22 +208,44 @@ namespace UltrabrasaPrint {
                 main.Settings.AreDefaultContextMenusEnabled = false;
                 main.Settings.IsPasswordAutosaveEnabled = false;
                 main.Settings.IsGeneralAutofillEnabled = false;
-                main.NavigationStarting += (_, e) => { if (!IsStationUrl(e.Uri)) e.Cancel = true; else { navigating = true; connected = false; connection = "Conectando ao servidor…"; UpdateStatus(); } };
+                main.NavigationStarting += (_, e) => {
+                    if (!IsStationUrl(e.Uri)) {
+                        e.Cancel = true;
+                        navigating = false;
+                        ScheduleReconnect("Endereço não autorizado", "A central tentou abrir outro endereço. A navegação foi bloqueada por segurança.");
+                        return;
+                    }
+                    navigationId = e.NavigationId;
+                    navigating = true; connected = false; pageResponsive = false;
+                    pageDeadline = DateTime.UtcNow.AddSeconds(30);
+                    connection = "Conectando à central…";
+                    detail = "Abrindo ultraconnectbrasa.com.br/print-station";
+                    UpdateStatus();
+                };
                 main.NewWindowRequested += (_, e) => e.Handled = true;
                 main.DownloadStarting += (_, e) => e.Cancel = true;
                 main.NavigationCompleted += (_, e) => {
+                    if (navigationId != e.NavigationId) return;
                     navigating = false;
-                    if (!e.IsSuccess || e.HttpStatusCode >= 400) {
-                        connected = false; retryNavigation = true; failures = Math.Min(failures+1,5);
-                        nextNavigation = DateTime.UtcNow.AddSeconds(Math.Min(60, 5 * Math.Pow(2,failures-1)));
-                        connection = e.HttpStatusCode >= 400 ? "Servidor HTTP " + e.HttpStatusCode + " · nova tentativa" : "Conexão da página interrompida · nova tentativa";
-                    } else {
-                        connected = true; retryNavigation = false; failures = 0;
-                        connection = "Página conectada";
+                    if (!e.IsSuccess || e.HttpStatusCode >= 400 || !IsStationUrl(main.Source)) {
+                        ScheduleReconnect("Central indisponível · nova tentativa",
+                            e.HttpStatusCode >= 400 ? "Resposta HTTP " + e.HttpStatusCode + ". A central tentará se conectar novamente."
+                            : "Falha na navegação: " + e.WebErrorStatus + ". A central tentará se conectar novamente.");
+                        return;
                     }
-                    UpdateStatus();
+                    retryNavigation = false;
+                    pageDeadline = DateTime.UtcNow.AddSeconds(30);
+                    if (pageResponsive) MarkPageResponsive();
+                    else {
+                        connection = "Carregando a central…";
+                        detail = "Aguardando a resposta da interface segura.";
+                        UpdateStatus();
+                    }
                 };
-                main.ProcessFailed += (_, e) => { connected=false; navigating=false; retryNavigation=true; connection="Página interrompida · recuperando"; nextNavigation=DateTime.UtcNow.AddSeconds(5); UpdateStatus(); };
+                main.ProcessFailed += (_, e) => {
+                    navigating = false;
+                    ScheduleReconnect("Página interrompida · recuperando", "Falha do WebView2: " + e.ProcessFailedKind + ". Se persistir, encerre o aplicativo pelo ícone e abra novamente.");
+                };
                 main.WebMessageReceived += OnMessage;
                 await main.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript);
                 var render = receipt.CoreWebView2;
@@ -221,18 +261,41 @@ namespace UltrabrasaPrint {
                 foreach (var pattern in new[] { "http://*", "https://*", "file://*" })
                     render.AddWebResourceRequestedFilter(pattern, CoreWebView2WebResourceContext.All);
                 render.WebResourceRequested += (_, e) => e.Response = environment.CreateWebResourceResponse(new MemoryStream(new byte[0]), 403, "Forbidden", "Content-Type: text/plain");
-                ready = true; UpdateStatus(); main.Navigate(StationUrl); heartbeat.Start();
+                ready = true; UpdateStatus(); heartbeat.Start(); TryReconnect();
                 if (minimizedOnStart) Hide();
             } catch {
-                status.Text = "Não foi possível iniciar. Verifique se o Microsoft Edge WebView2 Runtime está instalado.";
-                MessageBox.Show(status.Text + "\nFeche e abra o aplicativo novamente.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                connection = "Não foi possível iniciar";
+                detail = "Verifique o Microsoft Edge WebView2 Runtime. Encerre e abra o aplicativo novamente após conferir.";
+                UpdateStatus();
             }
+        }
+        private void MarkPageResponsive() {
+            pageResponsive = true;
+            lastPageResponse = DateTime.UtcNow;
+            if (navigating) return;
+            connected = true; retryNavigation = false; failures = 0;
+            connection = "Central carregada";
+            detail = "Interface local respondeu. Confira a conexão do servidor e a fila abaixo.";
+            UpdateStatus();
         }
         private void OnHeartbeat() {
             if (!ready || IsDisposed) return;
             ticks++;
             if (ticks % 3 == 0) RefreshPrinters();
-            if (retryNavigation && !navigating && !printing && DateTime.UtcNow >= nextNavigation) { TryReconnect(); return; }
+            var now = DateTime.UtcNow;
+            // Do not reload while a receipt is in flight; the existing lease prevents replay.
+            if (!printing && navigating && now >= pageDeadline) {
+                navigating = false; navigationId = null;
+                try { station.CoreWebView2.Stop(); } catch { }
+                ScheduleReconnect("Central demorou a responder", "A abertura excedeu 30 segundos. Uma nova tentativa será feita automaticamente.");
+                return;
+            }
+            if (!printing && !navigating && !retryNavigation &&
+                ((!connected && now >= pageDeadline) || (connected && now-lastPageResponse >= TimeSpan.FromSeconds(45)))) {
+                ScheduleReconnect("Interface sem resposta", "A página não respondeu ao aplicativo. Reconectando automaticamente.");
+                return;
+            }
+            if (retryNavigation && !navigating && !printing && now >= nextNavigation) { TryReconnect(); return; }
             if (IsStationUrl(station.CoreWebView2.Source)) {
                 // Native timer prompts the isolated worker even when the window is in the tray.
                 try { station.CoreWebView2.PostWebMessageAsJson("{\"event\":\"wake\"}"); } catch { }
@@ -240,8 +303,13 @@ namespace UltrabrasaPrint {
         }
         private void TryReconnect() {
             if (!ready || navigating || printing || IsDisposed) return;
-            nextNavigation=DateTime.UtcNow.AddSeconds(15);
-            try { station.CoreWebView2.Navigate(StationUrl); } catch { navigating=false; retryNavigation=true; connected=false; connection="Reconexão pendente · reabra se persistir"; UpdateStatus(); }
+            nextNavigation = DateTime.UtcNow.AddSeconds(15);
+            connected = false; pageResponsive = false;
+            connection = "Conectando à central…";
+            detail = "Abrindo a página segura da Ultrabrasa.";
+            UpdateStatus();
+            try { station.CoreWebView2.Navigate(StationUrl); }
+            catch { navigating = false; ScheduleReconnect("Reconexão pendente", "Não foi possível abrir a central. Se persistir, encerre e abra novamente."); }
         }
         private void Reply(string id, bool ok, bool available = false, string error = null) {
             if (IsDisposed || !IsStationUrl(station.CoreWebView2.Source)) return;
@@ -257,7 +325,7 @@ namespace UltrabrasaPrint {
                 if (!msg.TryGetValue("id", out var id) || !(id is string textId) || !Guid.TryParse(textId, out _)) return;
                 requestId = textId;
                 if (!msg.TryGetValue("action", out var action)) return;
-                if (Equals(action, "ready")) { Reply(requestId, true, PrinterReady() && !printing); return; }
+                if (Equals(action, "ready")) { MarkPageResponsive(); Reply(requestId, true, PrinterReady() && !printing); return; }
                 if (!Equals(action, "print")) { Reply(requestId, false, error: "Ação inválida."); return; }
                 if (printing || !PrinterReady()) { Reply(requestId, false, error: "Impressora indisponível ou ocupada."); return; }
                 if (!msg.TryGetValue("html", out var h) || !(h is string html) || html.Length > 300000 || !html.StartsWith("<!doctype html>", StringComparison.OrdinalIgnoreCase) || !html.Contains("<title>Cupom Ultraconnect</title>") ||
@@ -307,3 +375,4 @@ namespace UltrabrasaPrint {
         }
     }
 }
+
