@@ -22,6 +22,7 @@ import { initialOrderStatus } from '@/lib/marmita-order';
 import { brl, uid } from '@/lib/pdv-store';
 import { KitchenNumber } from './KitchenNumber';
 import { OrderAttentionBadges } from './OrderAttentionBadges';
+import { isKitchenQueueOrder } from '@/lib/kitchen-queue';
 import { kitchenOrderCompare } from '@/lib/kitchen-number';
 import { ChefHat, Check, ShoppingBag, Armchair, Minus, Plus, LogOut, Search, LoaderCircle, RefreshCw, History, Printer } from 'lucide-react';
 
@@ -71,7 +72,7 @@ export function OperatorDesk({ name, signOut }: { name: string; signOut: () => P
   const cartTotal=operatorSubtotal(items.map(i=>({qty:i.qty,price:data.products.find(p=>p.id===i.productId)?.price??null})));
   const money=(value:number|null|undefined)=>typeof value==='number'&&Number.isFinite(value)?brl(value):'Indisponível';
   const list=data.products.filter(p=>(cat==='Todos'||p.category===cat)&&p.name.toLowerCase().includes(q.toLowerCase()));
-  const preparationOrders=data.orders.filter(o=>o.status==='cozinha'||o.status==='pronto');
+  const preparationOrders=data.orders.filter(o=>isKitchenQueueOrder(o)&&(o.status==='cozinha'||o.status==='pronto'));
   return <div className="flex min-h-dvh flex-col">
     <header className="brand-header flex flex-wrap items-center gap-3 border-b px-4 py-3"><Brand/><div className="min-w-0"><h1 className="text-lg font-bold">Ultraconnect</h1><p className="text-xs text-muted-foreground">{name} · Atendimento</p></div><div className="ml-auto flex items-center gap-2"><WindowMode/><Button variant="ghost" size="icon" title="Sair" aria-label="Sair" onClick={()=>void signOut()}><LogOut/></Button></div></header>
     <div className="flex flex-wrap items-center gap-4 border-b px-4 py-3"><Button variant={tab==='sell'?'default':'ghost'} onClick={()=>setTab('sell')}><ShoppingBag/>Vender</Button><Button variant={tab==='orders'?'default':'ghost'} onClick={()=>setTab('orders')}><ChefHat/>Preparação</Button><Button variant={tab==='history'?'default':'ghost'} onClick={()=>setTab('history')}><History/>Meus atendimentos</Button><Button variant={tab==='printer'?'default':'ghost'} onClick={()=>setTab('printer')}><Printer/>Impressora</Button><Button variant={tab==='routes'?'default':'ghost'} onClick={()=>setTab('routes')}>Rotas</Button><div className="ml-auto flex flex-wrap gap-5 text-sm"><span>Meus pedidos <b className="ml-1 font-mono text-primary">{data.ownOrders}</b></span><span>Minhas vendas concluídas <b className="ml-1 font-mono text-success">{data.ownSales}</b></span></div></div>

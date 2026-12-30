@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isKitchenQueueOrder } from '@/lib/kitchen-queue';
 import { kitchenBulkDestination, runKitchenBulkAction } from '@/lib/kitchen-bulk';
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -7,6 +8,16 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc } }));
 beforeEach(() => rpc.mockReset());
 
 describe('Baixa da cozinha em lote', () => {
+  it('remove da cozinha apenas Delivery conferidos por QR que já estão prontos ou em entrega', () => {
+    const scanned={type:'Delivery',status:'pronto',kitchenQrReleased:true};
+    expect(isKitchenQueueOrder(scanned)).toBe(false);
+    expect(kitchenBulkDestination(scanned,'depart')).toBeNull();
+    expect(kitchenBulkDestination(scanned,'finish')).toBeNull();
+    expect(kitchenBulkDestination({...scanned,status:'entrega'},'finish')).toBeNull();
+    expect(isKitchenQueueOrder({...scanned,status:'cozinha'})).toBe(true);
+    expect(isKitchenQueueOrder({type:'Delivery',status:'pronto'})).toBe(true);
+    expect(isKitchenQueueOrder({type:'Mesa',status:'pronto',kitchenQrReleased:true})).toBe(true);
+  });
   it('envia para entrega somente Delivery prontos sem finalizar', () => {
     expect(kitchenBulkDestination({ status: 'pronto', type: 'Delivery' }, 'depart')).toBe('entrega');
     for (const status of ['aberta', 'cozinha', 'entrega', 'entregue', 'cancelado']) {

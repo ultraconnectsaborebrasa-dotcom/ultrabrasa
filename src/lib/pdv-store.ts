@@ -22,6 +22,7 @@ export type OrderStatus = "aberta" | "cozinha" | "pronto" | "entrega" | "entregu
 export type Order = {
   id: string;
   kitchen?: KitchenIdentity | null;
+  kitchenQrReleased?: boolean | null;
   number: number;
   type: OrderType;
   customer: string;

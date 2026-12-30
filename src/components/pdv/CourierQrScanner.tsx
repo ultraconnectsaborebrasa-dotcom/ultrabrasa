@@ -111,7 +111,7 @@ export function CourierQrScanner({ onAssigned }: { onAssigned: () => void }) {
     <Dialog open={open} onOpenChange={value => { if (!lock.current) setOpen(value); }}>
       <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
         <DialogTitle>Ler QR Code da comanda</DialogTitle>
-        <DialogDescription>Leia as comandas uma após a outra. A leitura designa a entrega, sem dar baixa no pagamento.</DialogDescription>
+        <DialogDescription>Leia as comandas uma após a outra. A leitura confirma o preparo, retira a comanda da cozinha e designa a entrega, sem iniciar a rota ou dar baixa no pagamento.</DialogDescription>
         <video ref={video} autoPlay muted playsInline aria-label="Câmera para ler comanda" className="aspect-[4/3] w-full rounded-xl bg-muted object-cover" />
         <div className="rounded-xl border bg-muted/40 p-3">
           <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 size={18} className="text-success" /> {checked.length} {checked.length === 1 ? 'comanda conferida' : 'comandas conferidas'}</p>

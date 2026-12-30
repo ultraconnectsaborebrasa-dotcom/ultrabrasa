@@ -1,8 +1,10 @@
+import { isQrReleasedFromKitchen, type KitchenQueueOrder } from './kitchen-queue';
 import { supabase } from '@/integrations/supabase/client';
 
 export type KitchenBulkAction = 'ready' | 'finish' | 'depart';
 
-export function kitchenBulkDestination(order: { status: string; type: string }, action: KitchenBulkAction) {
+export function kitchenBulkDestination(order: KitchenQueueOrder, action: KitchenBulkAction) {
+  if (isQrReleasedFromKitchen(order)) return null;
   if (action === 'ready') return order.status === 'cozinha' ? 'pronto' : null;
   if (action === 'depart') return order.status === 'pronto' && order.type === 'Delivery' ? 'entrega' : null;
   if (!['aberta', 'cozinha', 'pronto', 'entrega'].includes(order.status)) return null;
