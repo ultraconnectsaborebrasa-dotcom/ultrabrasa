@@ -204,7 +204,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   };
 
   useEffect(() => { void checkStatus();void staffFn().then(setStaff).catch(()=>{});const pending=startVisiblePolling(loadPendingRequests,5000);const metadata=startVisiblePolling(loadRequestMetadata,15000);const config=startVisiblePolling(loadCfg,60000);return()=>{requestsSequence.current++;metadataSequence.current++;pending();metadata();config();}; }, []);
-  useEffect(() => {setLoadingConvs(true);const target=convRead.current;const stop=startVisiblePolling(async()=>{setDay(storeDayStart());await loadConvs();},5000);return()=>{target.seq++;stop();};},[period,day,clearedAt]);
+  useEffect(() => {setLoadingConvs(true);const target=convRead.current;const stop=startVisiblePolling(async()=>{setDay(storeDayStart());await loadConvs();},period==='history'?15000:5000);return()=>{target.seq++;stop();};},[period,day,clearedAt]);
   useEffect(() => {
     if (!active) return;
     setMsgs([]);setNotes([]);setOrderId('');setNote('');

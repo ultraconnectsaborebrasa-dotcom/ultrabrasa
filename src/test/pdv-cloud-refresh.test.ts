@@ -9,7 +9,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   rpc: (name:string,args:unknown)=>name==='ultrabrasa_read_pdv_delta_v1'?{abortSignal:(signal:AbortSignal)=>mocks.rpc(name,args,signal)}:mocks.rpc(name,args),
   from: () => ({ select: (columns: string) => {
     mocks.selects.push(columns);
-    return { eq: () => ({ maybeSingle: () => mocks.read(columns) }) };
+    return { eq: () => ({ maybeSingle: () => mocks.read(columns), abortSignal:(signal:AbortSignal)=>({maybeSingle:()=>mocks.read(columns,signal)}) }) };
   } }),
   channel: () => ({ on: (_event: unknown, _filter: unknown, callback: typeof mocks.event) => {
     mocks.event = callback;
@@ -146,6 +146,7 @@ describe('PDV lightweight refresh', () => {
     expect(mocks.rpc.mock.calls[0]?.[1]).toEqual({p_base_revision:0,p_inventory:[]});
     expect(mocks.rpc.mock.calls[1]?.[1]).toEqual({p_base_revision:11,p_inventory:[['one',hash]]});
     expect(mocks.selects).toEqual(['revision','revision']);
+    expect((await import('@/lib/pdv-cloud')).getPdvSyncMetrics()).toEqual({full:1,delta:1,fallback:0});
     expect(store.getState().orders).toEqual([b]);expect(store.getState().nextNumber).toBe(55);expect(store.getState().draft.customer).toBe('Rascunho');
     stop();
   });
@@ -197,6 +198,13 @@ describe('PDV lightweight refresh', () => {
     mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:11}:{...snapshot,revision:11},error:null}));
     mocks.event?.({new:{revision:11}});await vi.advanceTimersByTimeAsync(8000);
     expect(mocks.selects).toEqual(['revision','data,revision']);stop();
+  });
+  it('cancels hung revision reads and resumes with backoff',async()=>{
+    const {stop}=await start();
+    mocks.read.mockImplementationOnce((_columns:string,signal:AbortSignal)=>new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('timeout')),{once:true})));
+    mocks.read.mockResolvedValue({data:{revision:10},error:null});
+    await vi.advanceTimersByTimeAsync(18000);expect(mocks.selects).toEqual(['revision']);
+    await vi.advanceTimersByTimeAsync(3000);expect(mocks.selects).toEqual(['revision','revision']);stop();
   });
   it('does not overlap slow reads or poll after unmount', async () => {
     const { stop } = await start();

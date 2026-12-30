@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {useServerFn} from '@tanstack/react-start';
 import {Activity,AlertTriangle,Database,RefreshCw,Wifi,Workflow,Truck,ReceiptText} from 'lucide-react';
 import {Button} from '@/components/ui/button';
-import {useSyncStatus} from '@/lib/pdv-cloud';
+import {getPdvSyncMetrics,useSyncStatus} from '@/lib/pdv-cloud';
 import {pdvDeltaEnabled,setPdvDeltaEnabled} from '@/lib/pdv-delta-preference';
 import {getOperationalHealth} from '@/lib/operational-health.functions';
 import type {HealthResult,OperationalHealth} from '@/lib/operational-health';
@@ -71,6 +71,7 @@ export function SystemHealthPanel(){
   const read=useServerFn(getOperationalHealth);
   const sync=useSyncStatus();
   const [delta,setDelta]=useState(false),[deltaError,setDeltaError]=useState(false);
+  const [syncMetrics,setSyncMetrics]=useState(getPdvSyncMetrics);
   useEffect(()=>setDelta(pdvDeltaEnabled()),[]);
   function toggleDelta(){const next=!delta;const ok=setPdvDeltaEnabled(next);setDelta(pdvDeltaEnabled());setDeltaError(!ok);}
   const [result,setResult]=useState<HealthResult|null>(null),[loading,setLoading]=useState(false);
@@ -78,7 +79,7 @@ export function SystemHealthPanel(){
   const flight=useRef(false),active=useRef(true);
   async function refresh(){
     if(flight.current)return;
-    flight.current=true;setLoading(true);setFailed(false);
+    flight.current=true;setLoading(true);setFailed(false);setSyncMetrics(getPdvSyncMetrics());
     try{const next=await read();if(active.current){if(next.status==='ok'||!result)setResult(next);else setFailed(true);}}
     catch{if(active.current)setFailed(true);}
     finally{flight.current=false;if(active.current)setLoading(false);}
@@ -94,7 +95,8 @@ export function SystemHealthPanel(){
       <span className="text-xs text-muted-foreground">{result?.status==='ok'? `Diagnóstico em ${date(result.health.checked_at)}`:'Diagnóstico ainda não disponível'}</span>
     </div>
     <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3" aria-label="Sincronização incremental experimental">
-      <div><h3 className="text-sm font-semibold">Sincronização incremental (teste)</h3><p className="mt-1 text-xs text-muted-foreground">Somente neste navegador. Se a nova leitura falhar, a sincronização completa continua automaticamente. Não muda salvamentos.</p>
+      <div><h3 className="text-sm font-semibold">Sincronização incremental (teste)</h3><p className="mt-1 text-xs text-muted-foreground">Ative individualmente nos computadores administrativos após validar o piloto. Se falhar, a leitura completa continua automaticamente. Não muda salvamentos.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Nesta sessão: {syncMetrics.delta} incrementais · {syncMetrics.full} completas · {syncMetrics.fallback} retornos ao modo completo (atualize o diagnóstico).</p>
       {deltaError&&<p role="alert" className="text-xs text-warning">Não foi possível alterar a preferência local.</p>}</div>
       <Button variant="outline" aria-pressed={delta} onClick={toggleDelta}>{delta?'Desativar teste':'Ativar teste neste navegador'}</Button>
     </section>

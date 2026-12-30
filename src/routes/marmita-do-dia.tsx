@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, ChefHat, Clock3, Flame, MapPin, MessageCircle, ShoppingBag, Sparkles, Truck, Utensils } from 'lucide-react';
 import { reconcileCatalogCart } from "@/lib/catalog";
@@ -7,13 +7,9 @@ import { CatalogPrice } from '@/components/catalog/CatalogPrice';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { Brand } from '@/components/pdv/Brand';
 import { Button } from '@/components/ui/button';
-import { getPublicCatalog } from '@/lib/catalog.functions';
+import { publicCatalogQuery as dailyQuery } from '@/lib/public-catalog-query';
 import { catalogScheduleAvailable, dailyOfferHasLowStock, dailyOfferState, type CartLine } from '@/lib/catalog';
 import { checkoutDrinkRecommendations } from '@/lib/order-beverages';
-
-const dailyQuery = queryOptions({
-  queryKey: ['public-catalog'], queryFn: () => getPublicCatalog(), staleTime: 15_000, refetchInterval: 15_000,
-});
 
 export const Route = createFileRoute('/marmita-do-dia')({
   head: () => ({
