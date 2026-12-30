@@ -12,7 +12,10 @@ import { pdvDeltaEnabled } from './pdv-delta-preference';
 export { useOrderAlerts, toggleOrderAlerts } from './order-alerts';
 let revision=0;
 // Local to this terminal; counters never generate network requests.
-const syncMetrics={full:0,delta:0,fallback:0,saved:0,saveFailures:0,lastSaveChars:0};
+const syncMetrics={full:0,delta:0,fallback:0,saved:0,saveFailures:0,lastSaveChars:0,lastSaveMs:null as number|null,lastFullMs:null as number|null,lastDeltaMs:null as number|null,lastFullChars:null as number|null,lastDeltaChars:null as number|null};
+// Compare JSON sizes only for the opt-in experiment; never retain or transmit the payload.
+function jsonChars(...values:unknown[]):number|null{try{return values.reduce<number>((sum,v)=>sum+JSON.stringify(v).length,0);}catch{return null;}}
+const elapsed=(start:number)=>Math.max(0,Date.now()-start);
 export function getPdvSyncMetrics(){return {...syncMetrics};}
 // Invalidates any in-flight experimental read when the authoritative state or session changes.
 let deltaGeneration=0;
@@ -60,17 +63,18 @@ export function watchCloud(){
     const generation=deltaGeneration;
     const base=baselineGeneration===generation&&baseline?.revision===revision?baseline:null;
     const abort=new AbortController();inFlightAbort=abort;const timeout=setTimeout(()=>abort.abort(),8000);
+    const request={p_base_revision:base?.revision??0,p_inventory:base?.inventory??[]};
+    const started=Date.now();
     try{
-     const {data:wire,error:rpcError}=await supabase.rpc('ultrabrasa_read_pdv_delta_v1',{
-      p_base_revision:base?.revision??0,p_inventory:base?.inventory??[],
-     }).abortSignal(abort.signal);
+     const {data:wire,error:rpcError}=await supabase.rpc('ultrabrasa_read_pdv_delta_v1',request).abortSignal(abort.signal);
+     const duration=elapsed(started);
      if(!active)return false;
      if(generation!==deltaGeneration||isSaving())return true;
      if(!rpcError&&pdvDeltaEnabled()){
       const decoded=decodePdvSyncResponse(getState(),base,probe.data.revision,wire);
       if(decoded&&decoded.revision>revision){
        receive({data:decoded.state,revision:decoded.revision},decoded);
-       if(base&&typeof wire==='object'&&wire!==null&&'kind' in wire&&wire['kind']==='delta')syncMetrics.delta++;else syncMetrics.full++;
+       if(base&&typeof wire==='object'&&wire!==null&&'kind' in wire&&wire['kind']==='delta'){syncMetrics.delta++;syncMetrics.lastDeltaMs=duration;syncMetrics.lastDeltaChars=jsonChars(request,wire);}else{syncMetrics.full++;syncMetrics.lastFullMs=duration;syncMetrics.lastFullChars=jsonChars(request,wire);}
        setStatus(realtime?'live':'connecting');return true;
       }
      }
@@ -78,10 +82,11 @@ export function watchCloud(){
     // Missing RPC, invalid payload, or connectivity issue: stop probing for five minutes.
     syncMetrics.fallback++;baseline=null;deltaRetryAt=Date.now()+300000;
    }
+   const started=Date.now();
    const {data,error}=await timedRead(signal=>supabase.from('pdv_state').select('data,revision').eq('id',1).abortSignal(signal).maybeSingle(),30000);
    if(!active)return false;
    if(error||!data){setStatus('offline');return false;}
-   syncMetrics.full++;receive(data);setStatus(realtime?'live':'connecting');return true;
+   syncMetrics.full++;syncMetrics.lastFullMs=elapsed(started);syncMetrics.lastFullChars=pdvDeltaEnabled()?jsonChars(data):null;receive(data);setStatus(realtime?'live':'connecting');return true;
   }catch{if(active)setStatus('offline');return false;}
  }
  // With a healthy subscription, only reconcile periodically. In degraded mode,
@@ -130,9 +135,10 @@ export function saveCloud(state:State) {
  const payload = JSON.parse(serialized) as Json;
  syncMetrics.lastSaveChars=serialized.length;
  const task=tail.then(async()=>{
+  const started=Date.now();
   const {data,error}=await supabase.rpc('save_pdv_state',{payload,expected_revision:revision});
   if(error)throw error;
-  revision=data.revision;syncMetrics.saved++;invalidatePdvDelta();
+  revision=data.revision;syncMetrics.saved++;syncMetrics.lastSaveMs=elapsed(started);invalidatePdvDelta();
   replaceState({...data.data as unknown as State,draft:getState().draft});
  });
  tail=task.catch(()=>{syncMetrics.saveFailures++;}); return task;
