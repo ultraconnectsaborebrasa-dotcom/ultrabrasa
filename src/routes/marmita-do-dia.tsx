@@ -1,3 +1,4 @@
+import { watchPublicCatalogClock } from '@/lib/public-catalog-clock';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -39,7 +40,7 @@ function DailyMenuPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
   useEffect(() => setCart(current => reconcileCatalogCart(current, [...data.products, ...(offer ? [{id: offer.productId, name: offer.name, price: offer.price}] : [])])), [data.products, offer]);
-  useEffect(() => { const update = () => setNow(new Date()); update(); const timer = setInterval(update, 30_000); return () => clearInterval(timer); }, []);
+  useEffect(() => { const update = () => setNow(new Date()); return watchPublicCatalogClock(update); }, []);
 
   if (!offer) return <main className="grid min-h-screen place-items-center bg-background p-6 text-center"><div><Brand /><h1 className="mt-4 text-2xl font-bold">Oferta não configurada</h1><p className="mt-2 text-muted-foreground">A loja ainda não publicou a marmita do dia.</p></div></main>;
 
