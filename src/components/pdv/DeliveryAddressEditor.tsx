@@ -24,7 +24,7 @@ export function parseCustomerLocation(value:string):Coordinates|null{
  const input=value.trim();
  const direct=coordinatePair(input);
  if(direct)return direct;
- if(input.startsWith('geo:'))return coordinatePair(input.slice(4).split('?')[0]);
+ if(input.startsWith('geo:'))return coordinatePair(input.slice(4).split('?')[0]??'');
  try{
   const url=new URL(input);
   if(url.protocol!=='https:'||!['google.com','www.google.com','maps.google.com','google.com.br','www.google.com.br','maps.google.com.br'].includes(url.hostname))return null;
@@ -38,7 +38,7 @@ export function parseCustomerLocation(value:string):Coordinates|null{
   }
   const path=decodeURIComponent(url.pathname);
   const search=path.match(/^\/maps\/(?:search|place)\/([^/]+)\/?$/);
-  if(search)return coordinatePair(search[1]);
+  if(search)return coordinatePair(search[1]??'');
   // A place's explicit !3d/!4d coordinates are distinct from @camera coordinates.
   if(!path.startsWith('/maps/place/'))return null;
   const points=[...path.matchAll(/!3d([+-]?\d+(?:\.\d+)?)!4d([+-]?\d+(?:\.\d+)?)(?=!|\/|$)/g)].map(match=>coordinatePair(match[1]+','+match[2]));
