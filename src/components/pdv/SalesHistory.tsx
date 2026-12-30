@@ -37,8 +37,8 @@ export function SalesHistory() {
   try {
    toast.info(`Imprimindo pedido #${o.number}...`);
    const withAddress = await receiptOrderWithDelivery(o);
-   await printOrder(withAddress, pct, { manual: true, force: true });
-   toast.success(`Pedido #${o.number} impresso`);
+   const destination=await printOrder(withAddress, pct, { manual: true, force: true });
+   toast.info(destination==='central'?`Pedido #${o.number} encaminhado à central`:`Impressão do pedido #${o.number} encerrada; confira o cupom`);
   } catch (e) { toast.error(e instanceof Error ? e.message : 'Falha ao imprimir'); }
  }
  function period(days:number|null){ const now=new Date(); setTo(days===null?'':dateInput(now)); if(days===null)setFrom(''); else {now.setDate(now.getDate()-days);setFrom(dateInput(now));} setLimit(50); }

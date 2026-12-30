@@ -37,7 +37,7 @@ const mins = (t: number) => Math.floor((Date.now() - t) / 60000);
 function useTick() { const [, s] = useState(0); useEffect(() => { const i = setInterval(() => s((x) => x + 1), 15000); return () => clearInterval(i); }, []); }
 function printManual(o: Order, pct: number, target: 'kitchen' | 'cashier' = 'cashier') {
   toast.info(`Imprimindo pedido #${o.number}...`);
-  printOrder(o, pct, { manual: true, target }).then(() => toast.success(`Pedido #${o.number} impresso`)).catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Falha ao imprimir'));
+  printOrder(o, pct, { manual: true, target }).then(destination => toast.info(destination==='central'?`Pedido #${o.number} encaminhado à central`:`Impressão do pedido #${o.number} encerrada; confira o cupom`)).catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Falha ao imprimir'));
 }
 
 /* ---------------- COMANDAS ---------------- */

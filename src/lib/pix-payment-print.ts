@@ -18,8 +18,8 @@ export async function autoPrintPaidReceipt(order: Order, serviceFeePct = 0): Pro
   const label = pix ? 'cupom pago no Pix' : 'cupom pago';
   try {
     toast.info(`Imprimindo ${label} do pedido #${order.number}...`);
-    await printOrder(order, serviceFeePct, { manual: true, force: true, target: 'cashier' });
-    toast.info(`Impressão do pedido #${order.number} encerrada; confira o cupom na Epson`);
+    const destination=await printOrder(order, serviceFeePct, { manual: true, force: true, target: 'cashier',automatic:true });
+    toast.info(destination==='central'?`Pedido #${order.number} encaminhado à central de impressão`:`Impressão do pedido #${order.number} encerrada; confira o cupom na Epson`);
     return true;
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'verifique a janela de impressão e a Epson';

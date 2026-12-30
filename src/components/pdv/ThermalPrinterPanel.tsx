@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RemotePrintPanel } from './RemotePrintPanel';
 import { CircleAlert, LoaderCircle, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ export function ThermalPrinterPanel() {
     finally { setBusy(''); }
   }
   return <div className="space-y-4">
+    <RemotePrintPanel/>
     <div className="flex items-center gap-2 text-sm font-medium text-success"><Printer size={18}/> Epson · impressão pelo sistema</div>
     {pending.length > 0 && <p className="text-xs text-warning">{pending.length} pedido(s) aguardando impressão</p>}
     <div className="space-y-2">
@@ -38,7 +40,7 @@ export function ThermalPrinterPanel() {
       <Button variant="outline" disabled={!!busy} onClick={() => void test('cashier')}><Printer/> Testar via do caixa</Button>
     </div>
     <div className="flex items-start justify-between gap-4 border-t pt-4">
-      <div className="space-y-1"><div className="text-sm font-medium">Imprimir ao enviar à cozinha</div><p className="text-xs text-muted-foreground">Com o atalho de impressão automática abaixo, o cupom sai direto na Epson, sem janela.</p></div>
+      <div className="space-y-1"><div className="text-sm font-medium">Impressão automática local</div><p className="text-xs text-muted-foreground">Usado apenas quando a central remota está desativada; a central tem sua própria fila automática.</p></div>
       <input aria-label="Impressão automática" type="checkbox" checked={autoPrint} onChange={e => { setAutoPrint(e.target.checked); printerPreferences.autoPrintEnabled = e.target.checked; }} className="mt-1 h-4 w-4 accent-primary"/>
     </div>
     <div className="flex items-start gap-2 border-t pt-3 text-xs text-muted-foreground">
