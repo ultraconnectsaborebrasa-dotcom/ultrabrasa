@@ -6,31 +6,33 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { whatsappMedia } from '@/lib/whatsapp.functions';
 import { base64ToBlob, type WhatsAppMediaKind } from '@/lib/whatsapp-media';
 
-// Files already opened stay in memory so refreshing the conversation never downloads them again.
-const opened = new Map<string, string>();
+import { whatsappMediaCache } from '@/lib/private-media-cache';
 
 export function WhatsAppMedia({ id, kind }: { id: string; kind: WhatsAppMediaKind }) {
   const download = useServerFn(whatsappMedia);
-  const [url, setUrl] = useState<string | null>(() => opened.get(id) ?? null);
+  const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [error, setError] = useState('');
   const [zoom, setZoom] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
+  const life=useRef<{release?:()=>void;loading:boolean}|null>(null);
+  useEffect(()=>{const current:{release?:()=>void;loading:boolean}={loading:false};life.current=current;setState('idle');setError('');const lease=whatsappMediaCache.acquire(id);setUrl(lease?.url??null);current.release=lease?.release;return()=>{if(life.current===current)life.current=null;current.release?.();};},[id]);
 
   const load = useCallback(async () => {
-    setState('loading');
+    const current=life.current;if(!current||current.loading)return;
+    current.loading=true;const epoch=whatsappMediaCache.epoch();setState('loading');
     try {
       const file = await download({ data: { id } });
+      if(life.current!==current||epoch!==whatsappMediaCache.epoch())return;
       if (!file.ok) { setError(file.error); setState('error'); return; }
-      const next = URL.createObjectURL(base64ToBlob(file.data, file.mime));
-      opened.set(id, next);
-      setUrl(next);
+      const lease=whatsappMediaCache.store(id,base64ToBlob(file.data,file.mime),epoch);
+      if(!lease)return;
+      current.release?.();current.release=lease.release;setUrl(lease.url);
       setState('idle');
     } catch {
-      setError('Não foi possível abrir o arquivo.');
-      setState('error');
-    }
+      if(life.current===current){setError('Não foi possível abrir o arquivo.');setState('error');}
+    } finally {current.loading=false;}
   }, [download, id]);
 
   useEffect(() => {
