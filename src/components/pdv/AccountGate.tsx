@@ -1,6 +1,7 @@
 import { installPdvBackGuard } from '@/lib/pdv-back-guard';
 import { confirmAction } from '@/lib/confirm-action';
 import { startRemotePrintSession } from '@/lib/remote-print-station';
+import { whatsappMediaCache } from '@/lib/private-media-cache';
 import { resetDistrictCatalog } from '@/lib/delivery-district-cloud';
 import { CashierSessionGate } from './CashierSession';
 import { useEffect,useRef,useState,type ReactNode } from 'react';
@@ -38,11 +39,11 @@ export function AccountGate({children}:{children:(admin:boolean,name:string,sign
  if(admin){hydrate();await openCloud();configurePersistence(saveCloud);}else{configurePersistence(null);replaceState({...getState(),draft:emptyDraft(),products:[],orders:[],cash:{open:false,initial:0,moves:[]},settings:{storeName:'Ultraconnect',categories:[],paymentMethods:[],serviceFeePct:0,deliveryFee:0,dailyGoal:0,maxDiscountPct:0}});}
  setAccess({admin,courier:roles.data.some(r=>r.role==='courier'),cashier:roles.data.some(r=>r.role==='cashier'),name:profile.data?.display_name??'Atendente'});
  }catch{setError('Não foi possível verificar sua conta agora. Confira a conexão e toque em Verificar acesso; sua conta não foi desconectada.');}finally{loading.current=false;setBusy(false);}}
- useEffect(()=>{void load();return()=>configurePersistence(null);},[]);
+ useEffect(()=>{void load();return()=>{configurePersistence(null);whatsappMediaCache.clear();};},[]);
  useEffect(()=>{if(!access||(!access.admin&&!access.cashier&&access.courier))return;return startRemotePrintSession(access.admin||access.cashier);},[access]);
  useEffect(()=>{if(!access?.admin)return;return watchCloud();},[access]);
  useEffect(()=>{if(access)return;const retry=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void load();};window.addEventListener('online',retry);window.addEventListener('focus',retry);document.addEventListener('visibilitychange',retry);return()=>{window.removeEventListener('online',retry);window.removeEventListener('focus',retry);document.removeEventListener('visibilitychange',retry);};},[access]);
- async function signOut(){backGuardCleanup.current?.();backGuardCleanup.current=null;invalidatePdvDelta();resetDistrictCatalog();configurePersistence(null);setAccess(null);await query.cancelQueries();query.clear();replaceState({...getState(),draft:emptyDraft(),orders:[],products:[]});await supabase.auth.signOut();await navigate({to:'/auth',replace:true});}
+ async function signOut(){backGuardCleanup.current?.();backGuardCleanup.current=null;invalidatePdvDelta();whatsappMediaCache.clear();resetDistrictCatalog();configurePersistence(null);setAccess(null);await query.cancelQueries();query.clear();replaceState({...getState(),draft:emptyDraft(),orders:[],products:[]});await supabase.auth.signOut();await navigate({to:'/auth',replace:true});}
  async function confirmStaffSignOut(){if(exitLock.current)return;exitLock.current=true;try{if(await confirmAction('Deseja sair da sua conta? Você precisará entrar novamente para acessar o PDV.','Sair'))await signOut();}finally{exitLock.current=false;}}
  if(busy)return <div className="grid min-h-screen place-items-center text-muted-foreground">Carregando seu PDV…</div>;
  if(!access)return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6 py-8"><Brand large/><div className="text-center"><h1 className="font-display text-3xl font-bold">Ultraconnect</h1><p className="mt-1 text-sm text-muted-foreground">Sabor e Brasa</p></div><p role="alert" className="my-3 text-center text-sm text-muted-foreground">{error}</p><Button className="h-11" onClick={()=>navigate({to:'/auth'})}>Entrar na conta</Button><Button variant="outline" onClick={()=>void load()}>Verificar acesso</Button><Button variant="ghost" onClick={()=>void signOut()}>Sair</Button></main>;
