@@ -65,7 +65,7 @@ const waitingTime = (value: string | null) => {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}min`;
 };
 
-export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, externalOrders, onBuildOrder, paidIds }: { openPhone?: string | null; openRequest?: number; isAdmin?: boolean; externalOrders?: Order[]; onBuildOrder?: (order: WhatsAppManualOrder) => void; paidIds?: string[] }) {
+export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, externalOrders, onBuildOrder, paidIds, enabled = true }: { enabled?: boolean; openPhone?: string | null; openRequest?: number; isAdmin?: boolean; externalOrders?: Order[]; onBuildOrder?: (order: WhatsAppManualOrder) => void; paidIds?: string[] }) {
   const [recent, setRecent] = useState<{ phone: string; status: string; order_id: string | null }[]>([]);
   const [paidPhones, setPaidPhones] = useState<string[]>([]);
   const [staff, setStaff] = useState<{ id: string; name: string }[]>([]);
@@ -74,6 +74,10 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   const [convs, setConvs] = useState<Conv[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [messageWindow,setMessageWindow]=useState({scope:'',limit:100});
+  const [hasOlder,setHasOlder]=useState(false);
+  const prependScroll=useRef<{height:number;top:number}|null>(null);
+  const enabledRef=useRef(enabled);enabledRef.current=enabled;
   const [text, setText] = useState('');
   const [orderId, setOrderId] = useState('');
   const [cfg, setCfg] = useState<Cfg | null>(null);
@@ -96,10 +100,12 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   const messagesCanvas = useRef<HTMLDivElement>(null);
   const requestsSequence = useRef(0);
   const metadataSequence = useRef(0);
-  const convScope=JSON.stringify([period,day,clearedAt]);
+  const convScope=JSON.stringify([enabled,period,day,clearedAt]);
   const convRead=useRef({scope:convScope,seq:0});
   if(convRead.current.scope!==convScope)convRead.current={scope:convScope,seq:0};
-  const threadScope=JSON.stringify([active,period,day,clearedAt]);
+  const messageScope=JSON.stringify([active,period,day,clearedAt]);
+  const messageLimit=messageWindow.scope===messageScope?messageWindow.limit:100;
+  const threadScope=JSON.stringify([enabled,messageScope,messageLimit]);
   const thread=useRef({scope:threadScope,phone:active,msg:0,note:0});
   if(thread.current.scope!==threadScope)thread.current={scope:threadScope,phone:active,msg:0,note:0};
 
@@ -118,7 +124,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   useEffect(() => { setClearedAt(Number(localStorage.getItem('ultrabrasa-wa-cleared-at')) || 0); }, []);
   useEffect(() => { try { setDrafts(JSON.parse(localStorage.getItem('ultrabrasa-wa-drafts') ?? '{}')); } catch { /* rascunho local inválido */ } }, []);
   useEffect(() => {
-    if (!openPhone) return;
+    if (!openPhone || !enabled) return;
     let cancelled = false;
     // A comanda pode guardar o número com ou sem o nono dígito; abre a conversa que já existe.
     void (async () => {
@@ -134,14 +140,14 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   useEffect(() => { if (active) setText(drafts[active] ?? ''); }, [active]);
   useEffect(() => {
     const canvas = messagesCanvas.current;
-    if (canvas) canvas.scrollTop = canvas.scrollHeight;
+    if(canvas){const anchor=prependScroll.current;prependScroll.current=null;canvas.scrollTop=anchor?anchor.top+Math.max(0,canvas.scrollHeight-anchor.height):canvas.scrollHeight;}
   }, [active, msgs.length]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || !enabled) return;
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setActive(null); };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, [active]);
+  }, [active,enabled]);
 
   function openConversation(phone: string) {
     setActive(phone);
@@ -157,31 +163,33 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
     });
   }
   async function loadNotes(phone: string) {
-    const target=thread.current;if(target.scope!==threadScope||target.phone!==phone)return;
+    const target=thread.current;if(!enabledRef.current||target.scope!==threadScope||target.phone!==phone)return;
     const seq=++target.note;
     const r = await supabase.from('whatsapp_notes').select('id,body,author_name').eq('phone', phone).order('created_at');
     if (!r.error && thread.current===target && target.note===seq) setNotes(r.data);
   }
   async function loadPendingRequests() {
+    if(!enabledRef.current)return;
     const seq=++requestsSequence.current;
     const r=await supabase.from('whatsapp_order_requests').select('id,phone,quoted_total,request,created_at,public_code').eq('status', 'awaiting_acceptance').order('created_at');
-    if(seq===requestsSequence.current&&!r.error)setRequests(previous=>stableRefresh(previous,r.data));
+    if(enabledRef.current&&seq===requestsSequence.current&&!r.error)setRequests(previous=>stableRefresh(previous,r.data));
   }
   async function loadRequestMetadata() {
+    if(!enabledRef.current)return;
     const seq=++metadataSequence.current;
     const start=storeDayStart();
     const [rq,rc]=await Promise.all([
       supabase.from('whatsapp_order_requests').select('phone,status,order_id').gte('created_at',start),
       supabase.from('payment_receipts').select('phone').eq('state','confirmed').gte('received_at',start),
     ]);
-    if(seq!==metadataSequence.current)return;
+    if(!enabledRef.current||seq!==metadataSequence.current)return;
     if(!rq.error)setRecent(previous=>stableRefresh(previous,rq.data));
     if(!rc.error)setPaidPhones(previous=>stableRefresh(previous,rc.data.map(x=>x.phone)));
   }
   async function loadRequests(){await Promise.all([loadPendingRequests(),loadRequestMetadata()]);}
   const checkStatus = () => statusFn().then(setStatus).catch((e: unknown) => setStatus({ connected: false, reason: String(e instanceof Error ? e.message : e) }));
   const loadConvs = async () => {
-    const target=convRead.current;if(target.scope!==convScope)return;
+    const target=convRead.current;if(!enabledRef.current||target.scope!==convScope)return;
     const seq=++target.seq;
     let q = supabase.from('whatsapp_conversations').select('phone,name,last_message,last_message_at,unread,last_inbound_at,attendance_status,assigned_name,automation_paused,awaiting_since');
     if (period === 'today') q = q.gte('last_message_at', since());
@@ -195,23 +203,27 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
     const seq=++target.msg;
     let q = supabase.from('whatsapp_messages').select('id,direction,source,kind,body,media_id,status,error,provider_at,order_id,sent_by_name').eq('phone', phone);
     if (period === 'today') q = q.gte('provider_at', since());
-    const r = await q.order('provider_at', { ascending: false }).limit(500);
-    if (!r.error && thread.current===target && target.msg===seq) setMsgs(previous => stableRefresh(previous, [...r.data].reverse()));
+    const r = await q.order('provider_at', { ascending: false }).order('id',{ascending:false}).limit(Math.min(500,messageLimit+1));
+    if (!r.error && thread.current===target && target.msg===seq){
+      setHasOlder(r.data.length>messageLimit);
+      setMsgs(previous => stableRefresh(previous, r.data.slice(0,messageLimit).reverse()));
+    }
   };
   const loadCfg = async () => {
+    if(!enabledRef.current)return;
     const r = await supabase.from('whatsapp_settings').select('stock_exhausted_until,auto_reply_enabled,auto_reply_text,quick_replies,account_state,account_event,business').eq('id', 1).single();
-    if (!r.error) setCfg(previous => stableRefresh(previous, { ...r.data, business: businessSchema.parse(r.data.business), quick_replies: Array.isArray(r.data.quick_replies) ? r.data.quick_replies as string[] : [] }));
+    if (enabledRef.current&&!r.error) setCfg(previous => stableRefresh(previous, { ...r.data, business: businessSchema.parse(r.data.business), quick_replies: Array.isArray(r.data.quick_replies) ? r.data.quick_replies as string[] : [] }));
   };
 
-  useEffect(() => { void checkStatus();void staffFn().then(setStaff).catch(()=>{});const pending=startVisiblePolling(loadPendingRequests,5000);const metadata=startVisiblePolling(loadRequestMetadata,15000);const config=startVisiblePolling(loadCfg,60000);return()=>{requestsSequence.current++;metadataSequence.current++;pending();metadata();config();}; }, []);
-  useEffect(() => {setLoadingConvs(true);const target=convRead.current;const stop=startVisiblePolling(async()=>{setDay(storeDayStart());await loadConvs();},period==='history'?15000:5000);return()=>{target.seq++;stop();};},[period,day,clearedAt]);
+  useEffect(() => { if(!enabled)return;void checkStatus();void staffFn().then(setStaff).catch(()=>{});const pending=startVisiblePolling(loadPendingRequests,5000);const metadata=startVisiblePolling(loadRequestMetadata,15000);const config=startVisiblePolling(loadCfg,60000);return()=>{requestsSequence.current++;metadataSequence.current++;pending();metadata();config();}; }, [enabled]);
+  useEffect(() => {if(!enabled)return;setLoadingConvs(true);const target=convRead.current;const stop=startVisiblePolling(async()=>{setDay(storeDayStart());await loadConvs();},period==='history'?15000:5000);return()=>{target.seq++;stop();};},[enabled,period,day,clearedAt]);
   useEffect(() => {
-    if (!active) return;
-    setMsgs([]);setNotes([]);setOrderId('');setNote('');
+    if (!active||!enabled) return;
+    prependScroll.current=null;setHasOlder(false);setMsgs([]);setNotes([]);setOrderId('');setNote('');
     void loadNotes(active);
     void actionFn({ data: { phone: active, action: 'read' } }).then(() => void loadConvs()).catch(() => {});
-    return startVisiblePolling(()=>loadMsgs(active),4000);
-  }, [active, period, day, clearedAt]);
+  }, [active, enabled, period, day, clearedAt]);
+  useEffect(()=>{if(!active||!enabled)return;return startVisiblePolling(()=>loadMsgs(active),4000);},[active,enabled,period,day,clearedAt,messageLimit]);
 
   async function runAction(phone: string, kind: ActionKind, body?: string, success?: string) {
     setCardBusy(phone);
@@ -264,12 +276,15 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   }
 
   const paidSet = useMemo(() => new Set([...(paidIds ?? []), ...orders.filter(o => o.paymentStatus === 'pago').map(o => o.id)]), [paidIds, orders]);
+  const requestsByPhone=useMemo(()=>{const index=new Map<string,typeof recent>();for(const r of recent){const rows=index.get(r.phone);if(rows)rows.push(r);else index.set(r.phone,[r]);}return index;},[recent]);
+  const paidPhoneSet=useMemo(()=>new Set(paidPhones),[paidPhones]);
   const situation = (c: Conv): Tab => {
     const q = queueOf(c);
     if (q === 'finished' || !isStoreToday(c.last_message_at)) return 'archived';
-    const reqs = recent.filter(r => r.phone === c.phone && r.status === 'accepted');
-    if (recent.some(r => r.phone === c.phone && r.status === 'awaiting_acceptance') || reqs.some(r => r.order_id && !paidSet.has(r.order_id))) return 'ordered';
-    if (paidPhones.includes(c.phone) || reqs.some(r => r.order_id && paidSet.has(r.order_id))) return 'paid';
+    const forPhone=requestsByPhone.get(c.phone)??[];
+    const reqs = forPhone.filter(r => r.status === 'accepted');
+    if (forPhone.some(r => r.status === 'awaiting_acceptance') || reqs.some(r => r.order_id && !paidSet.has(r.order_id))) return 'ordered';
+    if (paidPhoneSet.has(c.phone) || reqs.some(r => r.order_id && paidSet.has(r.order_id))) return 'paid';
     if (reqs.length) return 'ordered';
     if (q === 'new') return 'new';
     return 'in_service';
@@ -277,9 +292,11 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   const matches = (c: Conv) => `${c.name ?? ''} ${c.phone} ${c.last_message ?? ''}`.toLowerCase().includes(search.trim().toLowerCase());
   const [showArchived, setShowArchived] = useState(false);
   const columns = TABS.filter(t => period === 'today' ? (t.key !== 'archived' || showArchived) : t.key === 'archived');
-  const itemsFor = (key: Tab) => sortQueue(convs.filter(c => situation(c) === key && matches(c) && (!waitingOnly || needsStaffReply(c))), 'recent');
+  const classified=convs.filter(matches).map(c=>({c,key:situation(c)}));
+  const grouped=new Map(columns.map(column=>[column.key,sortQueue(classified.filter(({c,key})=>key===column.key&&(!waitingOnly||needsStaffReply(c))).map(({c})=>c),'recent')]));
+  const itemsFor=(key:Tab)=>grouped.get(key)??[];
   const totalVisible = columns.reduce((n, column) => n + itemsFor(column.key).length, 0);
-  const waiting = sortQueue(convs.filter(c => columns.some(column => column.key === situation(c)) && situation(c) !== 'archived' && matches(c) && needsStaffReply(c)), 'arrival');
+  const waiting = sortQueue(classified.filter(({c,key})=>key!=='archived'&&grouped.has(key)&&needsStaffReply(c)).map(({c})=>c),'arrival');
   const conv = convs.find(c => c.phone === active);
   const activeRequest = requests.find(r => r.phone === active);
   const linked: Order[] = useMemo(() => active ? orders.filter(o => o.customerPhone && normalizePhone(o.customerPhone) === active).sort((a, b) => b.createdAt - a.createdAt).slice(0, 8) : [], [orders, active]);
@@ -313,6 +330,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
     setWaitingOnly(false);
   }
 
+  if(!enabled)return null;
   if(showFlows&&isAdmin)return <WhatsAppFlows onBack={()=>setShowFlows(false)} phone={active} builtins={{enabled:cfg?.auto_reply_enabled??false,stock:cfg?.business.stockExhausted??false,temporary:!!cfg?.stock_exhausted_until}}/>;
 
   return <section className="wa-interface mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-2 text-foreground">
@@ -427,6 +445,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
             {!activeRequest && onBuildOrder && active && conv?.assigned_name && <div className="m-3 mb-0 shrink-0"><WhatsAppManualOrderCard phone={active} whatsappName={conv.name} onBuildOrder={onBuildOrder} /></div>}
             <div ref={messagesCanvas} className="wa-chat-canvas min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
               <div className="mx-auto max-w-3xl space-y-2.5">
+                {hasOlder&&messageLimit<500&&<div className="flex justify-center"><Button variant="outline" size="sm" onClick={()=>{const canvas=messagesCanvas.current;if(canvas)prependScroll.current={height:canvas.scrollHeight,top:canvas.scrollTop};setHasOlder(false);setMessageWindow({scope:messageScope,limit:Math.min(500,messageLimit+100)});}}>Carregar mensagens anteriores</Button></div>}
                 {!msgs.length && <p className="py-16 text-center text-sm text-muted-foreground">Nenhuma mensagem neste período.</p>}
                 {msgs.map(m => <div key={m.id} className={cn('w-fit max-w-[92%] rounded-xl px-4 py-2.5 text-[15px] leading-6 shadow-sm sm:max-w-[78%]', m.direction === 'in' ? 'rounded-tl-none bg-wa-incoming' : 'ml-auto rounded-tr-none bg-wa-outgoing')}>
                   {(() => { const media = whatsappMediaKind(m.kind, m.media_id); return <>{media && <WhatsAppMedia id={m.id} kind={media} />}{!(media && isMediaPlaceholder(m.body)) && <div className="whitespace-pre-wrap break-words">{m.body}</div>}</>; })()}
