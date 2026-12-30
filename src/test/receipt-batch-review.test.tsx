@@ -76,9 +76,29 @@ describe('Baixa em lote na conferência de comprovantes', () => {
     rows=[...Array.from({length:100},(_,i)=>({...receipt('paid'+i,true),state:'confirmed'})),...Array.from({length:104},(_,i)=>receipt('pending'+i,true))];
     render(<ReceiptReview/>);
     expect(await screen.findByRole('button',{name:'Dar baixa em todos (100)'})).toBeEnabled();
+    expect(screen.getByText(/104 precisam de conferência/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Próxima'}));
     expect(await screen.findByRole('button',{name:'Dar baixa em todos (4)'})).toBeEnabled();
     expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+  it('não conta arquivo arquivado como pendência e permite reabrir pelo histórico', async () => {
+    rows=[{...receipt('archived',false),state:'archived'}];
+    render(<ReceiptReview/>);
+    expect(await screen.findByRole('button',{name:'Dar baixa em todos (0)'})).toBeDisabled();
+    await waitFor(()=>expect(screen.queryByText(/precisam de conferência/)).not.toBeInTheDocument());
+    fireEvent.change(screen.getByRole('combobox',{name:'Filtro de comprovantes'}),{target:{value:'archived'}});
+    const reopen=await screen.findByRole('button',{name:'Reabrir conferência'});
+    expect(screen.getByText('Arquivado — sem confirmação financeira')).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Conferir e dar baixa'})).not.toBeInTheDocument();
+    fireEvent.click(reopen);
+    await waitFor(()=>expect(supabase.rpc).toHaveBeenCalledWith('reopen_archived_receipt',{_id:'archived'}));
+  });
+  it('arquiva arquivo sem vínculo sem invocar baixa Pix', async () => {
+    rows=[receipt('file',false)];
+    render(<ReceiptReview/>);
+    fireEvent.click(await screen.findByRole('button',{name:'Arquivar sem confirmar'}));
+    await waitFor(()=>expect(supabase.rpc).toHaveBeenCalledWith('archive_unlinked_receipt',{_id:'file'}));
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
   });
   it('permite confirmar individualmente um arquivo sem pedido sem alterar vendas', async () => {
     rows = [receipt('r3', false)];

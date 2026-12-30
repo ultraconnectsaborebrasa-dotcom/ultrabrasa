@@ -1,0 +1,31 @@
+name: Validar conciliação manual Pix
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'drizzle/migrations/0231_reconcile_manual_pix_receipts.sql'
+      - 'src/test/manual-pix-reconcile-*.sql'
+      - '.github/workflows/validate-manual-pix-reconciliation.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: SQL fixture, migration and assertions
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          cat src/test/manual-pix-reconcile-fixture.sql drizzle/migrations/0231_reconcile_manual_pix_receipts.sql src/test/manual-pix-reconcile-assertions.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1

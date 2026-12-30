@@ -7,7 +7,7 @@ export async function processReceipt(db: Admin, messageId: string, retry = false
   if(m.error)throw new Error(m.error.message);
   const exists=await db.from('payment_receipts').select('*').eq('message_id',m.data.id).maybeSingle();
   if(exists.error)throw new Error(exists.error.message);
-  if(exists.data && (!retry || ['unverified','confirmed','corrected'].includes(exists.data.state))) {
+  if(exists.data && (!retry || ['unverified','confirmed','corrected','archived'].includes(exists.data.state))) {
     // Acknowledgment belongs to the inbound job, not receipt analysis or retries.
     return;
   }
