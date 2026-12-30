@@ -5,7 +5,7 @@ import {fixture} from './operational-health-fixture';
 const mocks=vi.hoisted(()=>({read:vi.fn()}));
 vi.mock('@tanstack/react-start',()=>({useServerFn:()=>mocks.read}));
 vi.mock('@/lib/operational-health.functions',()=>({getOperationalHealth:vi.fn()}));
-vi.mock('@/lib/pdv-cloud',()=>({useSyncStatus:()=> 'live',getPdvSyncMetrics:()=>({full:3,delta:2,fallback:1})}));
+vi.mock('@/lib/pdv-cloud',()=>({useSyncStatus:()=> 'live',getPdvSyncMetrics:()=>({full:3,delta:2,fallback:1,saved:2,saveFailures:1,lastSaveChars:900})}));
 afterEach(()=>{cleanup();mocks.read.mockReset();});
 describe('painel de saúde',()=>{
  it('consulta sob demanda e mostra fila externa separada de entregas ativas',async()=>{
