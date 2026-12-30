@@ -12,7 +12,7 @@ import { pdvDeltaEnabled } from './pdv-delta-preference';
 export { useOrderAlerts, toggleOrderAlerts } from './order-alerts';
 let revision=0;
 // Local to this terminal; counters never generate network requests.
-const syncMetrics={full:0,delta:0,fallback:0};
+const syncMetrics={full:0,delta:0,fallback:0,saved:0,saveFailures:0,lastSaveChars:0};
 export function getPdvSyncMetrics(){return {...syncMetrics};}
 // Invalidates any in-flight experimental read when the authoritative state or session changes.
 let deltaGeneration=0;
@@ -102,17 +102,22 @@ export function watchCloud(){
  window.addEventListener('online',online);window.addEventListener('offline',offline);document.addEventListener('visibilitychange',focus);
  return()=>{active=false;inFlightAbort?.abort();baseline=null;invalidatePdvDelta();poll.stop();unsubscribe();void supabase.removeChannel(channel);window.removeEventListener('online',online);window.removeEventListener('offline',offline);document.removeEventListener('visibilitychange',focus);setStatus('connecting');};
 }
+// Manual and initial authenticated reads also have bounded waits. Never retry a write.
+async function deadlineRead<T>(read:(signal:AbortSignal)=>PromiseLike<T>,ms:number):Promise<T>{
+ const abort=new AbortController();const timer=setTimeout(()=>abort.abort(),ms);
+ try{return await read(abort.signal);}finally{clearTimeout(timer);}
+}
 // Manual refreshes run only after the authenticated PDV has loaded its initial snapshot.
 // A matching revision means the full shared state is already present in memory.
 export async function refreshCloud() {
- const {data,error}=await supabase.from('pdv_state').select('revision').eq('id',1).maybeSingle();
+ const {data,error}=await deadlineRead(signal=>supabase.from('pdv_state').select('revision').eq('id',1).abortSignal(signal).maybeSingle(),15000);
  if(error)throw error;
  if(data&&data.revision===revision&&!isSaving())return;
  await openCloud();
 }
 export async function openCloud() {
  invalidatePdvDelta();
- const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
+ const {data,error}=await deadlineRead(signal=>supabase.from('pdv_state').select('data,revision').eq('id',1).abortSignal(signal).maybeSingle(),30000);
  if(error)throw error;
  if(data&&data.revision<revision)return;
  revision=data?.revision??0;invalidatePdvDelta();
@@ -121,12 +126,14 @@ export async function openCloud() {
 }
 export function saveCloud(state:State) {
  invalidatePdvDelta();
- const payload = JSON.parse(JSON.stringify({...state,draft:undefined})) as Json;
+ const serialized=JSON.stringify({...state,draft:undefined});
+ const payload = JSON.parse(serialized) as Json;
+ syncMetrics.lastSaveChars=serialized.length;
  const task=tail.then(async()=>{
   const {data,error}=await supabase.rpc('save_pdv_state',{payload,expected_revision:revision});
   if(error)throw error;
-  revision=data.revision;invalidatePdvDelta();
+  revision=data.revision;syncMetrics.saved++;invalidatePdvDelta();
   replaceState({...data.data as unknown as State,draft:getState().draft});
  });
- tail=task.catch(()=>{}); return task;
+ tail=task.catch(()=>{syncMetrics.saveFailures++;}); return task;
 }
