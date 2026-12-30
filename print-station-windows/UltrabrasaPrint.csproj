@@ -8,7 +8,8 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AssemblyName>UltrabrasaPrint</AssemblyName>
     <RootNamespace>UltrabrasaPrint</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
+    <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
   </PropertyGroup>
