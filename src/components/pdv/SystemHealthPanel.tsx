@@ -97,6 +97,7 @@ export function SystemHealthPanel(){
     <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3" aria-label="Sincronização incremental experimental">
       <div><h3 className="text-sm font-semibold">Sincronização incremental (teste)</h3><p className="mt-1 text-xs text-muted-foreground">Ative individualmente nos computadores administrativos após validar o piloto. Se falhar, a leitura completa continua automaticamente. Não muda salvamentos.</p>
       <p className="mt-1 text-xs text-muted-foreground">Nesta sessão: {syncMetrics.delta} incrementais · {syncMetrics.full} completas · {syncMetrics.fallback} retornos ao modo completo (atualize o diagnóstico).</p>
+      <p className="mt-1 text-xs text-muted-foreground">Salvamentos confirmados: {value(syncMetrics.saved)} · falhas: {value(syncMetrics.saveFailures)} · último envio: {value(syncMetrics.lastSaveChars)} caracteres JSON. Contadores locais desde a abertura da página; não são métricas globais.</p>
       {deltaError&&<p role="alert" className="text-xs text-warning">Não foi possível alterar a preferência local.</p>}</div>
       <Button variant="outline" aria-pressed={delta} onClick={toggleDelta}>{delta?'Desativar teste':'Ativar teste neste navegador'}</Button>
     </section>
