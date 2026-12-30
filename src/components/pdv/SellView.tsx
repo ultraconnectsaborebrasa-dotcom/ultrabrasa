@@ -17,6 +17,7 @@ import { initialOrderStatus } from '@/lib/marmita-order';
 import { autoPrintPaidReceipt } from '@/lib/pix-payment-print';
 import { shouldAutoPrintSubmittedOrder } from '@/lib/kitchen-print';
 import { submitCashierEmployeeSale } from '@/lib/cashier-sale';
+import { replaceCatalogObservation, splitCatalogOrderNote } from '@/lib/order-observation';
 import { refreshCloud } from '@/lib/pdv-cloud';
 
 const TYPES: OrderType[] = ["Balcão", "Mesa", "Retirada", "Delivery"];
@@ -25,6 +26,7 @@ export function SellView({ admin = false, onDelivery }: { admin?: boolean; onDel
   const products = useStore((s) => s.products);
   const settings = useStore((s) => s.settings);
   const draft = useStore((s) => s.draft);
+  const catalogNote = splitCatalogOrderNote(draft.note);
   const cashOpen = useStore((s) => s.cash.open);
   const [cat, setCat] = useState("Todos");
   const [q, setQ] = useState("");
@@ -226,7 +228,8 @@ export function SellView({ admin = false, onDelivery }: { admin?: boolean; onDel
         </div>
 
         <div className="space-y-2 border-t p-4">
-          <textarea className="field h-14 resize-none text-xs" placeholder="Observações gerais" value={draft.note} onChange={(e) => updateDraft({ note: e.target.value })} />
+          {catalogNote.metadata.length > 0 && <p className="break-words text-xs text-muted-foreground">{catalogNote.metadata.join(' · ')}</p>}
+          <textarea className="field h-14 resize-none text-xs" placeholder="Observações gerais" value={catalogNote.observation} onChange={(e) => updateDraft({ note: catalogNote.metadata.length ? [...catalogNote.metadata, e.target.value].join(' · ') : e.target.value })} />
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-muted-foreground">Desconto</span>
             {[0, 5, 10].filter((d) => d <= settings.maxDiscountPct).map((d) => (

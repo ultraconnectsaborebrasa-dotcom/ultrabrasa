@@ -7,7 +7,7 @@ import { receiptOrderWithDelivery, isDeliveryOrder, hasReceiptAddress } from './
 import { paperWidthForPrinter, parsePrinterModel, receiptColumnsForPrinter, sortPrinters, type PrintColumns, type PrinterModel } from '@/lib/printer-models';
 import { printBrowserReceipt } from './browserPrinter';
 import { receiptDeliveryQr } from './deliveryQr';
-import { customerObservation } from '@/lib/order-observation';
+import { customerObservation, splitCatalogOrderNote } from '@/lib/order-observation';
 import { softDrinkItems } from '@/lib/order-beverages';
 
 const districtLabel = (address: DeliveryAddress) => `DISTRITO: ${(deliveryZone(address)?.name ?? 'A confirmar').replace('·', '-')}`;
@@ -93,9 +93,11 @@ export function formatReceipt(order: Order, serviceFeePct: number, columns: Prin
    lines.push(line, ...receiptAddressLines(order.delivery.address, { line, center, pair, wrap }));
   }
  lines.push(line);
+ const catalogNote = splitCatalogOrderNote(order.note);
+ for (const metadata of catalogNote.metadata) lines.push(...wrap(metadata));
  if (customerObservation(order.note) || order.items.some(item => customerObservation(item.note))) lines.push(center('ATENCAO: TEM OBSERVACAO'));
  if (softDrinkItems(order.items).length) lines.push(center('ATENCAO: TEM REFRIGERANTE'));
- if (order.note) lines.push(...wrap('OBS: ' + order.note));
+ if (catalogNote.observation.trim()) lines.push(...wrap('OBS: ' + catalogNote.observation));
  for (const item of order.items) {
   lines.push(...wrap(item.qty + 'x ' + item.name));
   if (item.note) lines.push(...wrap('OBS: ' + item.note));
@@ -132,6 +134,8 @@ export function formatDeliveryTicket(delivery: Delivery, columns: PrintColumns =
  if (delivery.phone) lines.push(...wrap('WHATSAPP: ' + delivery.phone));
  lines.push(line, ...receiptAddressLines(delivery.address, { line, center, pair, wrap }));
  lines.push(line);
+ const catalogNote = splitCatalogOrderNote(delivery.note);
+ for (const metadata of catalogNote.metadata) lines.push(...wrap(metadata));
  if (customerObservation(delivery.note) || delivery.items.some(item => customerObservation(item.note))) lines.push(center('ATENCAO: TEM OBSERVACAO'));
  if (customerObservation(delivery.note)) lines.push(...wrap('OBS: ' + customerObservation(delivery.note)));
  if (softDrinkItems(delivery.items).length) lines.push(center('ATENCAO: TEM REFRIGERANTE'));
