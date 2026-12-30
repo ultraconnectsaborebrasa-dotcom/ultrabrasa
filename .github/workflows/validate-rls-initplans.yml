@@ -31,11 +31,11 @@ jobs:
           set -euo pipefail
           {
             cat src/test/rls-initplans-fixture.sql
-            echo '\\echo BEFORE'
+            echo "SELECT 'BEFORE';"
             cat src/test/rls-initplans-check.sql
             echo 'BEGIN;'
             cat drizzle/migrations/0237_rls_read_initplans.sql
             echo 'COMMIT;'
-            echo '\\echo AFTER'
+            echo "SELECT 'AFTER';"
             cat src/test/rls-initplans-check.sql
           } | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1
