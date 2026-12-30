@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { brl } from '@/lib/pdv-store';
 import type { Database } from '@/integrations/supabase/types';
+import { stableRefresh } from '@/lib/stable-refresh';
 import { startVisiblePolling } from '@/lib/visible-polling';
 import {ReceiptRegistration} from './ReceiptRegistration';
 type Receipt=Database['public']['Tables']['payment_receipts']['Row'];
@@ -20,7 +21,7 @@ export function ReceiptReview({orderId,viewOnly,active=true,shared}:{orderId?:st
   if(!active||currentScope.current!==scope)return;
   if(shared){await shared.refresh();return;}
   const id=++request.current;
-  let q=supabase.from('payment_receipts').select('*',{count:'exact'});
+  let q=orderId?supabase.from('payment_receipts').select('*'):supabase.from('payment_receipts').select('*',{count:'exact'});
   if(orderId)q=q.eq('order_id',orderId);
   if(orderId||filter==='pending')q=q.in('state',['unverified','review']);
   else if(filter!=='all')q=q.eq('state',filter);
@@ -29,7 +30,7 @@ export function ReceiptReview({orderId,viewOnly,active=true,shared}:{orderId?:st
   if(r.error){toast.error(r.error.message);return;}
   setTotal(r.count??r.data.length);
   if(page>0&&!r.data.length){setPage(n=>Math.max(0,n-1));return;}
-  setRows(r.data);
+  setRows(previous=>stableRefresh(previous,r.data));
  }
  useEffect(()=>{setRows([]);setTotal(0);if(!active||shared)return;const stop=startVisiblePolling(load,orderId||filter==='pending'||filter==='review'||filter==='unverified'?4000:30000);return()=>{request.current++;stop();};},[scope]);
  async function review(r:Receipt,confirm:boolean){const reason=confirm?'Recebimento bancário conferido manualmente pela equipe':await promptAction('Motivo obrigatório: por que o pagamento não foi localizado?');if(!reason?.trim())return;setBusy(true);try{const result=await supabase.rpc('review_payment_receipt',{_id:r.id,_confirm:confirm,_reason:reason});if(result.error)throw result.error;toast.success(confirm?'Recebimento confirmado pela equipe':'Baixa corrigida; pagamento pendente');await load();}catch(e){toast.error(e instanceof Error?e.message:'Falha na conferência');}finally{setBusy(false);}}
