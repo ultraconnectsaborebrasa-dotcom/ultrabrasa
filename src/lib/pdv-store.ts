@@ -153,7 +153,7 @@ export function setState(fn: (s: State) => State) {
   if (saving) { toast.warning('Aguarde o salvamento anterior.'); return; }
   const previous = state;
   state = normalizeState(fn(state));
-  const sharedChanged = JSON.stringify({ ...previous, draft: undefined }) !== JSON.stringify({ ...state, draft: undefined });
+  const sharedChanged = persistence && JSON.stringify({ ...previous, draft: undefined }) !== JSON.stringify({ ...state, draft: undefined });
   if (persistence && sharedChanged) {
     saving = true;
     void persistence(state).then(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} })
@@ -182,33 +182,38 @@ export function totals(o: { items: CartItem[]; discount: number; fee: number; se
 }
 export const paid = (o: Order) => o.payments.reduce((a, p) => a + (p.verification==='unverified'?0:p.amount), 0);
 
+// Draft-only mutations never serialize or compare the shared order history.
+function setLocalDraft(fn:(s:State)=>State['draft']){
+  if(saving){toast.warning('Aguarde o salvamento anterior.');return;}
+  state={...state,draft:fn(state)};
+  if(!persistence){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}}
+  listeners.forEach(l=>l());
+}
+
 // ---- ações do rascunho
 export function addToDraft(prod: Product) {
-  setState((s) => {
+  setLocalDraft((s) => {
     const items = s.draft.items.map(i => ({...i}));
     // A new item must use the current sale price even if a previously quoted line exists.
     const ex = items.find((i) => i.productId === prod.id && i.price === prod.price && !i.note);
     if (ex) ex.qty += 1;
     else items.push({ uid: uid(), productId: prod.id, name: prod.name, price: prod.price, qty: 1, note: "" });
-    return { ...s, draft: { ...s.draft, items: items.map((i) => ({ ...i })) } };
+    return { ...s.draft, items: items.map((i) => ({ ...i })) };
   });
 }
 export function updateDraft(patch: Partial<State["draft"]>) {
-  setState((s) => {
+  setLocalDraft((s) => {
     const d = { ...s.draft, ...patch };
     if (patch.type) {
       d.fee = 0;
       if (d.delivery) d.delivery = { ...d.delivery, chargeDeliveryFee: false };
       d.serviceFee = patch.type === "Mesa" && s.settings.autoServiceOnTable !== false;
     }
-    return { ...s, draft: d };
+    return d;
   });
 }
 export function setItem(uidv: string, patch: Partial<CartItem>) {
-  setState((s) => ({
-    ...s,
-    draft: { ...s.draft, items: s.draft.items.map((i) => (i.uid === uidv ? { ...i, ...patch } : i)).filter((i) => i.qty > 0) },
-  }));
+  setLocalDraft((s) => ({ ...s.draft, items: s.draft.items.map((i) => (i.uid === uidv ? { ...i, ...patch } : i)).filter((i) => i.qty > 0) }));
 }
 
 function applyStock(s: State, items: CartItem[], dir: -1 | 1): Product[] {
@@ -247,7 +252,7 @@ export function commitDraft(status: "cozinha" | "pronto" | "pago", payments: Pay
   return created;
 }
 export function loadOrderToDraft(o: Order) {
-  setState((s) => ({ ...s, draft: { delivery:o.delivery, customerPhone:o.customerPhone, type: o.type, tableNumber: o.tableNumber, customer: o.customer, items: o.items.map((i) => ({ ...i })), note: o.note, discount: o.discount, fee: o.fee, serviceFee: o.serviceFee, editingId: o.id } }));
+  setLocalDraft(() => ({ delivery:o.delivery, customerPhone:o.customerPhone, type: o.type, tableNumber: o.tableNumber, customer: o.customer, items: o.items.map((i) => ({ ...i })), note: o.note, discount: o.discount, fee: o.fee, serviceFee: o.serviceFee, editingId: o.id }));
 }
 export function setOrderStatus(id: string, status: OrderStatus, payments?: Payment[]) {
   setState((s) => {

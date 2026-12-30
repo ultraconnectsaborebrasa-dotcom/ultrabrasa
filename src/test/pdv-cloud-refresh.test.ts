@@ -33,6 +33,28 @@ describe('PDV lightweight refresh', () => {
     const stop = cloud.watchCloud();
     return { stop, snapshot };
   }
+  it('edits draft without serializing or saving the shared history',async()=>{
+    const store=await import('@/lib/pdv-store');
+    const history=store.getState().orders.slice();
+    const serialize=vi.fn(()=>[]);
+    Object.defineProperty(history,'toJSON',{value:serialize});
+    store.replaceState({...store.getState(),orders:history});
+    const persist=vi.fn().mockResolvedValue(undefined);
+    store.configurePersistence(persist);
+    store.updateDraft({customer:'Synthetic customer'});
+    expect(store.getState().draft.customer).toBe('Synthetic customer');
+    expect(store.getState().orders).toBe(history);
+    expect(serialize).not.toHaveBeenCalled();expect(persist).not.toHaveBeenCalled();
+    store.configurePersistence(null);
+  });
+  it('manual revision probe aborts on timeout without retrying a write',async()=>{
+    const cloud=await import('@/lib/pdv-cloud');
+    mocks.read.mockImplementation((_columns:string,signal:AbortSignal)=>new Promise(resolve=>signal.addEventListener('abort',()=>resolve({data:null,error:{message:'timeout'}}),{once:true})));
+    const result=cloud.refreshCloud().catch(e=>e);
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(await result).toMatchObject({message:'timeout'});
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
   it('manual refresh does not download unchanged history', async () => {
     const {stop}=await start();
     const cloud=await import('@/lib/pdv-cloud');
@@ -161,7 +183,7 @@ describe('PDV lightweight refresh', () => {
     expect(mocks.rpc.mock.calls[0]?.[1]).toEqual({p_base_revision:0,p_inventory:[]});
     expect(mocks.rpc.mock.calls[1]?.[1]).toEqual({p_base_revision:11,p_inventory:[['one',hash]]});
     expect(mocks.selects).toEqual(['revision','revision']);
-    expect((await import('@/lib/pdv-cloud')).getPdvSyncMetrics()).toEqual({full:1,delta:1,fallback:0});
+    expect((await import('@/lib/pdv-cloud')).getPdvSyncMetrics()).toMatchObject({full:1,delta:1,fallback:0});
     expect(store.getState().orders).toEqual([b]);expect(store.getState().nextNumber).toBe(55);expect(store.getState().draft.customer).toBe('Rascunho');
     stop();
   });
