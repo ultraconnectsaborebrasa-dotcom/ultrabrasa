@@ -1519,6 +1519,86 @@ export type Database = {
         }
         Relationships: []
       }
+      pdv_print_jobs: {
+        Row: {
+          attempts: number
+          automatic: boolean
+          created_at: string
+          event_key: string
+          id: string
+          last_error: string | null
+          lease_id: string | null
+          lease_until: string | null
+          order_id: string
+          order_number: string
+          requested_by: string | null
+          state: string
+          target: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          automatic: boolean
+          created_at?: string
+          event_key: string
+          id?: string
+          last_error?: string | null
+          lease_id?: string | null
+          lease_until?: string | null
+          order_id: string
+          order_number: string
+          requested_by?: string | null
+          state?: string
+          target: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          automatic?: boolean
+          created_at?: string
+          event_key?: string
+          id?: string
+          last_error?: string | null
+          lease_id?: string | null
+          lease_until?: string | null
+          order_id?: string
+          order_number?: string
+          requested_by?: string | null
+          state?: string
+          target?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pdv_print_station: {
+        Row: {
+          enabled: boolean
+          heartbeat_at: string | null
+          id: number
+          label: string | null
+          paired_by: string | null
+          terminal_token: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          heartbeat_at?: string | null
+          id: number
+          label?: string | null
+          paired_by?: string | null
+          terminal_token?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          heartbeat_at?: string | null
+          id?: number
+          label?: string | null
+          paired_by?: string | null
+          terminal_token?: string | null
+        }
+        Relationships: []
+      }
       pdv_state: {
         Row: {
           data: NonNullable<Json>
@@ -2686,7 +2766,24 @@ export type Database = {
         }
         Returns: undefined
       }
+      pdv_claim_print: { Args: { _token: string }; Returns: Json }
+      pdv_disable_print_station: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      pdv_finish_print: {
+        Args: { _job: string; _lease: string; _outcome: string; _token: string }
+        Returns: undefined
+      }
       pdv_order_has_confirmed_pix: { Args: { _order: Json }; Returns: boolean }
+      pdv_pair_print_station: {
+        Args: { _label: string; _token: string }
+        Returns: undefined
+      }
+      pdv_print_station_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       pdv_receipt_paid_pix_order: {
         Args: {
           _order_id: string
@@ -2696,6 +2793,19 @@ export type Database = {
           _snapshot: Json
         }
         Returns: string
+      }
+      pdv_resolve_print: {
+        Args: { _action: string; _job: string }
+        Returns: undefined
+      }
+      pdv_route_print: {
+        Args: {
+          _automatic: boolean
+          _order_id: string
+          _request: string
+          _target: string
+        }
+        Returns: Json
       }
       pdv_search_text: { Args: { value: string }; Returns: string }
       prepare_fiscal_composed_order: {
