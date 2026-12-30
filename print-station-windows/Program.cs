@@ -40,26 +40,35 @@ namespace UltrabrasaPrint {
         private readonly WebView2 receipt = new WebView2 { Dock = DockStyle.Fill };
         private readonly ComboBox printer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 255 };
         private readonly CheckBox startup = new CheckBox { Text = "Iniciar com Windows", AutoSize = true };
-        private readonly Label status = new Label { Text = "Inicializando…", AutoSize = true, Dock = DockStyle.Bottom, Padding = new Padding(10,5,10,5) };
+        private readonly Label status = new Label { Text = "Inicializando…", AutoSize = false, Height = 42, Dock = DockStyle.Bottom, Padding = new Padding(12,6,12,6), BackColor = Color.FromArgb(29,33,40), ForeColor = Color.WhiteSmoke };
         private readonly NotifyIcon tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "Ultrabrasa Print", Visible = true };
         private readonly System.Windows.Forms.Timer heartbeat = new System.Windows.Forms.Timer { Interval = 5000 };
         private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 450000 };
         private readonly bool minimizedOnStart;
         private bool quitting, ready, printing, navigating, retryNavigation, loadingPrinters, startupLoading, loadingReceipt;
-        private int ticks;
+        private int ticks, failures;
+        private DateTime nextNavigation = DateTime.MinValue;
+        private string connection = "Conectando ao servidor…";
+        private bool connected;
+        private readonly Icon appIcon = CreatePrinterIcon();
         private string selectedName = "";
 
         internal StationForm(bool minimized) {
             minimizedOnStart = minimized;
-            Text = "Ultrabrasa Print";
+            Text = "Ultrabrasa Print 2.0";
+            Font = new Font("Segoe UI", 10F);
+            BackColor = Color.FromArgb(19,22,28);
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(520, 720);
-            MinimumSize = new Size(430, 490);
-            Icon = SystemIcons.Application;
-            var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(8), WrapContents = true };
-            var refresh = new Button { Text = "Atualizar", AutoSize = true };
-            top.Controls.Add(new Label { Text = "Impressora", AutoSize = true, Padding = new Padding(0,7,0,0) });
-            top.Controls.Add(printer); top.Controls.Add(refresh); top.Controls.Add(startup);
+            Size = new Size(680, 850);
+            MinimumSize = new Size(480, 610);
+            Icon = appIcon; tray.Icon = appIcon;
+            var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 94, Padding = new Padding(12,8,12,5), WrapContents = true, BackColor = Color.FromArgb(29,33,40), ForeColor = Color.WhiteSmoke };
+            var refresh = NativeButton("Atualizar");
+            var reconnect = NativeButton("Reconectar");
+            top.Controls.Add(new Label { Text = "Impressora Windows", AutoSize = true, Padding = new Padding(0,7,0,0), ForeColor = Color.WhiteSmoke });
+            top.Controls.Add(printer); top.Controls.Add(refresh); top.Controls.Add(reconnect);
+            startup.ForeColor = Color.WhiteSmoke; startup.Margin = new Padding(5,6,5,0); top.Controls.Add(startup);
+            reconnect.Click += (_, __) => { if (!ready || printing || navigating) return; nextNavigation = DateTime.MinValue; retryNavigation = true; TryReconnect(); };
             // Receipt rendering shares the window but sits behind the station UI.
             // It never loads remote pages, never has a JS bridge and never executes script.
             Controls.Add(receipt); Controls.Add(station); station.BringToFront();
@@ -80,6 +89,7 @@ namespace UltrabrasaPrint {
             var menu = new ContextMenuStrip();
             menu.Items.Add("Abrir central", null, (_, __) => RestoreWindow());
             menu.Items.Add("Atualizar impressoras", null, (_, __) => RefreshPrinters());
+            menu.Items.Add("Reconectar central", null, (_, __) => { if (ready && !printing && !navigating) { nextNavigation=DateTime.MinValue; retryNavigation=true; TryReconnect(); } });
             menu.Items.Add("Sair e parar impressão", null, (_, __) => {
                 if (printing) { MessageBox.Show("Aguarde o envio atual terminar.", Text); return; }
                 quitting = true; Close();
@@ -90,11 +100,28 @@ namespace UltrabrasaPrint {
             FormClosing += (_, e) => {
                 if (!quitting && e.CloseReason == CloseReason.UserClosing && ready) { e.Cancel = true; Hide(); }
             };
-            FormClosed += (_, __) => { heartbeat.Stop(); tray.Visible = false; tray.Dispose(); };
+            FormClosed += (_, __) => { heartbeat.Stop(); tray.Visible = false; tray.Dispose(); appIcon.Dispose(); };
             heartbeat.Tick += (_, __) => OnHeartbeat();
             Shown += async (_, __) => await InitializeAsync();
         }
 
+        private static Button NativeButton(string text) {
+            var button = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(50,55,65), ForeColor = Color.WhiteSmoke, Padding = new Padding(4,2,4,2) };
+            button.FlatAppearance.BorderColor = Color.FromArgb(90,96,108);
+            return button;
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr handle);
+        private static Icon CreatePrinterIcon() {
+            using (var bitmap = new Bitmap(64,64)) using (var g = Graphics.FromImage(bitmap)) {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(Color.Transparent);
+                using (var background = new SolidBrush(Color.FromArgb(224,99,32))) g.FillEllipse(background,2,2,60,60);
+                using (var paper = new SolidBrush(Color.White)) { g.FillRectangle(paper,20,11,24,16); g.FillRectangle(paper,14,25,36,21); g.FillRectangle(paper,20,40,24,13); }
+                using (var detail = new SolidBrush(Color.FromArgb(224,99,32))) { g.FillRectangle(detail,23,43,18,2); g.FillRectangle(detail,23,48,14,2); g.FillEllipse(detail,42,29,4,4); }
+                var handle = bitmap.GetHicon();
+                try { using (var icon = System.Drawing.Icon.FromHandle(handle)) return (Icon)icon.Clone(); } finally { DestroyIcon(handle); }
+            }
+        }
         private static bool IsStationUrl(string value) {
             return Uri.TryCreate(value, UriKind.Absolute, out var uri)
                 && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort
@@ -147,8 +174,9 @@ namespace UltrabrasaPrint {
         }
         private void UpdateStatus() {
             if (!ready) { status.Text = "Inicializando central…"; return; }
-            status.Text = printing ? "Enviando cupom ao Windows…" : PrinterReady() ? "Impressora selecionada · confira a fila na central" : "Selecione uma impressora disponível.";
-            tray.Text = PrinterReady() ? "Ultrabrasa Print · impressora selecionada" : "Ultrabrasa Print · impressora não selecionada";
+            var available = PrinterReady();
+            status.Text = connection + "  |  " + (printing ? "Enviando ao Windows…" : available ? "Impressora selecionada" : "Impressora indisponível");
+            tray.Text = connected ? "Ultrabrasa Print · página carregada" : "Ultrabrasa Print · reconectando";
         }
         private async Task InitializeAsync() {
             try {
@@ -162,15 +190,22 @@ namespace UltrabrasaPrint {
                 main.Settings.AreDefaultContextMenusEnabled = false;
                 main.Settings.IsPasswordAutosaveEnabled = false;
                 main.Settings.IsGeneralAutofillEnabled = false;
-                main.NavigationStarting += (_, e) => { if (!IsStationUrl(e.Uri)) e.Cancel = true; else navigating = true; };
+                main.NavigationStarting += (_, e) => { if (!IsStationUrl(e.Uri)) e.Cancel = true; else { navigating = true; connected = false; connection = "Conectando ao servidor…"; UpdateStatus(); } };
                 main.NewWindowRequested += (_, e) => e.Handled = true;
                 main.DownloadStarting += (_, e) => e.Cancel = true;
                 main.NavigationCompleted += (_, e) => {
                     navigating = false;
-                    retryNavigation = !e.IsSuccess;
-                    if (!e.IsSuccess) status.Text = "Sem conexão com a central. Reconectando…";
-                    else UpdateStatus();
+                    if (!e.IsSuccess || e.HttpStatusCode >= 400) {
+                        connected = false; retryNavigation = true; failures = Math.Min(failures+1,5);
+                        nextNavigation = DateTime.UtcNow.AddSeconds(Math.Min(60, 5 * Math.Pow(2,failures-1)));
+                        connection = e.HttpStatusCode >= 400 ? "Servidor HTTP " + e.HttpStatusCode + " · nova tentativa" : "Conexão da página interrompida · nova tentativa";
+                    } else {
+                        connected = true; retryNavigation = false; failures = 0;
+                        connection = "Página conectada";
+                    }
+                    UpdateStatus();
                 };
+                main.ProcessFailed += (_, e) => { connected=false; navigating=false; retryNavigation=true; connection="Página interrompida · recuperando"; nextNavigation=DateTime.UtcNow.AddSeconds(5); UpdateStatus(); };
                 main.WebMessageReceived += OnMessage;
                 await main.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript);
                 var render = receipt.CoreWebView2;
@@ -197,18 +232,20 @@ namespace UltrabrasaPrint {
             if (!ready || IsDisposed) return;
             ticks++;
             if (ticks % 3 == 0) RefreshPrinters();
-            if (retryNavigation && !navigating && !printing && ticks % 3 == 0) {
-                try { station.CoreWebView2.Navigate(StationUrl); } catch { }
-                return;
-            }
+            if (retryNavigation && !navigating && !printing && DateTime.UtcNow >= nextNavigation) { TryReconnect(); return; }
             if (IsStationUrl(station.CoreWebView2.Source)) {
                 // Native timer prompts the isolated worker even when the window is in the tray.
                 try { station.CoreWebView2.PostWebMessageAsJson("{\"event\":\"wake\"}"); } catch { }
             }
         }
+        private void TryReconnect() {
+            if (!ready || navigating || printing || IsDisposed) return;
+            nextNavigation=DateTime.UtcNow.AddSeconds(15);
+            try { station.CoreWebView2.Navigate(StationUrl); } catch { navigating=false; retryNavigation=true; connected=false; connection="Reconexão pendente · reabra se persistir"; UpdateStatus(); }
+        }
         private void Reply(string id, bool ok, bool available = false, string error = null) {
             if (IsDisposed || !IsStationUrl(station.CoreWebView2.Source)) return;
-            try { station.CoreWebView2.PostWebMessageAsJson(json.Serialize(new { id, ok, ready = available, error })); } catch { }
+            try { station.CoreWebView2.PostWebMessageAsJson(json.Serialize(new { id, ok, ready = available, printerAvailable = PrinterReady(), printing, error })); } catch { }
         }
         private async void OnMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e) {
             if (!IsStationUrl(e.Source) || !IsStationUrl(station.CoreWebView2.Source) || !ready) return;

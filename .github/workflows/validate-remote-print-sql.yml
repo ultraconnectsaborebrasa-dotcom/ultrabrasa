@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'drizzle/migrations/0233_remote_print_station.sql'
+      - 'drizzle/migrations/0243_print_station_heartbeat.sql'
       - 'src/test/remote-print-*.sql'
       - '.github/workflows/validate-remote-print-sql.yml'
 permissions:
@@ -28,4 +29,4 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          cat src/test/remote-print-fixture.sql drizzle/migrations/0233_remote_print_station.sql src/test/remote-print-assertions.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1
+          cat src/test/remote-print-fixture.sql drizzle/migrations/0233_remote_print_station.sql drizzle/migrations/0243_print_station_heartbeat.sql src/test/remote-print-assertions.sql src/test/remote-print-heartbeat.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1

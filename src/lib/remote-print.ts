@@ -21,10 +21,15 @@ export function isWindowsPrintTerminal(userAgent=typeof navigator==='undefined'?
  if(isNativePrintStation())return true;
  return /Windows NT/i.test(userAgent)&&/(?:Chrome|Edg)\//i.test(userAgent)&&!/Mobile|Electron|Android/i.test(userAgent);
 }
-async function rpc<T>(name:string,args:Record<string,unknown>={}):Promise<T>{
- const r=await supabase.rpc(name as never,args as never);
+async function rpc<T>(name:string,args:Record<string,unknown>={},timeout=0):Promise<T>{
+ const request=supabase.rpc(name as never,args as never);
+ const abort=new AbortController();
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ try{
+ const r=timeout?await Promise.race([typeof request.abortSignal==='function'?request.abortSignal(abort.signal):request,new Promise<never>((_,reject)=>{timer=setTimeout(()=>{abort.abort();reject(new Error('A central não respondeu a tempo.'));},timeout);})]):await request;
  if(r.error)throw new Error(r.error.message);
  return r.data as T;
+ }finally{if(timer!==undefined)clearTimeout(timer);}
 }
 export async function routeOrderPrint(orderId:string,target:CentralTarget,automatic:boolean):Promise<PrintDestination>{
  if(!clientSessions)return 'local';
@@ -33,7 +38,7 @@ export async function routeOrderPrint(orderId:string,target:CentralTarget,automa
  if(r?.mode!=='central'&&r?.mode!=='local')throw new Error('Não foi possível confirmar o destino da impressão');
  return r.mode;
 }
-export const readPrintStation=()=>rpc<CentralStatus>('pdv_print_station_status');
+export const readPrintStation=()=>rpc<CentralStatus>('pdv_print_station_status',{},15000);
 export async function pairPrintStation(){
  if(!isWindowsPrintTerminal())throw new Error('Abra o Ultrabrasa Print ou o Chrome/Edge configurado no notebook Windows.');
  if(isNativePrintStation()&&!await nativePrinterReady())throw new Error('Selecione uma impressora disponível no Ultrabrasa Print antes de ativar.');
@@ -48,7 +53,8 @@ export async function disablePrintStation(){
  await rpc('pdv_disable_print_station');setToken(null);
 }
 export const resolvePrintJob=(job:string,action:'retry'|'dismiss')=>rpc<void>('pdv_resolve_print',{_job:job,_action:action});
-export const claimCentralPrint=(token:string)=>rpc<{active:boolean;job?:CentralJob}>('pdv_claim_print',{_token:token});
-export const finishCentralPrint=(token:string,job:CentralJob,outcome:'submitted'|'needs_review')=>rpc('pdv_finish_print',{_token:token,_job:job.id,_lease:job.lease,_outcome:outcome});
+export const claimCentralPrint=(token:string)=>rpc<{active:boolean;job?:CentralJob}>('pdv_claim_print',{_token:token},15000);
+export const pingPrintStation=(token:string)=>rpc<boolean>('pdv_ping_print_station',{_token:token},12000);
+export const finishCentralPrint=(token:string,job:CentralJob,outcome:'submitted'|'needs_review')=>rpc('pdv_finish_print',{_token:token,_job:job.id,_lease:job.lease,_outcome:outcome},15000);
 export function forgetPrintStation(token:string){if(getPrintStationToken()===token)setToken(null);}
 
