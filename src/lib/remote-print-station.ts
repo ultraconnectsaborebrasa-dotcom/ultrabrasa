@@ -1,6 +1,7 @@
 import { startAdaptivePolling } from '@/lib/adaptive-polling';
 import { attachPrintClient, claimCentralPrint, finishCentralPrint, forgetPrintStation, getPrintStationToken, isWindowsPrintTerminal, PRINT_STATION_EVENT, type CentralJob } from '@/lib/remote-print';
 import { printCentralJob } from '@/services/thermalPrinter';
+import {bindNativeWake,isNativePrintStation,nativePrinterReady} from '@/lib/native-print';
 
 // Isolated runner: a job is claimed before entering the local print queue.
 // No replay of a timed-out print; server moves an expired claim to review.
@@ -32,6 +33,9 @@ export function startRemotePrintSession(canRun:boolean){
   polling=startAdaptivePolling(async()=>{
    const isCurrent=()=>!stopped&&epoch===generation&&getPrintStationToken()===token;
    if(!isCurrent())return true;
+   // A missing/paused Windows printer leaves pending jobs untouched.
+   if(isNativePrintStation()&&!await nativePrinterReady()) { delay=5000;return true; }
+   if(!isCurrent())return true;
    const result=await processCentralPrint(token,printCentralJob,isCurrent);
    if(result==='revoked'&&isCurrent()){forgetPrintStation(token);return true;}
    delay=result==='printed'?400:5000;
@@ -40,6 +44,7 @@ export function startRemotePrintSession(canRun:boolean){
  }
  const onStorage=()=>start();const wake=()=>polling?.wake();
  window.addEventListener(PRINT_STATION_EVENT,start);window.addEventListener('storage',onStorage);window.addEventListener('online',wake);
- document.addEventListener('visibilitychange',wake);start();
- return()=>{stopped=true;generation++;polling?.stop();detach();window.removeEventListener(PRINT_STATION_EVENT,start);window.removeEventListener('storage',onStorage);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);};
+ document.addEventListener('visibilitychange',wake);const detachNative=bindNativeWake(wake);start();
+ return()=>{stopped=true;generation++;polling?.stop();detachNative();detach();window.removeEventListener(PRINT_STATION_EVENT,start);window.removeEventListener('storage',onStorage);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);};
 }
+

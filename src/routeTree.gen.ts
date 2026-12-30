@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CardapioRouteImport } from './routes/cardapio'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarmitaDoDiaRouteImport } from './routes/marmita-do-dia'
+import { Route as PrintStationRouteImport } from './routes/print-station'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiPublicAndroidDeviceRouteImport } from './routes/api/public/android/device'
 import { Route as ApiPublicCatalogPhotoNameRouteImport } from './routes/api/public/catalog-photo.$name'
@@ -51,6 +52,11 @@ const LoginRoute = LoginRouteImport.update({
 const MarmitaDoDiaRoute = MarmitaDoDiaRouteImport.update({
   id: '/marmita-do-dia',
   path: '/marmita-do-dia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrintStationRoute = PrintStationRouteImport.update({
+  id: '/print-station',
+  path: '/print-station',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/cardapio': typeof CardapioRoute
   '/login': typeof LoginRoute
   '/marmita-do-dia': typeof MarmitaDoDiaRoute
+  '/print-station': typeof PrintStationRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/public/android/device': typeof ApiPublicAndroidDeviceRoute
   '/api/public/catalog-photo/$name': typeof ApiPublicCatalogPhotoNameRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/cardapio': typeof CardapioRoute
   '/login': typeof LoginRoute
   '/marmita-do-dia': typeof MarmitaDoDiaRoute
+  '/print-station': typeof PrintStationRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/public/android/device': typeof ApiPublicAndroidDeviceRoute
   '/api/public/catalog-photo/$name': typeof ApiPublicCatalogPhotoNameRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/cardapio': typeof CardapioRoute
   '/login': typeof LoginRoute
   '/marmita-do-dia': typeof MarmitaDoDiaRoute
+  '/print-station': typeof PrintStationRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/public/android/device': typeof ApiPublicAndroidDeviceRoute
   '/api/public/catalog-photo/$name': typeof ApiPublicCatalogPhotoNameRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/cardapio'
     | '/login'
     | '/marmita-do-dia'
+    | '/print-station'
     | '/reset-password'
     | '/api/public/android/device'
     | '/api/public/catalog-photo/$name'
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/cardapio'
     | '/login'
     | '/marmita-do-dia'
+    | '/print-station'
     | '/reset-password'
     | '/api/public/android/device'
     | '/api/public/catalog-photo/$name'
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/cardapio'
     | '/login'
     | '/marmita-do-dia'
+    | '/print-station'
     | '/reset-password'
     | '/api/public/android/device'
     | '/api/public/catalog-photo/$name'
@@ -195,6 +207,7 @@ export interface RootRouteChildren {
   CardapioRoute: typeof CardapioRoute
   LoginRoute: typeof LoginRoute
   MarmitaDoDiaRoute: typeof MarmitaDoDiaRoute
+  PrintStationRoute: typeof PrintStationRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiPublicAndroidDeviceRoute: typeof ApiPublicAndroidDeviceRoute
   ApiPublicCatalogPhotoNameRoute: typeof ApiPublicCatalogPhotoNameRoute
@@ -246,6 +259,13 @@ declare module '@tanstack/react-router' {
       path: '/marmita-do-dia'
       fullPath: '/marmita-do-dia'
       preLoaderRoute: typeof MarmitaDoDiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/print-station': {
+      id: '/print-station'
+      path: '/print-station'
+      fullPath: '/print-station'
+      preLoaderRoute: typeof PrintStationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -307,6 +327,7 @@ const rootRouteChildren: RootRouteChildren = {
   CardapioRoute: CardapioRoute,
   LoginRoute: LoginRoute,
   MarmitaDoDiaRoute: MarmitaDoDiaRoute,
+  PrintStationRoute: PrintStationRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiPublicAndroidDeviceRoute: ApiPublicAndroidDeviceRoute,
   ApiPublicCatalogPhotoNameRoute: ApiPublicCatalogPhotoNameRoute,

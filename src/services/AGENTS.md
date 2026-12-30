@@ -1,3 +1,5 @@
 - Thermal receipts use the shared browser driver-dialog adapter for every print target; printer names only select receipt formatting, since browsers cannot discover USB printers, choose physical destinations or confirm paper output.
 - Keep print jobs serialized through afterprint, preserve existing receipt widths and operational identities, and keep failures pending without changing sale/payment state.
 - When the optional central station is enabled, all authenticated order/individual delivery print calls route by server order ID to the durable station queue. Only the paired Windows Chrome/Edge terminal runs the existing browser adapter; never fall back locally after an ambiguous dispatch or automatically retry an uncertain paper output. Route sheets remain local.
+
+- The separate Ultrabrasa Print Windows host is allowed only on its dedicated /print-station route. It prints the existing receipt HTML through the selected Windows driver, not an external browser. Native failures never fall back to a browser dialog. Only the authorized queue worker can send jobs; unavailable printers leave unclaimed jobs pending, and ambiguous sends remain for review.
