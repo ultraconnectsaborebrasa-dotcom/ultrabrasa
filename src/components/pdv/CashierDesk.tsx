@@ -32,6 +32,7 @@ import { pendingPayment } from '@/lib/daily-inbox';
 import { ManualPaymentDialog } from './ManualPaymentDialog';
 import { InvoiceBadge } from './InvoiceToggle';
 import { BulkPayDialog } from './BulkPayDialog';
+import { isKitchenQueueOrder } from '@/lib/kitchen-queue';
 import { kitchenBulkDestination, runKitchenBulkAction } from '@/lib/kitchen-bulk';
 import { BulkDeliveryDeparture } from './BulkDeliveryDeparture';
 import { autoPrintAcceptedOrder, shouldAutoPrintSubmittedOrder } from '@/lib/kitchen-print';
@@ -58,7 +59,7 @@ import { OrderHistorySearch } from './OrderHistorySearch';
 
 type Product = {id:string;name:string;category:string;price:number;stock:number|null;active:boolean};
 type Item = {uid?:string;name:string;productId?:string;qty:number;price:number;note?:string};
-type Order = KitchenNumbered & {id:string;number:number;type:string;tableNumber?:number;customer:string;customerPhone?:string;invoice?:import('./InvoiceToggle').OrderInvoice|null;delivery?:import('@/lib/delivery').DeliveryInput;status:string;total:number;createdAt?:number;note?:string;items:Item[];paymentStatus?:string;paidByName?:string|null;hasPayment?:boolean;discount?:number;fee?:number;extraFee?:number;serviceAmount?:number;serviceFee?:boolean};
+type Order = KitchenNumbered & {id:string;number:number;type:string;tableNumber?:number;customer:string;customerPhone?:string;invoice?:import('./InvoiceToggle').OrderInvoice|null;delivery?:import('@/lib/delivery').DeliveryInput;status:string;kitchenQrReleased?:boolean|null;total:number;createdAt?:number;note?:string;items:Item[];paymentStatus?:string;paidByName?:string|null;hasPayment?:boolean;discount?:number;fee?:number;extraFee?:number;serviceAmount?:number;serviceFee?:boolean};
 type CashierData = {products:Product[];orders:Order[];paymentMethods:string[];deliveryFee?:number;serviceFeePct?:number;autoServiceOnTable?:boolean};
 type CartItem = {productId:string;qty:number;note:string};
 const empty:CashierData={products:[],orders:[],paymentMethods:[]};
@@ -172,9 +173,9 @@ export function CashierDesk({name,signOut}:{name:string;signOut:()=>Promise<void
  const cancelButton=(o:Order)=><CancelOrderButton orderId={o.id} number={o.number} hadPayment={o.hasPayment||o.paymentStatus==='pago'} onDone={()=>void refresh()} size="default"/>;
  const [stage,setStage]=useState<'aberta'|'cozinha'|'pronto'|'finalizados'>('cozinha');
  const activeStages=['aberta','cozinha','pronto'];
- const kitchenOrders=data.orders.filter(o=>activeStages.includes(o.status));
+ const kitchenOrders=data.orders.filter(isKitchenQueueOrder);
  const finalizedToday=data.orders.filter(o=>['entregue','retirado','pago'].includes(o.status));
- const stageOrders=(s:string)=>s==='finalizados'?finalizedToday:activeStages.includes(s)?data.orders.filter(o=>o.status===s):[];
+ const stageOrders=(s:string)=>s==='finalizados'?finalizedToday:activeStages.includes(s)?kitchenOrders.filter(o=>o.status===s):[];
  const stageList:[string,string,number][]=[['aberta','Novos',stageOrders('aberta').length],['cozinha','Cozinha',stageOrders('cozinha').length],['pronto','Prontos',stageOrders('pronto').length],['finalizados','Finalizados',finalizedToday.length]];
  const payable=data.orders.filter(pendingPayment);
  const pendingReceipts=usePendingOrderReceipts(payable.map(o=>o.id),tab==='payments');

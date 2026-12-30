@@ -22,6 +22,7 @@ import { DeliveryDeparture } from './DeliveryDeparture';
 import { CancelOrderButton } from './CancelOrderButton';
 import { ManualPaymentDialog } from './ManualPaymentDialog';
 import { refreshCloud } from '@/lib/pdv-cloud';
+import { isKitchenQueueOrder } from '@/lib/kitchen-queue';
 import { runKitchenBulkAction } from '@/lib/kitchen-bulk';
 import { BulkDeliveryDeparture } from './BulkDeliveryDeparture';
 import { EditOpenOrderDialog } from './EditOpenOrderDialog';
@@ -101,7 +102,7 @@ export function OrdersView({ admin = false }: { admin?: boolean }) {
 export function KitchenView() {
   useTick();
   const settings = useStore(s => s.settings);
-  const orders = useStore((s) => s.orders).filter((o) => o.status === "cozinha" || o.status === "pronto");
+  const orders = useStore((s) => s.orders).filter((o) => isKitchenQueueOrder(o) && (o.status === "cozinha" || o.status === "pronto"));
   const deliveryAddresses = useKitchenDeliveryAddresses(orders);
   const [bulkBusy, setBulkBusy] = useState(false);
   async function markAllReady() {

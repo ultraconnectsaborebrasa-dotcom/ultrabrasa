@@ -5,7 +5,7 @@ import type { KitchenNumbered } from './kitchen-number';
 
 export type OperatorProduct = { id: string; name: string; category: string; stock: number | null; price: number | null };
 export type OperatorItem = { productId: string; qty: number; note: string };
-export type OperatorOrder = KitchenNumbered & { id: string; number: number; type: string; tableNumber?: number; customer: string; customerPhone?: string | undefined; status: string; note: string; createdAt: number; own: boolean; total: number | null; items: { name: string; qty: number; price: number | null; note: string }[] };
+export type OperatorOrder = KitchenNumbered & { id: string; number: number; type: string; tableNumber?: number; customer: string; customerPhone?: string | undefined; status: string; kitchenQrReleased?: boolean | null; note: string; createdAt: number; own: boolean; total: number | null; items: { name: string; qty: number; price: number | null; note: string }[] };
 export type OperatorHistoryOrder = Omit<OperatorOrder, 'items' | 'total' | 'own'> & { paidAt?: number; items: { name: string; qty: number; note: string }[] };
 export type OperatorData = { products: OperatorProduct[]; orders: OperatorOrder[]; history?: OperatorHistoryOrder[]; ownSales: number; ownOrders: number; deliveryFee?: number };
 export const emptyOperator: OperatorData = { products: [], orders: [], ownSales: 0, ownOrders: 0 };
