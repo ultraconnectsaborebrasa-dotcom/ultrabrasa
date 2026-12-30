@@ -42,4 +42,17 @@ describe('modern thermal receipt presentation',()=>{
     expect(modernReceiptStyles(58)).toContain('20pt');
     expect(modernReceiptStyles(80)).toContain('23pt');
   });
+  it('imprime os dados do catálogo sem destaque de observação quando o cliente não escreveu nada',()=>{
+    const note='Catálogo digital — pedido C1838 · Pagamento na entrega (pendente): Crédito · Levar maquininha';
+    const clean={...order,note,items:order.items.map(item=>({...item,note:''}))};
+    const raw=formatReceipt(clean,0,42);
+    expect(raw).toContain('C1838');
+    expect(raw).toContain('Levar maquininha');
+    expect(raw).toContain('Credito');
+    expect(raw).not.toContain('ATENCAO: TEM OBSERVACAO');
+    expect(raw).not.toContain('OBS:');
+    const withNote=formatReceipt({...clean,note:note+' · Sem cebola'},0,42);
+    expect(withNote).toContain('ATENCAO: TEM OBSERVACAO');
+    expect(withNote).toContain('OBS: Sem cebola');
+  });
 });

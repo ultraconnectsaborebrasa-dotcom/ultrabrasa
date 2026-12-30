@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { normalizeDeliveryInput, validateDelivery, type DeliveryInput } from '@/lib/delivery';
 import { DeliveryFields } from './DeliveryFields';
+import { replaceCatalogObservation, splitCatalogOrderNote } from '@/lib/order-observation';
 import { OrderContactInfo } from './OrderContactInfo';
 import { flushCourierPush } from '@/lib/courier-push.functions';
 
@@ -54,7 +55,8 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
     price: item.price,
     note: item.note ?? '',
   })));
-  const [note, setNote] = useState(order.note ?? '');
+  const catalogNote = splitCatalogOrderNote(order.note);
+  const [note, setNote] = useState(catalogNote.observation);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const originalQuantity = useMemo(() => order.items.reduce<Record<string, number>>((result, item) => {
@@ -106,7 +108,7 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
         qty: item.qty,
         note: item.note.trim(),
       }));
-      const { data: saved, error } = await supabase.rpc('edit_pdv_paid_order', { order_id: order.id, input_items: payload, order_note: note.trim(), details: { customer: customer.trim(), customerPhone: phone, ...(order.type === 'Delivery' ? { delivery: { ...delivery, address: { ...delivery.address } } } : {}) } });
+      const { data: saved, error } = await supabase.rpc('edit_pdv_paid_order', { order_id: order.id, input_items: payload, order_note: replaceCatalogObservation(order.note, note), details: { customer: customer.trim(), customerPhone: phone, ...(order.type === 'Delivery' ? { delivery: { ...delivery, address: { ...delivery.address } } } : {}) } });
       if (error) throw new Error(error.message);
       const res = (saved ?? {}) as { balanceDue?: number; refundDue?: number };
       if (Number(res.balanceDue) > 0) toast.warning(`Comanda #${order.number} atualizada. Falta receber ${brl(Number(res.balanceDue))} — use “Receber pagamento”.`, { duration: 10000 });
@@ -176,6 +178,7 @@ export function EditOpenOrderDialog({ order, products, serviceFeePct, onClose, o
             </article>)}
             {!items.length && <p role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-warning">A comanda ficou sem itens. Adicione um produto ou cancele a edição; para excluir a comanda, use o botão de cancelamento do pedido.</p>}
           </div>
+          {catalogNote.metadata.length > 0 && <p className="break-words text-xs text-muted-foreground">{catalogNote.metadata.join(' · ')}</p>}
           <label className="block text-sm font-medium">Observações gerais<textarea aria-label="Observações gerais da comanda" className="field mt-1 min-h-20" maxLength={1000} placeholder="Informações para a cozinha e o atendimento" value={note} onChange={event => setNote(event.target.value)} /></label>
         </section>
       </div>

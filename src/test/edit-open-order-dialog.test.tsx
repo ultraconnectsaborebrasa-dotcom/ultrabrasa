@@ -57,4 +57,14 @@ describe('janela de edição da comanda', () => {
     expect(screen.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
     expect(rpcMock).not.toHaveBeenCalled();
   });
+  it('separa os dados automáticos do catálogo ao editar e preserva o pagamento no registro', async () => {
+    const catalog = 'Catálogo digital — pedido C1838 · Pagamento na entrega (pendente): Crédito · Levar maquininha';
+    render(<QueryClientProvider client={new QueryClient()}><EditOpenOrderDialog order={{...order,note:catalog}} products={products} serviceFeePct={0} onClose={vi.fn()} onSaved={vi.fn()}/></QueryClientProvider>);
+    const textarea = screen.getByRole('textbox', { name: 'Observações gerais da comanda' });
+    expect(textarea).toHaveValue('');
+    expect(screen.getByText(catalog)).toBeVisible();
+    fireEvent.change(textarea, {target:{value:'Sem cebola'}});
+    fireEvent.click(screen.getByRole('button',{name:'Salvar alterações'}));
+    await waitFor(()=>expect(rpcMock).toHaveBeenCalledWith('edit_pdv_paid_order',expect.objectContaining({order_note:catalog+' · Sem cebola'})));
+  });
 });

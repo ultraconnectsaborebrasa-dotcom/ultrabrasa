@@ -43,4 +43,18 @@ describe('janela de edição antes da cozinha', () => {
       },
     });
   });
+  it('separa as observações de um pedido do catálogo antes de enviar à cozinha', async () => {
+    const note='Catálogo digital — pedido C1838 · Pagamento na entrega (pendente): Crédito · Levar maquininha';
+    const onSaved=vi.fn();
+    render(<EditWhatsAppRequest id="catalog-1" request={{...request,payment:'Crédito',note}} whatsappName="Flávia Silva" onSaved={onSaved}/>);
+    fireEvent.click(screen.getByRole('button',{name:'Editar'}));
+    const field = await screen.findByLabelText('Observação', {exact:true});
+    expect(field).toHaveValue('');
+    expect(screen.getByText(note)).toBeVisible();
+    fireEvent.change(field,{target:{value:'Sem cebola'}});
+    fireEvent.click(screen.getByRole('button',{name:'Salvar alterações'}));
+    await waitFor(()=>expect(onSaved).toHaveBeenCalledOnce());
+    const save = vi.mocked(supabase.rpc).mock.calls.find(call => call[0] === 'wa_edit_request');
+    expect(save?.[1]).toMatchObject({_id:'catalog-1',_patch:{note:note+' · Sem cebola',payment:'Crédito'}});
+  });
 });

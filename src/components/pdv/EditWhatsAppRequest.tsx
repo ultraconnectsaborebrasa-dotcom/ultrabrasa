@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { requestPaymentMethod } from '@/lib/whatsapp-payment';
 import { customerNameWithProfile } from '@/lib/whatsapp-business';
 import { addProductToRequestItems, type EditableProduct, type EditableRequestItem } from '@/lib/whatsapp-request-editor';
+import { replaceCatalogObservation, splitCatalogOrderNote } from '@/lib/order-observation';
 import { brl } from '@/lib/pdv-store';
 
 type Req = { customer?: string; payment?: string; note?: string; type?: string; items?: EditableRequestItem[]; summary?: EditableRequestItem[]; delivery?: { address?: { street?: string; number?: string; neighborhood?: string; reference?: string } } };
@@ -17,7 +18,8 @@ export function EditWhatsAppRequest({ id, request, whatsappName, onSaved }: { id
   const [busy, setBusy] = useState(false);
   const [customer, setCustomer] = useState(() => customerNameWithProfile(r.customer ?? '', whatsappName));
   const [payment, setPayment] = useState(() => requestPaymentMethod(r));
-  const [note, setNote] = useState(r.note ?? '');
+  const catalogNote = splitCatalogOrderNote(r.note);
+  const [note, setNote] = useState(catalogNote.observation);
   const a = r.delivery?.address ?? {};
   const [addr, setAddr] = useState({ street: a.street ?? '', number: a.number ?? '', neighborhood: a.neighborhood ?? '', reference: a.reference ?? '' });
   const [items, setItems] = useState<EditableRequestItem[]>((r.items ?? []).map(i => {
@@ -65,7 +67,7 @@ export function EditWhatsAppRequest({ id, request, whatsappName, onSaved }: { id
   async function save() {
     setBusy(true);
     try {
-      const { error } = await supabase.rpc('wa_edit_request', { _id: id, _patch: { customer, payment, note, address: addr, items: items.map(i => ({ productId: i.productId, qty: i.qty, note: i.note ?? '' })) } });
+      const { error } = await supabase.rpc('wa_edit_request', { _id: id, _patch: { customer, payment, note: catalogNote.metadata.length ? replaceCatalogObservation(r.note, note) : note, address: addr, items: items.map(i => ({ productId: i.productId, qty: i.qty, note: i.note ?? '' })) } });
       if (error) throw new Error(error.message);
       toast.success('Pedido atualizado'); setOpen(false); onSaved();
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Falha ao salvar'); } finally { setBusy(false); }
@@ -110,6 +112,7 @@ export function EditWhatsAppRequest({ id, request, whatsappName, onSaved }: { id
           </div>;
         })}</div>
         <div className="flex justify-between border-t pt-3 font-bold"><span>Total com os preços atuais</span><span>{brl(total)}</span></div>
+        {catalogNote.metadata.length > 0 && <p className="break-words text-xs text-muted-foreground">{catalogNote.metadata.join(' · ')}</p>}
         <label className="block">Observação<textarea className="field mt-1 w-full" value={note} onChange={e => setNote(e.target.value)} /></label>
         <p className="text-xs text-muted-foreground">Ao salvar, o total e os preços são recalculados no servidor. O pedido só vai à cozinha depois do aceite.</p>
       </div>

@@ -57,4 +57,15 @@ describe('avisos visíveis da comanda', () => {
     expect(screen.queryByText(/Origem:/)).toBeNull();
     expect(screen.queryByText(/Levar maquininha/i)).toBeNull();
   });
+  it('mostra os metadados do catálogo de forma discreta, sem alerta de observação', () => {
+    render(<OrderAttentionBadges note="Catálogo digital — pedido C1838 · Pagamento na entrega (pendente): Crédito · Levar maquininha" items={[]}/>);
+    expect(screen.getByText(/Catálogo digital — pedido C1838/)).toHaveClass('text-muted-foreground');
+    expect(screen.queryByText('Tem observação')).toBeNull();
+  });
+  it('destaca somente o que o cliente escreveu após os metadados', () => {
+    render(<OrderAttentionBadges note="Catálogo digital — pedido C1838 · Pagamento na entrega (pendente): Crédito · Levar maquininha · Sem cebola" items={[]}/>);
+    expect(screen.getByText('Tem observação')).toBeVisible();
+    expect(screen.getByText('Sem cebola')).toBeVisible();
+    expect(screen.getByText(/Catálogo digital — pedido C1838/)).toHaveClass('text-muted-foreground');
+  });
 });
