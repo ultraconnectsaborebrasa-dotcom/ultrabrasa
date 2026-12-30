@@ -17,10 +17,10 @@ export function WhatsAppMedia({ id, kind }: { id: string; kind: WhatsAppMediaKin
   const [autoPlay, setAutoPlay] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
   const life=useRef<{release?:()=>void;loading:boolean}|null>(null);
-  useEffect(()=>{const current:{release?:()=>void;loading:boolean}={loading:false};life.current=current;setState('idle');setError('');const lease=whatsappMediaCache.acquire(id);setUrl(lease?.url??null);current.release=lease?.release;return()=>{if(life.current===current)life.current=null;current.release?.();};},[id]);
+  useEffect(()=>{const current:{release?:()=>void;loading:boolean}={loading:false};life.current=current;setState('idle');setError('');const lease=whatsappMediaCache.acquire(id);setUrl(lease?.url??null);if(lease)current.release=lease.release;return()=>{if(life.current===current)life.current=null;current.release?.();};},[id]);
 
   const load = useCallback(async () => {
-    const current=life.current;if(!current||current.loading)return;
+    const current=life.current;if(!current||current.loading||current.release)return;
     current.loading=true;const epoch=whatsappMediaCache.epoch();setState('loading');
     try {
       const file = await download({ data: { id } });
