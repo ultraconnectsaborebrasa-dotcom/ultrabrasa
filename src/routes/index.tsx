@@ -1,15 +1,11 @@
 import { useDistrictSync } from '@/lib/delivery-district-cloud';
-import { MetaPerformancePanel } from '@/components/pdv/MetaPerformancePanel';
-import { SystemHealthPanel } from '@/components/pdv/SystemHealthPanel';
 import { CashierSessionsPanel } from '@/components/pdv/CashierSessionsPanel';
-import { FiscalIssuancePanel } from '@/components/pdv/FiscalIssuancePanel';
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Armchair, Bell, BellOff, ShoppingCart, ClipboardList, ChefHat, Package, Wallet, Settings, History, ShieldCheck, LogOut, Wifi, WifiOff, LoaderCircle, Users, MessageCircle, BookOpen, FileText, Activity } from "lucide-react";
 import { getState, updateDraft, useStore, useSaving } from "@/lib/pdv-store";
 import { CashierCurrentShift, CashierDailySummary } from "@/components/pdv/CashierDailySummary";
 import { AccountGate, AdminTeam } from "@/components/pdv/AccountGate";
-import { SalesHistory } from "@/components/pdv/SalesHistory";
 import { Button } from "@/components/ui/button";
 import { WindowMode } from "@/components/pdv/WindowMode";
 import { useSyncStatus, useOrderAlerts, toggleOrderAlerts } from "@/lib/pdv-cloud";
@@ -20,8 +16,6 @@ import { Brand } from "@/components/pdv/Brand";
 import { TablesView } from "@/components/pdv/TablesView";
 import { OrderHistorySearch } from "@/components/pdv/OrderHistorySearch";
 import { DeliveryBoard } from "@/components/pdv/DeliveryBoard";
-import { CustomersView } from "@/components/pdv/CustomersView";
-import { CatalogAdmin } from "@/components/pdv/CatalogAdmin";
 import { WhatsAppView } from "@/components/pdv/WhatsAppView";
 import { NewOrderAlerts } from "@/components/pdv/NewOrderAlerts";
 import { WhatsAppNotifications } from '@/components/pdv/WhatsAppNotifications';
@@ -33,6 +27,13 @@ import { autoPrintAcceptedOrder } from '@/lib/kitchen-print';
 import type { WhatsAppManualOrder } from '@/lib/whatsapp-manual-order';
 import { WhatsAppOrderConversation } from '@/components/pdv/WhatsAppOrderConversation';
 import { registerWhatsAppOpener } from '@/lib/whatsapp-open';
+
+const MetaPerformancePanel = lazy(() => import('@/components/pdv/MetaPerformancePanel').then(m => ({default:m.MetaPerformancePanel})));
+const SystemHealthPanel = lazy(() => import('@/components/pdv/SystemHealthPanel').then(m => ({default:m.SystemHealthPanel})));
+const FiscalIssuancePanel = lazy(() => import('@/components/pdv/FiscalIssuancePanel').then(m => ({default:m.FiscalIssuancePanel})));
+const SalesHistory = lazy(() => import('@/components/pdv/SalesHistory').then(m => ({default:m.SalesHistory})));
+const CustomersView = lazy(() => import('@/components/pdv/CustomersView').then(m => ({default:m.CustomersView})));
+const CatalogAdmin = lazy(() => import('@/components/pdv/CatalogAdmin').then(m => ({default:m.CatalogAdmin})));
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { deliverySearch?: string } =>
@@ -108,9 +109,15 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
   const orders = useStore((s) => s.orders);
   const products = useStore((s) => s.products);
   const cashOpen = useStore((s) => s.cash.open);
-  const open = orders.filter((o) => ["aberta", "cozinha", "pronto"].includes(o.status) && o.paymentStatus !== "pago");
-  const kitchen = orders.filter((o) => o.status === "cozinha").length;
-  const low = products.filter((p) => p.stock !== null && p.stock <= p.minStock).length;
+  const {open,kitchen} = useMemo(() => {
+    let open=0,kitchen=0;
+    for(const o of orders){
+      if(o.status==="cozinha")kitchen++;
+      if(["aberta","cozinha","pronto"].includes(o.status)&&o.paymentStatus!=="pago")open++;
+    }
+    return {open,kitchen};
+  },[orders]);
+  const low = useMemo(() => products.filter((p) => p.stock !== null && p.stock <= p.minStock).length,[products]);
 
   return (
     <div data-animations={animations ? 'on' : 'off'} className={tab==='rotas' ? 'flex min-h-dvh flex-col' : 'flex h-dvh flex-col overflow-hidden'}>
@@ -121,7 +128,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
         </div>
         <nav aria-label="Áreas do PDV" className="order-3 flex w-full gap-1 overflow-x-auto rounded-lg bg-background p-1 xl:order-none xl:w-auto">
           {tabs.map((t) => {
-            const badge = t.id === "whatsapp" ? whatsappUnread+whatsappPending : t.id === "comandas" ? open.length : t.id === "cozinha" ? kitchen : t.id === "produtos" ? low : 0;
+            const badge = t.id === "whatsapp" ? whatsappUnread+whatsappPending : t.id === "comandas" ? open : t.id === "cozinha" ? kitchen : t.id === "produtos" ? low : 0;
             return (
               <Button variant="ghost" key={t.id} onClick={() => setTab(t.id)} aria-pressed={tab===t.id} title={t.label}
                 className={`relative shrink-0 gap-1.5 px-3 text-xs font-semibold sm:text-sm ${tab === t.id ? "bg-elevated text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
@@ -149,8 +156,10 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
         {admin&&<WhatsAppNotifications onOpen={phone=>{setWhatsAppPhone(phone);setTab('whatsapp');}} onAccept={acceptWhatsAppOrder} productName={id=>products.find(p=>p.id===id)?.name??'item'}/>}
       </div>
       <main key={tab} className={tab==='rotas' ? 'min-w-0 flex-1 px-3 pt-3 sm:px-4 sm:pt-4' : 'pdv-view-enter min-h-0 flex-1 overflow-y-auto p-3 sm:p-4'}>
+        <Suspense fallback={<div role="status" className="flex items-center justify-center gap-2 p-6"><LoaderCircle className="animate-spin" size={18}/>Carregando painel…</div>}>
         {tab === "rotas" ? <DeliveryBoard admin={admin}/> : tab === "pdv" ? <div className={manualOrderPhone?'grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]':''}><SellView admin={admin} onDelivery={()=>setTab('rotas')}/>{manualOrderPhone&&<WhatsAppOrderConversation phone={manualOrderPhone} onBack={()=>setTab('whatsapp')} onClose={()=>setManualOrderPhone(null)}/>}</div> : tab === "mesas" ? <TablesView goSell={()=>setTab('pdv')}/> : tab === "comandas" ? <OrdersView admin={admin} /> : tab === "cozinha" ? <KitchenView />
           : tab === "whatsapp" && admin ? <WhatsAppView openPhone={whatsappPhone} onBuildOrder={buildWhatsAppOrder}/> : tab === "cardapio" && admin ? <CatalogAdmin/> : tab === "clientes" && admin ? <CustomersView/> : tab === "fiscal" && admin ? <FiscalIssuancePanel/> : tab === "historico" ? <SalesHistory/> : tab === "desempenho" ? (admin ? <MetaPerformancePanel/> : null) : tab === "saude" ? (admin ? <SystemHealthPanel/> : null) : tab === "admin" && admin ? <AdminTeam/> : tab === "produtos" && admin ? <ProductsView /> : tab === "caixa" ? <><CashView />{admin && <CashierSessionsPanel />}</> : admin ? <SettingsView goAdmin={() => setTab('admin')}/> : null}
+        </Suspense>
       </main>
       {saving && <div role="status" className="fixed inset-0 z-50 flex items-center justify-center gap-3 bg-background/70 text-foreground"><LoaderCircle className="animate-spin"/>Salvando…</div>}
     </div>

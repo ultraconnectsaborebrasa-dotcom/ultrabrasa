@@ -236,7 +236,7 @@ function MenuImage({ src, alt, className, eager = false }: { src: string | null 
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
   if (!src || failed) return <div className={`${className} menu-image-fallback`} role="img" aria-label={`${alt}: imagem indisponível`}><Flame className="h-14 w-14 text-primary/60" /></div>;
-  return <img src={src} alt={alt} width={700} height={700} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'auto'} onError={() => setFailed(true)} className={className} />;
+  return <img src={src} alt={alt} width={700} height={700} loading={eager ? 'eager' : 'lazy'} decoding={eager ? 'auto' : 'async'} fetchPriority={eager ? 'high' : 'auto'} onError={() => setFailed(true)} className={className} />;
 }
 
 function MenuStep({ number, icon, title, text }: { number: string; icon: ReactNode; title: string; text: string }) {

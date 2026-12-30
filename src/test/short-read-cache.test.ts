@@ -19,3 +19,31 @@ describe('public catalog short read cache',()=>{
   expect(await read()).toBe('fresh');
  });
 });
+
+import {createPublicCatalogPeerRead} from '../lib/public-catalog-peer';
+describe('public catalog peer reads',()=>{
+ const catalog={stockExhausted:false,products:[],settings:null,dailyOffer:null};
+ it('uses a fresh peer result without waiting, and expires it without rebroadcasting',async()=>{
+  let now=1000;
+  let onMessage: ((event:MessageEvent)=>void)|undefined;
+  const peer={postMessage:vi.fn(),addEventListener:(_type:string,fn:unknown)=>{onMessage=fn as typeof onMessage;}};
+  const load=vi.fn().mockResolvedValue(catalog);
+  const read=createPublicCatalogPeerRead(load,()=>peer,()=>now);
+  await read();
+  onMessage?.({data:{started:1000,catalog:{...catalog,stockExhausted:true}}} as MessageEvent);
+  now=1500;
+  expect((await read()).stockExhausted).toBe(true);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(peer.postMessage).toHaveBeenCalledTimes(1);
+  now=2000;
+  expect((await read()).stockExhausted).toBe(false);
+  expect(load).toHaveBeenCalledTimes(2);
+ });
+ it('continues with original reads when the browser channel is unavailable',async()=>{
+  const load=vi.fn().mockResolvedValue(catalog);
+  const read=createPublicCatalogPeerRead(load,()=>{throw Error('unavailable');});
+  expect(await read()).toEqual(catalog);
+  expect(await read()).toEqual(catalog);
+  expect(load).toHaveBeenCalledTimes(2);
+ });
+});

@@ -112,6 +112,21 @@ describe('PDV lightweight refresh', () => {
     expect(mocks.selects).toEqual(['revision','revision']);
     stop();
   });
+  it('ignores stale and repeated partial realtime revisions without querying',async()=>{
+    const {stop,snapshot}=await start();
+    mocks.read.mockResolvedValue({data:{revision:10},error:null});
+    mocks.subscribed?.('SUBSCRIBED');await vi.advanceTimersByTimeAsync(0);
+    mocks.selects=[];
+    mocks.event?.({new:{revision:9}});
+    mocks.event?.({new:{revision:10}});
+    mocks.event?.({new:{...snapshot,revision:11}});
+    mocks.event?.({new:{revision:11}});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.selects).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(mocks.selects).toEqual(['revision']);
+    stop();
+  });
   it('reconciles incomplete realtime payloads without waiting for the timer',async()=>{
     const {stop,snapshot}=await start();
     mocks.read.mockImplementation(async(columns:string)=>({data:columns==='revision'?{revision:11}:{...snapshot,data:{...snapshot.data,nextNumber:12346},revision:11},error:null}));
