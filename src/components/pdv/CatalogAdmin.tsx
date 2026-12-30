@@ -149,5 +149,5 @@ function AdminPhoto({ url, published, alt }: { url: string; published: boolean; 
     return () => { active = false; };
   }, [privateName]);
   const src = privateName ? signed : url;
-  return src ? <img src={src} alt={alt} className="h-full w-full object-cover" loading="lazy" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Foto oculta</div>;
+  return src ? <img src={src} alt={alt} className="h-full w-full object-cover" loading="lazy" decoding="async" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Foto oculta</div>;
 }
