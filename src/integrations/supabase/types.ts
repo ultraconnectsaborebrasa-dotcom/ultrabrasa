@@ -2399,6 +2399,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      archive_unlinked_receipt: { Args: { _id: string }; Returns: undefined }
       assert_courier_marmita_stock: {
         Args: {
           p_courier_id: string
@@ -2685,6 +2686,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      pdv_order_has_confirmed_pix: { Args: { _order: Json }; Returns: boolean }
+      pdv_receipt_paid_pix_order: {
+        Args: {
+          _order_id: string
+          _phone: string
+          _received: string
+          _request_id: string
+          _snapshot: Json
+        }
+        Returns: string
+      }
       pdv_search_text: { Args: { value: string }; Returns: string }
       prepare_fiscal_composed_order: {
         Args: {
@@ -2802,6 +2814,7 @@ export type Database = {
         Args: { p_delivery_id: string; p_expected_courier_id: string }
         Returns: undefined
       }
+      reopen_archived_receipt: { Args: { _id: string }; Returns: undefined }
       reorder_courier_deliveries: {
         Args: {
           p_courier_id: string
