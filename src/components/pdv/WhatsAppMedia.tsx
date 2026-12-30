@@ -28,7 +28,7 @@ export function WhatsAppMedia({ id, kind }: { id: string; kind: WhatsAppMediaKin
       if (!file.ok) { setError(file.error); setState('error'); return; }
       const lease=whatsappMediaCache.store(id,base64ToBlob(file.data,file.mime),epoch);
       if(!lease)return;
-      current.release?.();current.release=lease.release;setUrl(lease.url);
+      (current as { release?: () => void }).release?.();current.release=lease.release;setUrl(lease.url);
       setState('idle');
     } catch {
       if(life.current===current){setError('Não foi possível abrir o arquivo.');setState('error');}
