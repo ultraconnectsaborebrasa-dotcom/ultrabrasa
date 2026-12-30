@@ -70,7 +70,7 @@ export function watchCloud(){
       const decoded=decodePdvSyncResponse(getState(),base,probe.data.revision,wire);
       if(decoded&&decoded.revision>revision){
        receive({data:decoded.state,revision:decoded.revision},decoded);
-       if(base&&typeof wire==='object'&&wire!==null&&'kind' in wire&&wire.kind==='delta')syncMetrics.delta++;else syncMetrics.full++;
+       if(base&&typeof wire==='object'&&wire!==null&&'kind' in wire&&wire['kind']==='delta')syncMetrics.delta++;else syncMetrics.full++;
        setStatus(realtime?'live':'connecting');return true;
       }
      }
