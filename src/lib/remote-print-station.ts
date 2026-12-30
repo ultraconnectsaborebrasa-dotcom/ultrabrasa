@@ -1,5 +1,5 @@
 import { startAdaptivePolling } from '@/lib/adaptive-polling';
-import { attachPrintClient, claimCentralPrint, finishCentralPrint, forgetPrintStation, getPrintStationToken, isWindowsPrintTerminal, PRINT_STATION_EVENT, type CentralJob } from '@/lib/remote-print';
+import { attachPrintClient, claimCentralPrint, finishCentralPrint, forgetPrintStation, getPrintStationToken, pingPrintStation, isWindowsPrintTerminal, PRINT_STATION_EVENT, type CentralJob } from '@/lib/remote-print';
 import { printCentralJob } from '@/services/thermalPrinter';
 import {bindNativeWake,isNativePrintStation,nativePrinterReady} from '@/lib/native-print';
 
@@ -22,29 +22,40 @@ export function startRemotePrintSession(canRun:boolean){
  const detach=attachPrintClient();
  if(!canRun||!isWindowsPrintTerminal())return detach;
  let polling:ReturnType<typeof startAdaptivePolling>|undefined;
+ let heartbeat:ReturnType<typeof startAdaptivePolling>|undefined;
+ let lastContact=0;
  let currentToken:string|null=null, generation=0, stopped=false;
  function start(){
   if(stopped)return;
   const token=getPrintStationToken();
   if(token===currentToken&&polling)return;
-  polling?.stop();polling=undefined;currentToken=token;const epoch=++generation;
+  polling?.stop();heartbeat?.stop();polling=undefined;heartbeat=undefined;lastContact=0;currentToken=token;const epoch=++generation;
   if(!token)return;
+  const isCurrent=()=>!stopped&&epoch===generation&&getPrintStationToken()===token;
+  // Native heartbeat is independent of printer readiness and long physical sends.
+  // It only runs when the normal queue has not recently answered.
+  if(isNativePrintStation())heartbeat=startAdaptivePolling(async()=>{
+   if(!isCurrent()||Date.now()-lastContact<12000)return true;
+   const active=await pingPrintStation(token);
+   if(isCurrent()){if(!active)forgetPrintStation(token);else lastContact=Date.now();}
+   return true;
+  },()=>15000,{online:()=>navigator.onLine,retryMs:5000,maxRetryMs:15000});
   let delay=5000;
   polling=startAdaptivePolling(async()=>{
-   const isCurrent=()=>!stopped&&epoch===generation&&getPrintStationToken()===token;
    if(!isCurrent())return true;
    // A missing/paused Windows printer leaves pending jobs untouched.
    if(isNativePrintStation()&&!await nativePrinterReady()) { delay=5000;return true; }
    if(!isCurrent())return true;
    const result=await processCentralPrint(token,printCentralJob,isCurrent);
+   if(isCurrent())lastContact=Date.now();
    if(result==='revoked'&&isCurrent()){forgetPrintStation(token);return true;}
    delay=result==='printed'?400:5000;
    return true;
   },()=>delay,{online:()=>navigator.onLine,retryMs:5000,maxRetryMs:30000});
  }
- const onStorage=()=>start();const wake=()=>polling?.wake();
- window.addEventListener(PRINT_STATION_EVENT,start);window.addEventListener('storage',onStorage);window.addEventListener('online',wake);
+ const onStorage=()=>start();const wake=()=>polling?.wake();const online=()=>{polling?.wake();heartbeat?.wake();};
+ window.addEventListener(PRINT_STATION_EVENT,start);window.addEventListener('storage',onStorage);window.addEventListener('online',online);
  document.addEventListener('visibilitychange',wake);const detachNative=bindNativeWake(wake);start();
- return()=>{stopped=true;generation++;polling?.stop();detachNative();detach();window.removeEventListener(PRINT_STATION_EVENT,start);window.removeEventListener('storage',onStorage);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);};
+ return()=>{stopped=true;generation++;polling?.stop();heartbeat?.stop();detachNative();detach();window.removeEventListener(PRINT_STATION_EVENT,start);window.removeEventListener('storage',onStorage);window.removeEventListener('online',online);document.removeEventListener('visibilitychange',wake);};
 }
 
