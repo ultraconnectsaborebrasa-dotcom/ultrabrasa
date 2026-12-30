@@ -183,7 +183,8 @@ describe('PDV lightweight refresh', () => {
     expect(mocks.rpc.mock.calls[0]?.[1]).toEqual({p_base_revision:0,p_inventory:[]});
     expect(mocks.rpc.mock.calls[1]?.[1]).toEqual({p_base_revision:11,p_inventory:[['one',hash]]});
     expect(mocks.selects).toEqual(['revision','revision']);
-    expect((await import('@/lib/pdv-cloud')).getPdvSyncMetrics()).toMatchObject({full:1,delta:1,fallback:0});
+    const metrics=(await import('@/lib/pdv-cloud')).getPdvSyncMetrics();
+    expect(metrics).toMatchObject({full:1,delta:1,fallback:0,lastFullMs:expect.any(Number),lastDeltaMs:expect.any(Number),lastFullChars:expect.any(Number),lastDeltaChars:expect.any(Number)});
     expect(store.getState().orders).toEqual([b]);expect(store.getState().nextNumber).toBe(55);expect(store.getState().draft.customer).toBe('Rascunho');
     stop();
   });
