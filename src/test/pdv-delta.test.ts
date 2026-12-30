@@ -72,7 +72,7 @@ describe('incremental transport under repeated large histories',()=>{
   let version=1;
   for(let i=0;i<30;i++){
    const index=(i*67)%orders.length;
-   const replacement={...expected.orders[index],status:'pronto' as const,note:'synthetic '+i};
+   const replacement={...expected.orders[index]!,status:'pronto' as const,note:'synthetic '+i};
    const nextOrders=expected.orders.map((o,j)=>j===index?replacement:o);
    const payload={baseRevision:version,revision:version+1,orderIds:nextOrders.map(o=>o.id),removedIds:[],upserts:[replacement],shared:{...shared,nextNumber:version+1}};
    const result=applyPdvDelta(state,version,payload);
