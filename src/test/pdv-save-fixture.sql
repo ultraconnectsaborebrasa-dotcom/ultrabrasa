@@ -28,7 +28,7 @@ SELECT display_name INTO actor_name FROM public.profiles WHERE id=auth.uid();
 SELECT jsonb_set(payload,'{orders}',coalesce(jsonb_agg(CASE WHEN NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(current_row.data->'orders','[]')) prev WHERE prev->>'id'=o->>'id') THEN o||jsonb_build_object('sellerId',auth.uid(),'sellerName',actor_name) ELSE o END),'[]'::jsonb)) INTO payload FROM jsonb_array_elements(payload->'orders') o;
 INSERT INTO public.pdv_state(id,data,revision) VALUES(1,payload,1) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data,revision=pdv_state.revision+1,updated_at=now() RETURNING * INTO result;
 RETURN result;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION public.save_pdv_state(jsonb,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.save_pdv_state(jsonb,integer) TO authenticated,service_role;
