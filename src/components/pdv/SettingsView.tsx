@@ -14,12 +14,12 @@ const groups = [
   { id: 'appearance', label: 'Aparência', icon: Palette }, { id: 'connections', label: 'Conexões e acesso', icon: Link2 },
 ] as const;
 
-export function SettingsView({ goAdmin }: { goAdmin: () => void }) {
+export function SettingsView({ goAdmin, initialGroup = 'store' }: { goAdmin: () => void; initialGroup?: (typeof groups)[number]['id'] }) {
   const saved = useStore(s => s.settings);
   const saving = useSaving();
   const sync = useSyncStatus();
   const [draft, setDraft] = useState<Settings>(() => structuredClone(saved));
-  const [group, setGroup] = useState<string>('store');
+  const [group, setGroup] = useState<string>(initialGroup);
   const [error, setError] = useState('');
   const [reset, setReset] = useState(false);
   const [confirmation, setConfirmation] = useState('');
