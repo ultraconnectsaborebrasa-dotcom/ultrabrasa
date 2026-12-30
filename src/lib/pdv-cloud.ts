@@ -11,6 +11,9 @@ import { decodePdvSyncResponse, type PdvDeltaBaseline } from './pdv-delta';
 import { pdvDeltaEnabled } from './pdv-delta-preference';
 export { useOrderAlerts, toggleOrderAlerts } from './order-alerts';
 let revision=0;
+// Local to this terminal; counters never generate network requests.
+const syncMetrics={full:0,delta:0,fallback:0};
+export function getPdvSyncMetrics(){return {...syncMetrics};}
 // Invalidates any in-flight experimental read when the authoritative state or session changes.
 let deltaGeneration=0;
 export function invalidatePdvDelta(){deltaGeneration++;}
@@ -36,10 +39,16 @@ export function watchCloud(){
   replaceState(merged);
   if(printerPreferences.autoPrintEnabled)incoming.forEach(o=>{void printOrder(o,merged.settings.serviceFeePct,{target:'kitchen'}).catch((error:unknown)=>{const detail=error instanceof Error?error.message:'verifique a conexão e a impressora selecionada';toast.error(`Comanda #${o.number} recebida, mas não foi possível imprimir: ${detail}`);});});
  }
+ async function timedRead<T>(read:(signal:AbortSignal)=>PromiseLike<T>,ms:number):Promise<T>{
+  const abort=new AbortController();inFlightAbort=abort;
+  const timer=setTimeout(()=>abort.abort(),ms);
+  try{return await read(abort.signal);}
+  finally{clearTimeout(timer);if(inFlightAbort===abort)inFlightAbort=null;}
+ }
  async function refresh():Promise<boolean>{
   if(!active)return false;
   try{
-   const probe=await supabase.from('pdv_state').select('revision').eq('id',1).maybeSingle();
+   const probe=await timedRead(signal=>supabase.from('pdv_state').select('revision').eq('id',1).abortSignal(signal).maybeSingle(),15000);
    if(!active)return false;
    if(probe.error||!probe.data){setStatus('offline');return false;}
    const known=Math.max(revision,pending?.revision??0);
@@ -60,17 +69,18 @@ export function watchCloud(){
       const decoded=decodePdvSyncResponse(getState(),base,probe.data.revision,wire);
       if(decoded&&decoded.revision>revision){
        receive({data:decoded.state,revision:decoded.revision},decoded);
+       if(base&&typeof wire==='object'&&wire!==null&&'kind' in wire&&wire.kind==='delta')syncMetrics.delta++;else syncMetrics.full++;
        setStatus(realtime?'live':'connecting');return true;
       }
      }
     }catch{if(!active)return false;if(generation!==deltaGeneration||isSaving())return true;}finally{clearTimeout(timeout);if(inFlightAbort===abort)inFlightAbort=null;}
     // Missing RPC, invalid payload, or connectivity issue: stop probing for five minutes.
-    baseline=null;deltaRetryAt=Date.now()+300000;
+    syncMetrics.fallback++;baseline=null;deltaRetryAt=Date.now()+300000;
    }
-   const {data,error}=await supabase.from('pdv_state').select('data,revision').eq('id',1).maybeSingle();
+   const {data,error}=await timedRead(signal=>supabase.from('pdv_state').select('data,revision').eq('id',1).abortSignal(signal).maybeSingle(),30000);
    if(!active)return false;
    if(error||!data){setStatus('offline');return false;}
-   receive(data);setStatus(realtime?'live':'connecting');return true;
+   syncMetrics.full++;receive(data);setStatus(realtime?'live':'connecting');return true;
   }catch{if(active)setStatus('offline');return false;}
  }
  // With a healthy subscription, only reconcile periodically. In degraded mode,
