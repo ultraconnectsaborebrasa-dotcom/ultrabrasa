@@ -3,6 +3,7 @@ import { WhatsAppFlows } from './WhatsAppFlows';
 import { EditWhatsAppRequest } from './EditWhatsAppRequest';
 import { confirmAction, promptAction } from '@/lib/confirm-action';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CHAT_INITIAL_LIMIT, CHAT_MAX_LIMIT, CHAT_PAGE_SIZE, chatReadLimit, chatWindow } from '@/lib/bounded-history';
 import { startVisiblePolling } from '@/lib/visible-polling';
 import {
   AlertTriangle, Archive, ArrowLeft, ArrowRight, Bot, Check, CheckCheck, Clock3, FileText,
@@ -74,7 +75,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   const [convs, setConvs] = useState<Conv[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [messageWindow,setMessageWindow]=useState({scope:'',limit:100});
+  const [messageWindow,setMessageWindow]=useState({scope:'',limit:CHAT_INITIAL_LIMIT});
   const [hasOlder,setHasOlder]=useState(false);
   const prependScroll=useRef<{height:number;top:number}|null>(null);
   const enabledRef=useRef(enabled);enabledRef.current=enabled;
@@ -104,7 +105,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   const convRead=useRef({scope:convScope,seq:0});
   if(convRead.current.scope!==convScope)convRead.current={scope:convScope,seq:0};
   const messageScope=JSON.stringify([active,period,day,clearedAt]);
-  const messageLimit=messageWindow.scope===messageScope?messageWindow.limit:100;
+  const messageLimit=messageWindow.scope===messageScope?messageWindow.limit:CHAT_INITIAL_LIMIT;
   const threadScope=JSON.stringify([enabled,messageScope,messageLimit]);
   const thread=useRef({scope:threadScope,phone:active,msg:0,note:0});
   if(thread.current.scope!==threadScope)thread.current={scope:threadScope,phone:active,msg:0,note:0};
@@ -199,14 +200,15 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
     setLoadingConvs(false);
   };
   const loadMsgs = async (phone: string) => {
-    const target=thread.current;if(target.scope!==threadScope||target.phone!==phone)return;
+    const target=thread.current;if(!enabledRef.current||target.scope!==threadScope||target.phone!==phone)return;
     const seq=++target.msg;
     let q = supabase.from('whatsapp_messages').select('id,direction,source,kind,body,media_id,status,error,provider_at,order_id,sent_by_name').eq('phone', phone);
     if (period === 'today') q = q.gte('provider_at', since());
-    const r = await q.order('provider_at', { ascending: false }).order('id',{ascending:false}).limit(Math.min(500,messageLimit+1));
+    const r = await q.order('provider_at', { ascending: false }).order('id',{ascending:false}).limit(chatReadLimit(messageLimit));
     if (!r.error && thread.current===target && target.msg===seq){
-      setHasOlder(r.data.length>messageLimit);
-      setMsgs(previous => stableRefresh(previous, r.data.slice(0,messageLimit).reverse()));
+      const next=chatWindow(r.data,messageLimit);
+      setHasOlder(next.hasOlder);
+      setMsgs(previous => stableRefresh(previous,next.messages));
     }
   };
   const loadCfg = async () => {
@@ -445,7 +447,7 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
             {!activeRequest && onBuildOrder && active && conv?.assigned_name && <div className="m-3 mb-0 shrink-0"><WhatsAppManualOrderCard phone={active} whatsappName={conv.name} onBuildOrder={onBuildOrder} /></div>}
             <div ref={messagesCanvas} className="wa-chat-canvas min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
               <div className="mx-auto max-w-3xl space-y-2.5">
-                {hasOlder&&messageLimit<500&&<div className="flex justify-center"><Button variant="outline" size="sm" onClick={()=>{const canvas=messagesCanvas.current;if(canvas)prependScroll.current={height:canvas.scrollHeight,top:canvas.scrollTop};setHasOlder(false);setMessageWindow({scope:messageScope,limit:Math.min(500,messageLimit+100)});}}>Carregar mensagens anteriores</Button></div>}
+                {hasOlder&&messageLimit<CHAT_MAX_LIMIT&&<div className="flex justify-center"><Button variant="outline" size="sm" onClick={()=>{const canvas=messagesCanvas.current;if(canvas)prependScroll.current={height:canvas.scrollHeight,top:canvas.scrollTop};setHasOlder(false);setMessageWindow({scope:messageScope,limit:Math.min(CHAT_MAX_LIMIT,messageLimit+CHAT_PAGE_SIZE)});}}>Carregar mensagens anteriores</Button></div>}
                 {!msgs.length && <p className="py-16 text-center text-sm text-muted-foreground">Nenhuma mensagem neste período.</p>}
                 {msgs.map(m => <div key={m.id} className={cn('w-fit max-w-[92%] rounded-xl px-4 py-2.5 text-[15px] leading-6 shadow-sm sm:max-w-[78%]', m.direction === 'in' ? 'rounded-tl-none bg-wa-incoming' : 'ml-auto rounded-tr-none bg-wa-outgoing')}>
                   {(() => { const media = whatsappMediaKind(m.kind, m.media_id); return <>{media && <WhatsAppMedia id={m.id} kind={media} />}{!(media && isMediaPlaceholder(m.body)) && <div className="whitespace-pre-wrap break-words">{m.body}</div>}</>; })()}
