@@ -2780,6 +2780,7 @@ export type Database = {
         Args: { _label: string; _token: string }
         Returns: undefined
       }
+      pdv_ping_print_station: { Args: { _token: string }; Returns: boolean }
       pdv_print_station_status: {
         Args: Record<PropertyKey, never>
         Returns: Json
