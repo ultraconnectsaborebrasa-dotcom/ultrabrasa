@@ -9,6 +9,7 @@ import { DailyOfferAdmin } from "@/components/pdv/DailyOfferAdmin";
 import { CatalogPromotionEditor } from "./CatalogPromotionEditor";
 import { activePromotionReference } from "@/lib/catalog-promotion";
 import { refreshCloud } from "@/lib/pdv-cloud";
+import { optimizeCatalogPhoto } from "@/lib/catalog-photo-optimization";
 import { Camera } from "lucide-react";
 
 type Row = { product_id: string; description: string; image_url: string | null; illustrative: boolean; published: boolean; featured: boolean; sort: number; regular_price?: number | null; promotion_price?: number | null };
@@ -18,6 +19,7 @@ export function CatalogAdmin() {
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
+  const [optimizePhotos,setOptimizePhotos]=useState(true);
   const pendingShared = useSaving();
   const [promotionBusy, setPromotionBusy] = useState(false);
   const [names, setNames] = useState<Record<string,string>>({});
@@ -67,9 +69,10 @@ export function CatalogAdmin() {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast.error("Use foto JPG, PNG ou WEBP"); return; }
     if (file.size > 5 * 1024 * 1024) { toast.error("A foto precisa ter até 5 MB"); return; }
     setSaving(id);
-    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    const photo=optimizePhotos?await optimizeCatalogPhoto(file):file;
+    const ext = photo.type === "image/png" ? "png" : photo.type === "image/webp" ? "webp" : "jpg";
     const name = `${id.replace(/[^A-Za-z0-9-]/g, "")}-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("catalog-photos").upload(name, file, { contentType: file.type });
+    const { error } = await supabase.storage.from("catalog-photos").upload(name, photo, { contentType: photo.type });
     if (error) { setSaving(null); toast.error("Não foi possível enviar a foto"); return; }
     const url = `/api/public/catalog-photo/${name}`;
     if (await save(id, { image_url: url })) set(id, { image_url: url });
@@ -77,6 +80,7 @@ export function CatalogAdmin() {
 
   return (
     <div className="space-y-4">
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={optimizePhotos} onChange={e=>setOptimizePhotos(e.target.checked)}/>Otimizar fotos JPG grandes no envio (desmarque para manter a original)</label>
       <DailyOfferAdmin renderPhoto={(id) => {
         const row = get(id);
         return <div className="grid gap-4 rounded-xl border bg-background p-3 sm:grid-cols-[180px_minmax(0,1fr)]">
