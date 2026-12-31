@@ -1,0 +1,87 @@
+name: Assinar Ultrabrasa Print para uso interno
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/sign-print-station-internal.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  sign:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - name: Baixar exatamente o pacote Windows aprovado no PR 55
+        uses: actions/download-artifact@v4
+        with:
+          name: UltrabrasaPrint-Windows-x64
+          run-id: 52674172613
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/unsigned
+      - name: Assinar e verificar Authenticode (uso interno)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $original = Join-Path $env:RUNNER_TEMP 'unsigned\UltrabrasaPrint-Windows-x64.zip'
+          $expected = 'D066DFB8C27B5FBD55B0359B4A578EEC6412033BE403A0124EE38AFD5D1382E2'
+          if ((Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash -ne $expected) { throw 'Pacote de origem divergente do artefato validado' }
+          $out = Join-Path $env:RUNNER_TEMP 'UltrabrasaPrint-Assinado'
+          Expand-Archive -LiteralPath $original -DestinationPath $out -Force
+          $exe = Join-Path $out 'UltrabrasaPrint.exe'
+          if (!(Test-Path -LiteralPath $exe)) { throw 'Executavel ausente' }
+          $public = Join-Path $out 'UltrabrasaPrint-UsoInterno.cer'
+          $thumb = $null
+          Write-Host 'Pacote de origem validado; gerando certificado de assinatura'
+          try {
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Ultrabrasa Print - Uso interno' -FriendlyName 'Ultrabrasa Print - Uso interno' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(1)
+            $thumb = $cert.Thumbprint
+            Export-Certificate -Cert $cert -FilePath $public -Type CERT | Out-Null
+            Write-Host 'Confianca temporaria apenas neste runner Windows'
+            & certutil.exe -f -addstore Root $public
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao configurar confianca temporaria no runner' }
+            Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\CurrentUser\TrustedPublisher' | Out-Null
+            Write-Host 'Certificado criado e importado; localizando SignTool'
+            $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
+            if (!$tool) { throw 'SignTool ausente' }
+            & $tool.FullName sign /sha1 $thumb /s My /fd SHA256 /v $exe
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao assinar' }
+            & $tool.FullName verify /pa /v $exe
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao verificar assinatura' }
+            $signature = Get-AuthenticodeSignature -LiteralPath $exe
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $thumb) { throw 'Assinatura invalida ou editor divergente' }
+            $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+            $certHash = (Get-FileHash -LiteralPath $public -Algorithm SHA256).Hash
+            $expires = $cert.NotAfter.ToString('yyyy-MM-dd')
+            @(
+              'ULTRABRASA PRINT - ASSINATURA PARA USO INTERNO'
+              'Assinatura Authenticode SHA-256 verificada no ambiente Windows de compilacao.'
+              'Este certificado e autoassinado, nao publicamente confiavel. Nao elimina automaticamente o aviso SmartScreen.'
+              'Certificado publico somente; nenhuma chave privada ou PFX e distribuido. A chave da compilacao foi nao exportavel e removida.'
+              'Uso: extraia todos os arquivos juntos e confira a origem antes de executar. A assinatura nao foi carimbada por uma autoridade de tempo.'
+              "Editor: $($cert.Subject)"
+              "Validade do certificado: $expires"
+              "Impressao digital SHA-1 do certificado: $thumb"
+              "SHA-256 do certificado CER: $certHash"
+              "SHA-256 do executavel assinado: $exeHash"
+              'Para verificar, no PowerShell: Get-AuthenticodeSignature .\UltrabrasaPrint.exe | Format-List Status,StatusMessage,SignerCertificate'
+              'Para verificar os hashes, use Get-FileHash -Algorithm SHA256 nos dois arquivos.'
+              'Se quiser configurar confianca somente na sua conta Windows, verifique os hashes acima e consulte seu administrador. Nao instale certificados de outros aplicativos ou desative SmartScreen.'
+              'O certificado e exclusivo desta compilacao. Futuras versoes podem exigir uma nova validacao.'
+            ) | Set-Content -LiteralPath (Join-Path $out 'LEIA-ME-ASSINATURA.txt') -Encoding utf8
+            Write-Host "VERIFIED: $($signature.Status); cert SHA256 $certHash; exe SHA256 $exeHash; expires $expires"
+          } finally {
+            if ($thumb) {
+              Remove-Item "Cert:\CurrentUser\TrustedPublisher\$thumb" -ErrorAction SilentlyContinue
+              Remove-Item "Cert:\LocalMachine\Root\$thumb" -ErrorAction SilentlyContinue
+              Remove-Item "Cert:\CurrentUser\My\$thumb" -DeleteKey -ErrorAction SilentlyContinue
+            }
+          }
+          if (Get-ChildItem $out -Recurse -File | Where-Object { $_.Extension -in '.pfx','.p12','.key','.pem' }) { throw 'Material privado inesperado' }
+          Compress-Archive -Path "$out\*" -DestinationPath "$env:RUNNER_TEMP\UltrabrasaPrint-Windows-x64-Assinado.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UltrabrasaPrint-Windows-x64-Assinado
+          path: ${{ runner.temp }}/UltrabrasaPrint-Windows-x64-Assinado.zip
+          if-no-files-found: error
