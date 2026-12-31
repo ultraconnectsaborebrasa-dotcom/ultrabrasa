@@ -46,7 +46,7 @@ import {flushCourierPush} from '@/lib/courier-push.functions';
 type Board={deliveries:Delivery[];routes:DeliveryRoute[];couriers:Courier[];marmita_products:MarmitaProduct[]};
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 const day=(v:string)=>{const d=new Date(v);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
-export function DeliveryBoard({admin=false,manager=false,courier=false,onPaymentChanged}:{admin?:boolean;manager?:boolean;courier?:boolean;onPaymentChanged?:()=>Promise<void>}){
+export function DeliveryBoard({admin=false,manager=false,courier=false,onPaymentChanged,initialAdminSection}:{admin?:boolean;manager?:boolean;courier?:boolean;onPaymentChanged?:()=>Promise<void>;initialAdminSection?:'settlement'|'payroll'|undefined}){
  useDistrictCatalog();
  const {deliverySearch}=getRouteApi('/').useSearch();
  const [historyOpen,setHistoryOpen]=useState(false);
@@ -55,7 +55,7 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
  const [queue,setQueue]=useState<DeliveryQueue|null>(null);
  const [readyFocus,setReadyFocus]=useState(0);
  const queueRef=useRef<HTMLDivElement>(null);
- const [showShiftTools,setShowShiftTools]=useState(false);
+ const [showShiftTools,setShowShiftTools]=useState(admin&&initialAdminSection==='payroll');
  const [searchOpen,setSearchOpen]=useState(false);
  const [full,setFull]=useState(false);
  const [districtOpen,setDistrictOpen]=useState(false);
@@ -64,7 +64,7 @@ export function DeliveryBoard({admin=false,manager=false,courier=false,onPayment
  const refreshPDV=admin?openCloud:onPaymentChanged;
  const [showMarmitas,setShowMarmitas]=useState(true);
  useEffect(()=>{const update=()=>setShowMarmitas(showCourierMarmitaStock());update();const interval=window.setInterval(update,30000);return()=>window.clearInterval(interval);},[]);
- const [view,setView]=useState<'pending'|'routes'|'history'|'couriers'|'report'|'settlement'|'points'>('routes');
+ const [view,setView]=useState<'pending'|'routes'|'history'|'couriers'|'report'|'settlement'|'points'>(admin&&initialAdminSection==='settlement'?'settlement':'routes');
  // The courier keeps its completed counts. Staff only fetch older deliveries when consulting them.
  const fullHistory=courier||view==='history'||(view==='pending'&&!queue)||historyOpen||searchOpen||Boolean(deliverySearch);
  const query=useQuery({queryKey:['delivery-board',fullHistory,admin,manager,courier],queryFn:async()=>{

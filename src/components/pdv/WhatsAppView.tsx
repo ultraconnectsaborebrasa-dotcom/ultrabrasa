@@ -66,7 +66,7 @@ const waitingTime = (value: string | null) => {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}min`;
 };
 
-export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, externalOrders, onBuildOrder, paidIds, enabled = true }: { enabled?: boolean; openPhone?: string | null; openRequest?: number; isAdmin?: boolean; externalOrders?: Order[]; onBuildOrder?: (order: WhatsAppManualOrder) => void; paidIds?: string[] }) {
+export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, externalOrders, onBuildOrder, paidIds, enabled = true, initialAdminSection }: { initialAdminSection?: 'flows' | 'whatsapp-settings' | undefined; enabled?: boolean; openPhone?: string | null; openRequest?: number; isAdmin?: boolean; externalOrders?: Order[]; onBuildOrder?: (order: WhatsAppManualOrder) => void; paidIds?: string[] }) {
   const [recent, setRecent] = useState<{ phone: string; status: string; order_id: string | null }[]>([]);
   const [paidPhones, setPaidPhones] = useState<string[]>([]);
   const [staff, setStaff] = useState<{ id: string; name: string }[]>([]);
@@ -82,8 +82,8 @@ export function WhatsAppView({ openPhone, openRequest = 0, isAdmin = true, exter
   const [text, setText] = useState('');
   const [orderId, setOrderId] = useState('');
   const [cfg, setCfg] = useState<Cfg | null>(null);
-  const [showCfg, setShowCfg] = useState(false);
-  const [showFlows, setShowFlows] = useState(false);
+  const [showCfg, setShowCfg] = useState(isAdmin && initialAdminSection === 'whatsapp-settings');
+  const [showFlows, setShowFlows] = useState(isAdmin && initialAdminSection === 'flows');
   const [busy, setBusy] = useState(false);
   const [cardBusy, setCardBusy] = useState<string | null>(null);
   const [search, setSearch] = useState('');
