@@ -1,0 +1,52 @@
+name: Validar marmitas prontas com refrigerante
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/marmita-order.ts'
+      - 'src/lib/order-beverages.ts'
+      - 'src/test/marmita-order.test.ts'
+      - 'src/test/marmita-ready*.sql'
+      - 'drizzle/migrations/0247_marmita_and_soft_drinks_ready.sql'
+      - '.github/workflows/validate-marmita-ready.yml'
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar submissão e acréscimo em banco descartável, sem mensagens
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          {
+            cat src/test/marmita-ready-fixture.sql
+            sed '/^CREATE OR REPLACE FUNCTION public.submit_pdv_cashier_direct_paid/,$d' drizzle/migrations/0091_cashier_delivery_operations_and_marmita_ready.sql
+            cat drizzle/migrations/0025_migration.sql
+            cat drizzle/migrations/0247_marmita_and_soft_drinks_ready.sql drizzle/migrations/0247_marmita_and_soft_drinks_ready.sql
+            cat src/test/marmita-ready.sql
+          } | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-package-lock --legacy-peer-deps --no-audit --no-fund --include=dev --include=optional --no-save @testing-library/dom@10 @zxing/library@0.21.3 playwright@1.58.2
+      - run: npm test -- src/test/marmita-order.test.ts src/test/kitchen-print.test.ts src/test/order-beverages.test.ts src/test/order-observation.test.ts
