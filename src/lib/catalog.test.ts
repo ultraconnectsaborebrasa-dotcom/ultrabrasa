@@ -43,6 +43,24 @@ describe('catalog local schedule', () => {
       expect(catalogScheduleAvailable(category, null, at('23:30'))).toBe(false);
     });
   });
+  it('organizes night combos without changing product categories or duplicating items', () => {
+    const names = ['Combo 2 BananaConnect', 'Combo Connectburg+ batata p+ refrigerante lata', 'Combo Promocional 2 Connect + 2 Refrigerante lata ', 'UltraKids', 'BananaConnect', 'DuploConnect'];
+    const products: CatalogProduct[] = names.map((name, index) => ({ id: String(index), name, category: 'Hambúrgueres', price: 10, available: true, description: '', image: null, illustrative: false, featured: false, sort: index }));
+    const groups = catalogGroupsForDisplay(products, null, at('19:00'));
+    expect(groups.map(([category]) => category)).toEqual(['Combos', 'Hambúrgueres']);
+    expect(groups[0][1]).toEqual(products.slice(0, 4));
+    expect(groups[1][1]).toEqual(products.slice(4));
+    expect(groups.flatMap(([, items]) => items).map(p => p.id)).toEqual(products.map(p => p.id));
+    expect(products.every(p => p.category === 'Hambúrgueres')).toBe(true);
+    expect(catalogScheduleAvailable(groups[0][1][0].category, null, at('15:59'))).toBe(false);
+    expect(catalogScheduleAvailable(groups[0][1][0].category, null, at('16:00'))).toBe(true);
+    expect(catalogScheduleAvailable(groups[0][1][0].category, null, at('23:30'))).toBe(false);
+  });
+  it('keeps lunch combos in Marmitas and avoids empty combo sections', () => {
+    const product: CatalogProduct = { id: 'm', name: 'Combo de marmitas', category: 'Marmitas', price: 10, available: true, description: '', image: null, illustrative: false, featured: false, sort: 0 };
+    expect(catalogGroupsForDisplay([product], null, at('12:00')).map(([category]) => category)).toEqual(['Marmitas']);
+    expect(catalogGroupsForDisplay([product], null, at('19:00'))).toEqual([]);
+  });
   it('accompaniments open exactly at 16:00', () => {
     expect(catalogScheduleAvailable('Acompanhamentos', null, at('15:59'))).toBe(false);
     expect(catalogScheduleAvailable('Acompanhamentos', null, at('16:00'))).toBe(true);
