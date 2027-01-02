@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Minus, Plus, ShoppingBag, X, MessageCircle, CheckCircle2, MapPin } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -31,10 +31,10 @@ const GPS_REFINEMENT_MS = 8000;
 const gpsAccuracy = (position: GeolocationPosition): number | null =>
   Number.isFinite(position.coords.accuracy) && position.coords.accuracy >= 0 ? position.coords.accuracy : null;
 
-export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catalog', orderingDisabled = false, drinks = [], emptyAction }: {
+export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catalog', orderingDisabled = false, drinks = [] }: {
   cart: CartLine[]; setCart: (f: (c: CartLine[]) => CartLine[]) => void; open: boolean; setOpen: (v: boolean) => void;
   channel?: 'catalog' | 'daily-menu'; orderingDisabled?: boolean;
-  drinks?: CatalogProduct[]; emptyAction?: ReactNode;
+  drinks?: CatalogProduct[];
 }) {
   const [form, setForm] = useState<CheckoutForm>(emptyForm);
   const [error, setError] = useState<string | null>(null);
@@ -185,13 +185,10 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   if (!open) return orderingDisabled && !placed ? null : (
     <>
       {cart.length > 0 && (
-        <div className="menu-cart-shell fixed inset-x-0 bottom-0 z-30 border-t border-primary/30 bg-background/95 px-3 pt-3">
-          <button type="button" onClick={() => setOpen(true)} className="menu-cart-purchase menu-cta mx-auto flex w-full max-w-3xl min-w-0 items-center justify-between gap-3 rounded-xl px-4 py-3 text-left font-bold">
-            <span className="relative flex min-w-0 items-center gap-2"><ShoppingBag className="h-5 w-5 shrink-0" /><span className="min-w-0"><span className="block text-sm font-extrabold sm:text-base">Finalizar pedido</span><span className="block text-xs font-medium" aria-live="polite">{cart.reduce((s, l) => s + l.qty, 0)} {cart.reduce((s, l) => s + l.qty, 0) === 1 ? 'item' : 'itens'}</span></span></span><span className="relative shrink-0 whitespace-nowrap text-base font-extrabold" aria-live="polite">{brl(total)} →</span>
-          </button>
-        </div>
+        <button onClick={() => setOpen(true)} className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-3xl items-center justify-between overflow-hidden rounded-2xl bg-ember-gradient px-5 py-4 font-bold text-primary-foreground shadow-glow menu-rise"><span aria-hidden className="menu-shine pointer-events-none absolute inset-0" />
+          <span className="relative flex items-center gap-2"><ShoppingBag className="h-5 w-5" />Ver carrinho · {cart.reduce((s, l) => s + l.qty, 0)}</span><span className="relative">{brl(total)} →</span>
+        </button>
       )}
-      {cart.length === 0 && !placed && emptyAction}
       {cart.length === 0 && placed && (
         <button onClick={() => setOpen(true)} className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-3xl items-center justify-center gap-2 rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold">
           <CheckCircle2 className="h-4 w-4 text-success" />Pedido {placed.code} registrado · ver detalhes
@@ -202,12 +199,12 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
 
   return (
     <div className="fixed inset-0 z-40 flex justify-center bg-background/80 backdrop-blur" role="dialog" aria-modal="true" aria-label="Carrinho">
-      <div className="signature-checkout-panel flex h-full w-full max-w-lg flex-col border-x border-border bg-card">
-        <div className="signature-checkout-header flex items-center justify-between border-b border-border p-4">
+      <div className="flex h-full w-full max-w-lg flex-col border-x border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border p-4">
           <h2 className="font-display text-xl font-bold">{cart.length ? 'Seu pedido' : 'Pedido registrado'}</h2>
           <Button variant="ghost" size="icon" aria-label="Fechar" onClick={() => setOpen(false)}><X /></Button>
         </div>
-        <div className="signature-checkout-body flex-1 space-y-5 overflow-y-auto p-4">
+        <div className="flex-1 space-y-5 overflow-y-auto p-4">
           {!cart.length && placed && (
             <div className="space-y-3 rounded-lg border border-success p-4">
               <p className="flex items-center gap-2 font-bold text-success"><CheckCircle2 className="h-5 w-5" />Pedido {placed.code} registrado</p>
@@ -304,7 +301,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
         </div>
         {cart.length > 0 && <div className="space-y-2 border-t border-border p-4">
           {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
-          <Button className="menu-purchase-primary menu-cta w-full text-base" disabled={sending || locating || orderingDisabled} onClick={() => void submit()}>{orderingDisabled ? 'Indisponível no momento' : sending ? 'Registrando…' : `Finalizar pedido · ${brl(total)}`}</Button>
+          <Button className="h-12 w-full text-base" disabled={sending || locating || orderingDisabled} onClick={() => void submit()}>{orderingDisabled ? 'Indisponível no momento' : sending ? 'Registrando…' : `Finalizar pedido · ${brl(total)}`}</Button>
         </div>}
       </div>
     </div>
