@@ -2799,6 +2799,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      pdv_order_has_confirmed_payment: {
+        Args: { _order: Json }
+        Returns: boolean
+      }
       pdv_order_has_confirmed_pix: { Args: { _order: Json }; Returns: boolean }
       pdv_pair_print_station: {
         Args: { _label: string; _token: string }
@@ -2822,6 +2826,30 @@ export type Database = {
           _snapshot: Json
         }
         Returns: string
+      }
+      pdv_receipt_settled_order: {
+        Args: {
+          _order_id: string
+          _phone: string
+          _received: string
+          _request_id: string
+          _snapshot: Json
+        }
+        Returns: string
+      }
+      pdv_receipt_settled_resolution: {
+        Args: {
+          _receipt: Omit<
+            Database["public"]["Tables"]["payment_receipts"]["Row"],
+            Database["public"]["Tables"]["payment_receipts"]["ComputedFields"]
+          >
+          _snapshot: Json
+        }
+        Returns: {
+          next_state: string
+          oid: string
+          receipt_reason: string
+        }[]
       }
       pdv_resolve_print: {
         Args: { _action: string; _job: string }
