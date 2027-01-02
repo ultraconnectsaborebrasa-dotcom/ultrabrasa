@@ -187,7 +187,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
       {cart.length > 0 && (
         <div className="menu-cart-shell fixed inset-x-0 bottom-0 z-30 border-t border-primary/30 bg-background/95 px-3 pt-3">
           <button type="button" onClick={() => setOpen(true)} className="menu-cart-purchase menu-cta mx-auto flex w-full max-w-3xl min-w-0 items-center justify-between gap-3 rounded-xl px-4 py-3 text-left font-bold">
-            <span className="relative flex min-w-0 items-center gap-2"><ShoppingBag className="h-5 w-5 shrink-0" /><span className="min-w-0"><span className="block text-sm font-extrabold sm:text-base">Ver meu pedido</span><span className="block text-xs font-medium" aria-live="polite">{cart.reduce((s, l) => s + l.qty, 0)} {cart.reduce((s, l) => s + l.qty, 0) === 1 ? 'item' : 'itens'}</span></span></span><span className="relative shrink-0 whitespace-nowrap text-base font-extrabold" aria-live="polite">{brl(total)} →</span>
+            <span className="relative flex min-w-0 items-center gap-2"><ShoppingBag className="h-5 w-5 shrink-0" /><span className="min-w-0"><span className="block text-sm font-extrabold sm:text-base">Finalizar pedido</span><span className="block text-xs font-medium" aria-live="polite">{cart.reduce((s, l) => s + l.qty, 0)} {cart.reduce((s, l) => s + l.qty, 0) === 1 ? 'item' : 'itens'}</span></span></span><span className="relative shrink-0 whitespace-nowrap text-base font-extrabold" aria-live="polite">{brl(total)} →</span>
           </button>
         </div>
       )}
@@ -202,12 +202,12 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
 
   return (
     <div className="fixed inset-0 z-40 flex justify-center bg-background/80 backdrop-blur" role="dialog" aria-modal="true" aria-label="Carrinho">
-      <div className="flex h-full w-full max-w-lg flex-col border-x border-border bg-card">
-        <div className="flex items-center justify-between border-b border-border p-4">
+      <div className="signature-checkout-panel flex h-full w-full max-w-lg flex-col border-x border-border bg-card">
+        <div className="signature-checkout-header flex items-center justify-between border-b border-border p-4">
           <h2 className="font-display text-xl font-bold">{cart.length ? 'Seu pedido' : 'Pedido registrado'}</h2>
           <Button variant="ghost" size="icon" aria-label="Fechar" onClick={() => setOpen(false)}><X /></Button>
         </div>
-        <div className="flex-1 space-y-5 overflow-y-auto p-4">
+        <div className="signature-checkout-body flex-1 space-y-5 overflow-y-auto p-4">
           {!cart.length && placed && (
             <div className="space-y-3 rounded-lg border border-success p-4">
               <p className="flex items-center gap-2 font-bold text-success"><CheckCircle2 className="h-5 w-5" />Pedido {placed.code} registrado</p>
