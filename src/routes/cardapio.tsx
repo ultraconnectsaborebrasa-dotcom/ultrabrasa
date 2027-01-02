@@ -6,7 +6,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight, ChefHat, Clock3, Flame, MapPin, Me
 import { CatalogPrice } from '@/components/catalog/CatalogPrice';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { publicCatalogQuery as catalogQuery } from '@/lib/public-catalog-query';
-import { reconcileCatalogCart, catalogEditorialProducts, catalogSpotlight, catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
+import { reconcileCatalogCart, catalogEditorialProducts, catalogSpotlight, catalogDisplayCategory, catalogGroupsForDisplay, catalogScheduleAvailable, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Brand } from '@/components/pdv/Brand';
@@ -62,7 +62,7 @@ function CardapioPage() {
   const visibleGroups = useMemo(() => {
     const term = normalizeSearch(search.trim());
     if (!term) return groups;
-    return groups.map(([category, items]) => [category, items.filter(product => normalizeSearch(`${product.name} ${product.description} ${product.category}`).includes(term))] as const)
+    return groups.map(([category, items]) => [category, items.filter(product => normalizeSearch(`${product.name} ${product.description} ${product.category} ${category}`).includes(term))] as const)
       .filter(([, items]) => items.length > 0);
   }, [groups, search]);
 
@@ -90,6 +90,7 @@ function CardapioPage() {
   const dailyBanner = spotlight === 'lunch' && data.dailyOffer?.active ? data.dailyOffer : null;
   const editorialProducts = useMemo(() => catalogEditorialProducts(data.products, now), [data.products, now]);
   const heroProduct = dailyBanner ? { image: dailyBanner.image, name: dailyBanner.title, category: 'Marmita do Dia', price: dailyBanner.price, regularPrice: dailyBanner.regularPrice, id: dailyBanner.productId } : editorialProducts[0];
+  const heroIsCombo = Boolean(heroProduct && catalogDisplayCategory(heroProduct) === 'Combos' && groups.some(([category]) => category === 'Combos'));
   const featured = editorialProducts.filter(product => product.id !== heroProduct?.id).slice(0, 3);
   const cartCount = cart.reduce((total, line) => total + line.qty, 0);
   const resultCount = visibleGroups.reduce((total, [, items]) => total + items.length, 0);
@@ -138,7 +139,7 @@ function CardapioPage() {
               <h2 className="menu-premium-title mt-4 max-w-xl font-display text-[2.55rem] font-extrabold leading-[.98] sm:text-6xl lg:text-[4.15rem]">{heroTitle}</h2>
               <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">{heroDescription}</p>
               <div className="mt-6 flex flex-wrap items-center gap-4">
-                {dailyBanner ? <Link to="/marmita-do-dia" className="btn btn-primary menu-cta menu-buy-pulse h-13 rounded-full px-7 text-base">{stockExhausted || !dailyBanner.available ? 'Ver marmita do dia' : 'Pedir minha marmita'}<ArrowUpRight className="h-4 w-4" /></Link> : <a href={spotlight === 'burgers' && groups.some(([category]) => category === 'Hambúrgueres') ? '#hamburgueres' : hasHighlights ? '#destaques' : `#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="btn btn-primary menu-cta menu-buy-pulse h-13 rounded-full px-7 text-base">{spotlight === 'burgers' ? 'Ver hambúrgueres' : stockExhausted ? 'Ver cardápio' : 'Quero pedir agora'}<ArrowDown className="h-4 w-4" /></a>}
+                {dailyBanner ? <Link to="/marmita-do-dia" className="btn btn-primary menu-cta menu-buy-pulse h-13 rounded-full px-7 text-base">{stockExhausted || !dailyBanner.available ? 'Ver marmita do dia' : 'Pedir minha marmita'}<ArrowUpRight className="h-4 w-4" /></Link> : <a href={spotlight === 'burgers' && heroIsCombo ? '#combos' : spotlight === 'burgers' && groups.some(([category]) => category === 'Hambúrgueres') ? '#hamburgueres' : hasHighlights ? '#destaques' : `#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="btn btn-primary menu-cta menu-buy-pulse h-13 rounded-full px-7 text-base">{spotlight === 'burgers' ? (heroIsCombo ? 'Ver combos' : 'Ver hambúrgueres') : stockExhausted ? 'Ver cardápio' : 'Quero pedir agora'}<ArrowDown className="h-4 w-4" /></a>}
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><MessageCircle className="h-4 w-4 text-success" />Pedido fácil pelo celular</span>
               </div>
             </div>
@@ -148,7 +149,7 @@ function CardapioPage() {
               <div className="menu-premium-photo-shade absolute inset-0" />
               <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-2 text-xs font-extrabold text-primary shadow-glow backdrop-blur-xl sm:right-6 sm:top-6"><Sparkles className="h-4 w-4" />{spotlight === 'lunch' ? 'Marmita do Dia · 06h–14h' : spotlight === 'burgers' ? 'Hambúrgueres em destaque' : 'Escolha da casa'}</div>
               {heroProduct && <div className="menu-hero-product absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 rounded-2xl border border-primary/20 bg-background/80 p-4 backdrop-blur-2xl sm:inset-x-6 sm:bottom-6 sm:p-5">
-                <div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{heroProduct.category}</p><p className="mt-1 line-clamp-2 font-display text-xl font-extrabold leading-tight sm:text-2xl">{heroProduct.name}</p></div>
+                <div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{heroIsCombo ? 'Combos' : heroProduct.category}</p><p className="mt-1 line-clamp-2 font-display text-xl font-extrabold leading-tight sm:text-2xl">{heroProduct.name}</p></div>
                 <CatalogPrice price={heroProduct.price} regularPrice={heroProduct.regularPrice} className="shrink-0 font-display text-2xl font-extrabold text-primary sm:text-3xl"/>
               </div>}
             </div>
@@ -213,7 +214,7 @@ function CardapioPage() {
               <MenuImage src={selectedProduct.image} alt={selectedProduct.name} className="menu-detail-photo h-full w-full object-cover" />
             </div>
             <div className="p-5 sm:p-7">
-              <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.16em] text-primary">{selectedProduct.category}</p>
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.16em] text-primary">{catalogDisplayCategory(selectedProduct)}</p>
               <DialogTitle className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{selectedProduct.name}</DialogTitle>
               <DialogDescription className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">{selectedProduct.description?.trim() || 'Este produto ainda não tem descrição cadastrada.'}</DialogDescription>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
@@ -247,7 +248,7 @@ function FeaturedProductCard({ product, index, qty, canOrder, orderingDisabled, 
     <button type="button" aria-label={`Ver detalhes de ${product.name}`} onClick={onDetails} className="menu-detail-trigger absolute inset-0 z-10 rounded-[1.75rem]" />
     <MenuImage src={product.image} alt={product.name} className="absolute inset-0 h-full w-full object-cover" />
     <div className="menu-feature-overlay absolute inset-0" />
-    <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-1.5 text-xs font-extrabold text-primary backdrop-blur-xl"><Sparkles className="h-3.5 w-3.5" />Destaque da casa</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{product.category}</p><h3 className="line-clamp-2 font-display text-3xl font-extrabold">{product.name}</h3>{product.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>}<div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><CatalogPrice price={product.price} regularPrice={product.regularPrice} className="font-display text-3xl font-extrabold text-primary"/>{canOrder ? <Button onClick={onAdd} className="menu-cta menu-buy-pulse relative z-20 rounded-full px-5" aria-label={`Adicionar destaque ${product.name}`}><Plus className="h-4 w-4" />{qty ? `Adicionar mais · ${qty}` : 'Quero este'}</Button> : <span className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground">{orderingDisabled ? 'Pedidos pausados' : !product.available ? 'Esgotado' : 'Fora do horário'}</span>}</div></div>
+    <div className="relative flex min-h-[390px] flex-col justify-end p-5 sm:p-6"><span className="mb-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-background/75 px-3 py-1.5 text-xs font-extrabold text-primary backdrop-blur-xl"><Sparkles className="h-3.5 w-3.5" />Destaque da casa</span><p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">{catalogDisplayCategory(product)}</p><h3 className="line-clamp-2 font-display text-3xl font-extrabold">{product.name}</h3>{product.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>}<div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4"><CatalogPrice price={product.price} regularPrice={product.regularPrice} className="font-display text-3xl font-extrabold text-primary"/>{canOrder ? <Button onClick={onAdd} className="menu-cta menu-buy-pulse relative z-20 rounded-full px-5" aria-label={`Adicionar destaque ${product.name}`}><Plus className="h-4 w-4" />{qty ? `Adicionar mais · ${qty}` : 'Quero este'}</Button> : <span className="rounded-full border border-border bg-background/60 px-3 py-2 text-xs font-bold text-muted-foreground">{orderingDisabled ? 'Pedidos pausados' : !product.available ? 'Esgotado' : 'Fora do horário'}</span>}</div></div>
   </article>;
 }
 
