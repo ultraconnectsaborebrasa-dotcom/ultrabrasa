@@ -1730,6 +1730,13 @@
       "when": 1798658064872,
       "tag": "0246_apply_0245_marker",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1798888000000,
+      "tag": "0247_receipts_close_after_settled_order",
+      "breakpoints": true
     }
   ]
 }
