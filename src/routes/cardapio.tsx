@@ -6,7 +6,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight, Clock3, Flame, MapPin, MessageCirc
 import { CatalogPrice } from '@/components/catalog/CatalogPrice';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { publicCatalogQuery as catalogQuery } from '@/lib/public-catalog-query';
-import { reconcileCatalogCart, catalogEditorialProducts, catalogSpotlight, catalogGroupsForDisplay, catalogScheduleAvailable, dailyOfferState, currentPeriod, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
+import { reconcileCatalogCart, catalogEditorialProducts, catalogSpotlight, catalogGroupsForDisplay, catalogScheduleAvailable, dailyOfferState, currentPeriod, normalizeCategory, HIGHLIGHT, type CartLine, type CatalogProduct, type Period } from '@/lib/catalog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Brand } from '@/components/pdv/Brand';
@@ -93,13 +93,19 @@ export function CardapioPage() {
   const spotlight = catalogSpotlight(now);
   const dailyBanner = spotlight === 'lunch' && data.dailyOffer?.active ? data.dailyOffer : null;
   const editorialProducts = useMemo(() => catalogEditorialProducts(data.products, now), [data.products, now]);
-  const featuredCombo = spotlight === 'burgers' ? editorialProducts.find(product => product.featured && product.image && /\bcombo\b/i.test(product.name)) : undefined;
-  const editorialHero = featuredCombo ?? editorialProducts[0];
+  // Keep promotional poster artwork in the catalog, not in the large editorial hero.
+  // Use an available individual burger with its existing product image at night.
+  const eveningPhotos = useMemo(() => spotlight === 'burgers'
+    ? data.products.filter(product => normalizeCategory(product.category) === 'Hambúrgueres' && product.available && product.image && !/\bcombo\b|promoç[aã]o/i.test(product.name))
+      .sort((a, b) => Number(b.featured) - Number(a.featured) || b.price - a.price)
+    : [], [spotlight, data.products]);
+  const editorialHero = eveningPhotos[0] ?? editorialProducts[0];
   const heroProduct = dailyBanner ? { image: dailyBanner.image, name: dailyBanner.name, category: 'Marmita do Dia', price: dailyBanner.price, regularPrice: dailyBanner.regularPrice, id: dailyBanner.productId } : editorialHero;
   const heroCatalogProduct = dailyBanner ? data.products.find(product => product.id === dailyBanner.productId) : editorialHero;
   const dailyAvailable = Boolean(dailyBanner && dailyOfferState(dailyBanner, now !== null && catalogScheduleAvailable('Marmitas', s, now), stockExhausted) === 'available');
   const canBuyHero = Boolean(heroCatalogProduct && canAdd(heroCatalogProduct) && (!dailyBanner || (dailyAvailable && heroCatalogProduct.price === dailyBanner.price)));
-  const featured = editorialProducts.filter(product => product.id !== heroProduct?.id && (stockExhausted || (now !== null && catalogScheduleAvailable(product.category, s, now)))).slice(0, 3);
+  const featured = [...new Map([...eveningPhotos, ...editorialProducts].map(product => [product.id, product])).values()]
+    .filter(product => product.id !== heroProduct?.id && now !== null && catalogScheduleAvailable(product.category, s, now)).slice(0, 3);
   const cartCount = cart.reduce((total, line) => total + line.qty, 0);
   const resultCount = visibleGroups.reduce((total, [, items]) => total + items.length, 0);
   const periodLabel = stockExhausted ? 'Pedidos pausados' : period === 'closed' ? 'Loja fechada agora' : period === 'lunch' ? 'Almoço em andamento' : period === 'night' ? 'Pedidos da noite' : 'Cardápio digital';
@@ -227,7 +233,7 @@ function MenuImage({ src, alt, className, eager = false }: { src: string | null 
 function ProductCard({ product: p, index, scheduled, orderingDisabled, qty, onAdd, onDetails }: { product: CatalogProduct; index: number; scheduled: boolean; orderingDisabled: boolean; qty: number; onAdd: () => void; onDetails: () => void }) {
   const canOrder = p.available && scheduled && !orderingDisabled;
   return <article style={{ animationDelay: `${Math.min(index, 4) * 38}ms` }} className="signature-product menu-rise">
-    <button type="button" aria-label={`Ver detalhes de ${p.name}`} onClick={onDetails} className="signature-product-photo">
+    <button type="button" aria-label={`Ver detalhes de ${p.name}`} onClick={onDetails} className={`signature-product-photo ${/\bcombo\b/i.test(p.name) ? 'signature-combo-photo' : ''}`}>
       <MenuImage src={p.image} alt={p.name} className="signature-product-image" />
       {qty > 0 && <span key={qty} className="signature-quantity menu-pop">{qty} no pedido</span>}
       <span className="signature-expand" aria-hidden="true"><ArrowUpRight className="h-4 w-4" /></span>
