@@ -31,6 +31,18 @@ describe('catalog local schedule', () => {
     expect(catalogScheduleAvailable('Hambúrgueres', null, at('15:59'))).toBe(false);
     expect(catalogScheduleAvailable('Hambúrgueres', null, at('16:00'))).toBe(true);
   });
+  it('merges legacy hamburger category spellings and applies the same schedule', () => {
+    const variants = ['Hambúrgueres', 'Hambúrguer', 'Hamburguer', 'HAMBURGUERES'];
+    const products: CatalogProduct[] = variants.map((category, index) => ({ id: String(index), name: category, category, price: 10, available: true, description: '', image: null, illustrative: false, featured: false, sort: index }));
+    const groups = catalogGroupsForDisplay(products, null, at('18:00'));
+    expect(groups.map(([category]) => category)).toEqual(['Hambúrgueres']);
+    expect(groups[0][1]).toHaveLength(4);
+    variants.forEach(category => {
+      expect(catalogScheduleAvailable(category, null, at('15:59'))).toBe(false);
+      expect(catalogScheduleAvailable(category, null, at('16:00'))).toBe(true);
+      expect(catalogScheduleAvailable(category, null, at('23:30'))).toBe(false);
+    });
+  });
   it('accompaniments open exactly at 16:00', () => {
     expect(catalogScheduleAvailable('Acompanhamentos', null, at('15:59'))).toBe(false);
     expect(catalogScheduleAvailable('Acompanhamentos', null, at('16:00'))).toBe(true);

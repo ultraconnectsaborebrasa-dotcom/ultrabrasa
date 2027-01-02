@@ -36,6 +36,8 @@ export const CATEGORY_ORDER = ['Marmitas', 'Hambúrgueres', 'Espetinhos', 'Acomp
 
 export function normalizeCategory(c: string) {
   const t = c.trim();
+  const normalized = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (normalized === 'hamburguer' || normalized === 'hamburgueres') return 'Hambúrgueres';
   const hit = CATEGORY_ORDER.find((x) => x.toLowerCase() === t.toLowerCase());
   return hit ?? (t.charAt(0).toUpperCase() + t.slice(1));
 }
