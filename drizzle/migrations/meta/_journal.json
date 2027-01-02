@@ -1737,6 +1737,13 @@
       "when": 1798888000000,
       "tag": "0247_receipts_close_after_settled_order",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1798888743745,
+      "tag": "0248_apply_0247_marker",
+      "breakpoints": true
     }
   ]
 }
