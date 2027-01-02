@@ -29,7 +29,7 @@ export const Route = createFileRoute('/marmita-do-dia')({
 });
 
 const BUTTON_LABEL = {
-  available: 'Pedir minha marmita', inactive: 'Oferta indisponível no momento', 'sold-out': 'Esgotado por hoje',
+  available: 'Comprar agora', inactive: 'Oferta indisponível no momento', 'sold-out': 'Esgotado por hoje',
   unavailable: 'Indisponível no momento', closed: 'Indisponível neste horário',
 } as const;
 
@@ -49,12 +49,12 @@ function DailyMenuPage() {
   const lowStock = !data.stockExhausted && dailyOfferHasLowStock(offer);
   const order = () => {
     if (state !== 'available') return;
-    setCart([{ productId: offer.productId, name: offer.name, price: offer.price, qty: 1, note: '' }]);
+    setCart(current => current.some(line => line.productId === offer.productId) ? current : [...current, { productId: offer.productId, name: offer.name, price: offer.price, qty: 1, note: '' }]);
     setOpen(true);
   };
 
   return (
-    <div className="menu-page min-h-screen bg-background text-foreground">
+    <div className="menu-page menu-premium menu-conversion min-h-screen bg-background text-foreground">
       {data.settings?.freeDeliveryEunapolis && <div className="border-b border-primary/20 bg-primary/10 px-4 py-2 text-center text-xs font-bold text-primary sm:text-sm"><span className="inline-flex items-center gap-2"><Truck className="h-4 w-4" />Entrega grátis em Eunápolis</span></div>}
       <header className="border-b border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:px-6">
@@ -65,21 +65,24 @@ function DailyMenuPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pb-36 pt-5 sm:px-6 sm:pt-8">
-        <section className="menu-hero menu-rise relative overflow-hidden rounded-[2rem] border border-primary/25 bg-card shadow-glow">
+        <section className="menu-hero menu-premium-hero menu-immersive-hero relative overflow-hidden rounded-[1.6rem] border border-primary/35 bg-card sm:rounded-[2rem]">
           <span aria-hidden className="menu-ember menu-ember-one" /><span aria-hidden className="menu-ember menu-ember-two" />
-          <div className="relative grid md:grid-cols-2">
-            <div className="relative z-10 flex flex-col justify-center p-6 sm:p-9">
-              <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-primary"><Flame className="h-4 w-4" />Marmita do dia</p>
-              <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.04] sm:text-5xl">Comida caseira com <span className="text-ember-gradient">sabor de brasa.</span></h1>
-              <p className="mt-4 text-lg font-semibold">{offer.title}</p>
-              <p className="mt-2 leading-relaxed text-muted-foreground">{offer.description}</p>
-              <div className="mt-5 flex items-center gap-2 text-sm font-bold text-muted-foreground"><Clock3 className="h-4 w-4 text-primary" />Pedidos das 06:00 às 15:30</div>
-              <Button className="menu-cta mt-6 hidden h-13 w-fit rounded-full px-6 text-base md:flex" disabled={state !== 'available'} onClick={order}>{BUTTON_LABEL[state]}<ArrowRight className="h-4 w-4" /></Button>
+          <div className="menu-immersive-grid relative grid lg:min-h-[500px] lg:grid-cols-[1.02fr_.98fr]">
+            <div className="menu-immersive-copy relative z-10 flex flex-col justify-end p-5 sm:p-8 lg:order-none lg:justify-center lg:p-12">
+              <p className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.17em] text-primary"><Flame className="h-4 w-4" />Almoço na brasa</p>
+              <h1 className="menu-premium-title font-display text-[2rem] font-extrabold leading-[1.02] sm:text-5xl lg:text-6xl">{offer.title === 'Cardápio de hoje' ? 'Marmita do dia' : offer.title}</h1>
+              <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-lg">{offer.description}</p>
+              <div className="menu-offer-price mt-4 flex flex-wrap items-end gap-x-3 gap-y-1">
+                <span className="pb-1 text-xs font-semibold text-muted-foreground">Por apenas</span>
+                <CatalogPrice price={offer.price} regularPrice={offer.regularPrice} className="font-display text-4xl font-extrabold text-primary sm:text-5xl"/>
+              </div>
+              <Button className="menu-purchase-primary menu-cta mt-4 w-full gap-3 sm:w-fit" disabled={state !== 'available'} onClick={order}><ShoppingBag className="h-5 w-5 shrink-0" /><span className="flex-1">{BUTTON_LABEL[state]}</span><ArrowRight className="h-5 w-5 shrink-0" /></Button>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-muted-foreground"><span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-primary" />Pedidos das 06:00 às 15:30</span>{data.settings?.freeDeliveryEunapolis && <span className="flex items-center gap-1.5"><Truck className="h-4 w-4 text-primary" />Entrega grátis</span>}</div>
             </div>
-            <div className="menu-hero-image relative min-h-[310px] overflow-hidden sm:min-h-[390px]">
-              {offer.image && <img src={offer.image} alt="Marmita do dia com carnes e acompanhamentos" width={700} height={700} fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />}
-              <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-extrabold text-primary-foreground shadow-glow"><Sparkles className="h-4 w-4" />Promoção de hoje</span>
-              <div className="absolute bottom-4 left-4 rounded-2xl border border-primary/30 bg-background/85 px-5 py-3 shadow-glow backdrop-blur-xl"><p className="text-xs font-bold text-muted-foreground">Cada marmita</p><CatalogPrice price={offer.price} regularPrice={offer.regularPrice} className="font-display text-4xl font-extrabold text-primary"/></div>
+            <div className="menu-immersive-visual menu-hero-image menu-premium-visual menu-gold-halo relative min-h-[400px] overflow-hidden sm:min-h-[460px] lg:order-none lg:min-h-full">
+              {offer.image ? <img src={offer.image} alt={offer.name} width={700} height={700} fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" /> : <div className="menu-image-fallback absolute inset-0" role="img" aria-label="Foto da marmita indisponível"><Flame className="h-14 w-14 text-primary/60" /></div>}
+              <div className="menu-premium-photo-shade absolute inset-0" />
+              <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/85 px-3 py-2 text-[11px] font-extrabold text-primary shadow-glow"><Sparkles className="h-4 w-4" />Marmita do dia</span>
             </div>
           </div>
         </section>
@@ -113,10 +116,7 @@ function DailyMenuPage() {
         <Link to="/cardapio" className="mx-auto mt-6 flex w-fit items-center gap-2 text-sm font-bold text-primary">Ver cardápio completo<ArrowRight className="h-4 w-4" /></Link>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 p-4 backdrop-blur-xl md:hidden">
-        <Button className="menu-cta mx-auto flex h-14 w-full max-w-xl rounded-full text-lg font-extrabold shadow-glow" disabled={state !== 'available'} onClick={order}>{BUTTON_LABEL[state]}<ArrowRight className="h-5 w-5" /></Button>
-      </div>
-      <CatalogCheckout cart={cart} setCart={setCart} open={open} setOpen={setOpen} channel="daily-menu" orderingDisabled={data.stockExhausted} drinks={now && !data.stockExhausted ? checkoutDrinkRecommendations(data.products).filter(product => catalogScheduleAvailable(product.category, data.settings, now)) : []} />
+      <CatalogCheckout cart={cart} setCart={setCart} open={open} setOpen={setOpen} channel="daily-menu" orderingDisabled={data.stockExhausted} emptyAction={state === 'available' ? <div className="menu-cart-shell fixed inset-x-0 bottom-0 z-30 border-t border-primary/30 bg-background/95 px-4 pt-3 md:hidden"><Button className="menu-purchase-primary menu-cta mx-auto flex w-full max-w-xl gap-3" onClick={order}><ShoppingBag className="h-5 w-5 shrink-0" /><span className="flex-1">Comprar agora</span><CatalogPrice price={offer.price} className="text-sm font-extrabold text-inherit" /></Button></div> : undefined} drinks={now && !data.stockExhausted ? checkoutDrinkRecommendations(data.products).filter(product => catalogScheduleAvailable(product.category, data.settings, now)) : []} />
     </div>
   );
 }
