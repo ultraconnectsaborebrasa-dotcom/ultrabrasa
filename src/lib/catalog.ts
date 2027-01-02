@@ -32,7 +32,7 @@ export function dailyOfferState(offer: DailyOffer, scheduled: boolean, stockExha
 }
 export const dailyOfferHasLowStock = (offer: DailyOffer) => offer.stock !== null && offer.stock > 0 && offer.stock <= offer.minStock;
 
-export const CATEGORY_ORDER = ['Marmitas', 'Hambúrgueres', 'Espetinhos', 'Acompanhamentos', 'Porções', 'Salgados', 'Lanches', 'Bebidas'];
+export const CATEGORY_ORDER = ['Marmitas', 'Combos', 'Hambúrgueres', 'Espetinhos', 'Acompanhamentos', 'Porções', 'Salgados', 'Lanches', 'Bebidas'];
 
 export function normalizeCategory(c: string) {
   const t = c.trim();
@@ -42,11 +42,20 @@ export function normalizeCategory(c: string) {
   return hit ?? (t.charAt(0).toUpperCase() + t.slice(1));
 }
 
-/** Groups products by category, keeping only categories with products, in menu order. */
+/** Public presentation only: keep the original product and its ordering/fiscal category intact. */
+export function catalogDisplayCategory(product: Pick<CatalogProduct, 'category' | 'name'>) {
+  const category = normalizeCategory(product.category);
+  if (category === 'Marmitas') return category;
+  const name = product.name.trim();
+  if (/^combos?$/i.test(category) || /^combos?\b/i.test(name) || /^ultra\s*kids$/i.test(name)) return 'Combos';
+  return category;
+}
+
+/** Groups products by display category, keeping only categories with products, in menu order. */
 export function groupCatalog(products: CatalogProduct[]) {
   const map = new Map<string, CatalogProduct[]>();
   for (const p of products) {
-    const c = normalizeCategory(p.category);
+    const c = catalogDisplayCategory(p);
     map.set(c, [...(map.get(c) ?? []), p]);
   }
   const rank = (c: string) => { const i = CATEGORY_ORDER.indexOf(c); return i < 0 ? 99 : i; };
@@ -112,7 +121,7 @@ export const catalogPreparationMinutes = () => 18 * 60;
 
 export const HIGHLIGHT: Record<Exclude<Period, 'closed'>, string[]> = {
   lunch: ['Marmitas'],
-  night: ['Hambúrgueres', 'Espetinhos'],
+  night: ['Combos', 'Hambúrgueres', 'Espetinhos'],
 };
 
 export const STORE_WHATSAPP = '5573982423404';
