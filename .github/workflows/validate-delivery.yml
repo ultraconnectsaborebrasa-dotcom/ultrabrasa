@@ -28,6 +28,8 @@ jobs:
         run: npm test -- src/test/pdv-promotion-price.test.ts src/test/courier-color-control.test.tsx src/test/catalog-promotion.test.tsx src/test/daily-offer-editor.test.tsx src/test/catalog-location.test.tsx src/test/catalog-stock-exhausted.test.tsx src/test/courier-map-color.test.ts
       - name: Validar turnos, vendas e conferência cega do Caixa
         run: npm test -- src/test/cashier-business-clock.test.tsx src/test/cashier-session.test.ts src/test/cashier-session-gate.test.tsx src/test/sales-history.test.tsx src/test/cashier-sale.test.ts
+      - name: Validar navegação compacta do administrador
+        run: npm test -- src/test/pdv-navigation.test.tsx
       - if: always() && steps.install.outcome == 'success'
         run: npm run build
       - name: Preparar navegador da prévia isolada
