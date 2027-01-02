@@ -2767,6 +2767,20 @@ export type Database = {
         Returns: undefined
       }
       pdv_claim_print: { Args: { _token: string }; Returns: Json }
+      pdv_claim_print_internal: {
+        Args: { _native_only: boolean; _token: string }
+        Returns: Json
+      }
+      pdv_device_claim_print: { Args: { _token: string }; Returns: Json }
+      pdv_device_finish_print: {
+        Args: { _job: string; _lease: string; _outcome: string; _token: string }
+        Returns: undefined
+      }
+      pdv_device_ping_print_station: {
+        Args: { _token: string }
+        Returns: boolean
+      }
+      pdv_device_print_status: { Args: { _token: string }; Returns: Json }
       pdv_disable_print_station: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -2775,12 +2789,26 @@ export type Database = {
         Args: { _job: string; _lease: string; _outcome: string; _token: string }
         Returns: undefined
       }
+      pdv_finish_print_internal: {
+        Args: {
+          _job: string
+          _lease: string
+          _native_only: boolean
+          _outcome: string
+          _token: string
+        }
+        Returns: undefined
+      }
       pdv_order_has_confirmed_pix: { Args: { _order: Json }; Returns: boolean }
       pdv_pair_print_station: {
         Args: { _label: string; _token: string }
         Returns: undefined
       }
       pdv_ping_print_station: { Args: { _token: string }; Returns: boolean }
+      pdv_ping_print_station_internal: {
+        Args: { _native_only: boolean; _token: string }
+        Returns: boolean
+      }
       pdv_print_station_status: {
         Args: Record<PropertyKey, never>
         Returns: Json
