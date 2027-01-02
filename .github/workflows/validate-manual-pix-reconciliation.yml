@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'drizzle/migrations/0231_reconcile_manual_pix_receipts.sql'
+      - 'drizzle/migrations/0247_receipts_close_after_settled_order.sql'
       - 'src/test/manual-pix-reconcile-*.sql'
       - '.github/workflows/validate-manual-pix-reconciliation.yml'
 permissions:
@@ -28,4 +29,4 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          cat src/test/manual-pix-reconcile-fixture.sql drizzle/migrations/0231_reconcile_manual_pix_receipts.sql src/test/manual-pix-reconcile-assertions.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1
+          cat src/test/manual-pix-reconcile-fixture.sql drizzle/migrations/0231_reconcile_manual_pix_receipts.sql src/test/manual-pix-reconcile-assertions.sql drizzle/migrations/0247_receipts_close_after_settled_order.sql src/test/manual-pix-reconcile-settled-assertions.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1
