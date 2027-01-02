@@ -2,7 +2,8 @@ import { useDistrictSync } from '@/lib/delivery-district-cloud';
 import { CashierSessionsPanel } from '@/components/pdv/CashierSessionsPanel';
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { Armchair, Bell, BellOff, ShoppingCart, ClipboardList, ChefHat, Package, Wallet, Settings, History, ShieldCheck, LogOut, Wifi, WifiOff, LoaderCircle, Users, MessageCircle, BookOpen, FileText, Activity } from "lucide-react";
+import { Bell, BellOff, LogOut, Wifi, WifiOff, LoaderCircle } from "lucide-react";
+import { getPdvTabs, PdvNavigation, type Tab } from "@/components/pdv/PdvNavigation";
 import { getState, updateDraft, useStore, useSaving } from "@/lib/pdv-store";
 import { CashierCurrentShift, CashierDailySummary } from "@/components/pdv/CashierDailySummary";
 import { AccountGate, AdminTeam } from "@/components/pdv/AccountGate";
@@ -51,25 +52,6 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const TABS = [
-  { id: "pdv", label: "Vender", icon: ShoppingCart, key: "1" },
-  { id: "comandas", label: "Comandas", icon: ClipboardList, key: "2" },
-  { id: "mesas", label: "Mesas", icon: Armchair, key: "9" },
-  { id: "cozinha", label: "Cozinha", icon: ChefHat, key: "3" },
-  { id: "produtos", label: "Produtos", icon: Package, key: "4" },
-  { id: "caixa", label: "Caixa", icon: Wallet, key: "5" },
-  { id: "fiscal", label: "Notas fiscais", icon: FileText, key: "n" },
-  { id: "ajustes", label: "Ajustes", icon: Settings, key: "6" },
-  { id: "historico", label: "Vendas", icon: History, key: "7" },
-  { id: "admin", label: "Admin", icon: ShieldCheck, key: "8" },
-  { id: "desempenho", label: "Desempenho", icon: Activity, key: "d" },
-  { id: "saude", label: "Saúde do sistema", icon: Activity, key: "s" },
-  { id: "rotas", label: "Rotas", icon: ShoppingCart, key: "r" },
-  { id: "clientes", label: "Clientes", icon: Users, key: "0" },
-  { id: "whatsapp", label: "WhatsApp", icon: MessageCircle, key: "w" },
-  { id: "cardapio", label: "Cardápio", icon: BookOpen, key: "c" },
-] as const;
-type Tab = (typeof TABS)[number]["id"];
 
 function Index() {
   return <AccountGate>{(admin,name,signOut)=><Desk admin={admin} name={name} signOut={signOut}/>}</AccountGate>;
@@ -96,7 +78,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
   const saving = useSaving();
   const sync = useSyncStatus();
   const alerts = useOrderAlerts();
-  const tabs = TABS.filter(t=>admin || !['produtos','ajustes','admin','clientes','whatsapp','cardapio','fiscal','saude','desempenho'].includes(t.id));
+  const tabs = getPdvTabs(admin);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.altKey) { const t = tabs.find((x) => x.key === e.key); if (t) { e.preventDefault(); setTab(t.id); } }
@@ -126,18 +108,7 @@ function Desk({admin,name,signOut}:{admin:boolean;name:string;signOut:()=>Promis
           <Brand/>
           <div className="min-w-0 leading-tight"><div className="max-w-60 break-words font-display text-lg font-bold">{store}</div><div className="text-[10px] uppercase text-muted-foreground">PDV · Sabor e brasa</div></div>
         </div>
-        <nav aria-label="Áreas do PDV" className="order-3 flex w-full gap-1 overflow-x-auto rounded-lg bg-background p-1 xl:order-none xl:w-auto">
-          {tabs.map((t) => {
-            const badge = t.id === "whatsapp" ? whatsappUnread+whatsappPending : t.id === "comandas" ? open : t.id === "cozinha" ? kitchen : t.id === "produtos" ? low : 0;
-            return (
-              <Button variant="ghost" key={t.id} onClick={() => setTab(t.id)} aria-pressed={tab===t.id} title={t.label}
-                className={`relative shrink-0 gap-1.5 px-3 text-xs font-semibold sm:text-sm ${tab === t.id ? "bg-elevated text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-                <t.icon size={15} /><span>{t.label}</span>
-                {badge > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">{badge}</span>}
-              </Button>
-            );
-          })}
-        </nav>
+        <PdvNavigation admin={admin} tab={tab} onSelect={setTab} badges={{ whatsapp: whatsappUnread + whatsappPending, comandas: open, cozinha: kitchen, produtos: low }}/>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm sm:gap-4">
           <span className="hidden text-xs text-muted-foreground sm:inline">{name} · {admin ? 'Administrador' : 'Atendente'}</span>
           <span title={sync==='live'?'Atualização automática conectada':sync==='offline'?'Sem conexão: confira sua internet':'Conectando dispositivos'} className={sync==='live'?'text-success':sync==='offline'?'text-destructive':'text-warning'}>{sync==='live'?<Wifi size={16}/>:sync==='offline'?<WifiOff size={16}/>:<LoaderCircle size={16} className="animate-spin"/>}</span>
