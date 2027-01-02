@@ -1744,6 +1744,13 @@
       "when": 1798888743745,
       "tag": "0248_apply_0247_marker",
       "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1798889000000,
+      "tag": "0249_receipt_review_lifecycle",
+      "breakpoints": true
     }
   ]
 }
