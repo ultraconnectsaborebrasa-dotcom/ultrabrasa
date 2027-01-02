@@ -1,8 +1,8 @@
 import { watchPublicCatalogClock } from '@/lib/public-catalog-clock';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight, ChefHat, Clock3, Flame, MapPin, MessageCircle, Plus, Search, ShoppingBag, Sparkles, Truck, Utensils, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Clock3, Flame, MapPin, MessageCircle, Plus, Search, ShoppingBag, Truck, X } from 'lucide-react';
 import { CatalogPrice } from '@/components/catalog/CatalogPrice';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 import { publicCatalogQuery as catalogQuery } from '@/lib/public-catalog-query';
@@ -32,7 +32,7 @@ export const Route = createFileRoute('/cardapio')({
 const slug = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-');
 const normalizeSearch = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-function CardapioPage() {
+export function CardapioPage() {
   const { data } = useSuspenseQuery(catalogQuery);
   const [period, setPeriod] = useState<Period | null>(null);
   const [now, setNow] = useState<Date | null>(null);
@@ -99,121 +99,103 @@ function CardapioPage() {
   const heroCatalogProduct = dailyBanner ? data.products.find(product => product.id === dailyBanner.productId) : editorialHero;
   const dailyAvailable = Boolean(dailyBanner && dailyOfferState(dailyBanner, now !== null && catalogScheduleAvailable('Marmitas', s, now), stockExhausted) === 'available');
   const canBuyHero = Boolean(heroCatalogProduct && canAdd(heroCatalogProduct) && (!dailyBanner || (dailyAvailable && heroCatalogProduct.price === dailyBanner.price)));
-  const featured = editorialProducts.filter(product => product.id !== heroProduct?.id).slice(0, 3);
+  const featured = editorialProducts.filter(product => product.id !== heroProduct?.id && (stockExhausted || (now !== null && catalogScheduleAvailable(product.category, s, now)))).slice(0, 3);
   const cartCount = cart.reduce((total, line) => total + line.qty, 0);
   const resultCount = visibleGroups.reduce((total, [, items]) => total + items.length, 0);
   const periodLabel = stockExhausted ? 'Pedidos pausados' : period === 'closed' ? 'Loja fechada agora' : period === 'lunch' ? 'Almoço em andamento' : period === 'night' ? 'Pedidos da noite' : 'Cardápio digital';
   const heroTitle = dailyBanner ? dailyBanner.title === 'Cardápio de hoje' ? 'Marmita do dia' : dailyBanner.title : heroProduct?.name ?? 'Escolha seu favorito';
   const heroDescription = dailyBanner ? dailyBanner.description : editorialHero?.description?.trim() || 'Escolha seus favoritos e monte seu pedido.';
-  const currentCategory = activeCategory || (groups[0] ? slug(groups[0][0]) : '');
+  const currentCategory = groups.some(([category]) => slug(category) === activeCategory) ? activeCategory : (groups[0] ? slug(groups[0][0]) : '');
   const selectedProduct = data.products.find(product => product.id === selectedId);
   const hasHighlights = featured.length > 0;
 
   return (
-    <div className="menu-page menu-premium menu-conversion min-h-screen bg-background text-foreground">
-      {s?.freeDeliveryEunapolis && <div aria-label="Promoção de entrega grátis" className="menu-delivery-bar border-b border-primary/40 px-4 py-3 text-center text-primary">
-        <div className="relative z-10 mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-2">
-          <span className="inline-flex items-center gap-2 text-sm font-extrabold sm:text-lg"><Truck aria-hidden="true" className="h-5 w-5 shrink-0" />Entrega grátis em Eunápolis</span>
-          
-        </div>
+    <div className="menu-page menu-signature min-h-screen bg-background text-foreground">
+      {s?.freeDeliveryEunapolis && <div aria-label="Promoção de entrega grátis" className="signature-delivery">
+        <Truck aria-hidden="true" className="h-4 w-4 shrink-0" /><span>Entrega grátis em Eunápolis</span>
       </div>}
-
-      <header className="menu-premium-header sticky top-0 z-30 border-b border-border/70 bg-background/90 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <Brand />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.22em] text-muted-foreground">Ultraconnect</p>
-            <h1 className="truncate font-display text-lg font-extrabold leading-tight sm:text-xl"><span className="text-ember-gradient">Sabor e Brasa</span></h1>
-            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground"><MapPin className="h-3 w-3" />Eunápolis · Bahia</p>
+      <header className="signature-header sticky top-0 z-30">
+        <div className="signature-container signature-brand-row">
+          <div className="signature-brand">
+            <Brand />
+            <div className="min-w-0">
+              <p className="signature-wordmark">ULTRACONNECT</p>
+              <h1 className="signature-brand-title">Sabor e Brasa</h1>
+            </div>
           </div>
-          <span className="menu-status-pill flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-bold sm:text-xs"><span className={`menu-status-dot ${!period || period === 'closed' || stockExhausted ? 'bg-muted-foreground' : 'bg-success'}`} /><span className="max-w-24 leading-tight min-[420px]:max-w-none">{periodLabel}</span></span>
-          {cartCount > 0 && <Button variant="outline" size="icon" aria-label={`Abrir carrinho com ${cartCount} itens`} className="relative rounded-full" onClick={() => setOpen(true)}><ShoppingBag className="h-5 w-5" /><span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-extrabold text-primary-foreground">{cartCount}</span></Button>}
+          <div className="signature-header-actions">
+            <span className="signature-city"><MapPin className="h-4 w-4" />Eunápolis · BA</span>
+            <span className="signature-status"><span className={`signature-status-dot ${!period || period === 'closed' || stockExhausted ? 'is-closed' : 'is-open'}`} /><span>{periodLabel}</span></span>
+            {cartCount > 0 && <button type="button" aria-label={`Abrir carrinho com ${cartCount} itens`} className="signature-header-bag" onClick={() => setOpen(true)}><ShoppingBag className="h-5 w-5" /><span>{cartCount}</span></button>}
+          </div>
         </div>
-        <nav aria-label="Categorias do cardápio" className="menu-scrollbar-none mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-3 sm:px-6 lg:px-8">
-          {groups.map(([category]) => <a key={category} href={`#${slug(category)}`} aria-current={currentCategory === slug(category) ? 'location' : undefined} onClick={() => { setSearch(''); setActiveCategory(slug(category)); }} className={`menu-category shrink-0 rounded-full border px-4 py-2 text-sm font-bold ${currentCategory === slug(category) ? 'border-primary/70 bg-primary text-primary-foreground' : 'border-border bg-card/70 text-muted-foreground hover:border-primary/50 hover:text-foreground'}`}>{category}</a>)}
-        </nav>
+        <div className="signature-nav-shell">
+          <div className="signature-container signature-navigation">
+            <nav aria-label="Categorias do cardápio" className="signature-nav menu-scrollbar-none">
+              {groups.map(([category]) => <a key={category} href={`#${slug(category)}`} aria-current={currentCategory === slug(category) ? 'location' : undefined} onClick={() => { setSearch(''); setActiveCategory(slug(category)); }} className="signature-category">{category}</a>)}
+            </nav>
+            <div className="signature-search">
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <label htmlFor="catalog-search" className="sr-only">Buscar no cardápio</label>
+              <input id="catalog-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar no cardápio" />
+              {search && <button type="button" aria-label="Limpar busca" onClick={() => setSearch('')}><X className="h-4 w-4" /></button>}
+            </div>
+          </div>
+        </div>
       </header>
-
-      <main className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8">
-        {!searching && <section aria-label="Destaque principal do cardápio" className="menu-hero menu-premium-hero menu-immersive-hero relative mt-3 overflow-hidden rounded-[1.6rem] border border-primary/35 bg-card sm:mt-6 sm:rounded-[2rem]">
-          <span aria-hidden className="menu-ember menu-ember-one" /><span aria-hidden className="menu-ember menu-ember-two" />
-          <div className="menu-immersive-grid relative grid lg:min-h-[500px] lg:grid-cols-[1.02fr_.98fr]">
-            <div className="menu-immersive-copy relative z-10 flex flex-col justify-end p-5 sm:p-8 lg:order-none lg:justify-center lg:p-12">
-              <p className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.17em] text-primary"><Flame className="h-4 w-4" />{dailyBanner ? 'Almoço na brasa' : editorialHero?.featured ? 'Destaque da casa' : 'Ultraconnect · Eunápolis'}</p>
-              <h2 className="menu-premium-title max-w-xl font-display text-[2rem] font-extrabold leading-[1.02] sm:text-5xl lg:text-6xl">{heroTitle}</h2>
-              <p className="mt-2 line-clamp-3 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-lg">{heroDescription}</p>
-              {heroProduct && <div className="menu-offer-price mt-4 flex flex-wrap items-end gap-x-3 gap-y-1">
-                <span className="pb-1 text-xs font-semibold text-muted-foreground">Por apenas</span>
-                <CatalogPrice price={heroProduct.price} regularPrice={heroProduct.regularPrice} className="font-display text-4xl font-extrabold text-primary sm:text-5xl" />
-              </div>}
-              <div className="mt-4 flex flex-col items-stretch gap-3 sm:items-start">
-                {canBuyHero && heroCatalogProduct ? <Button onClick={() => buyNow(heroCatalogProduct)} className="menu-purchase-primary menu-cta w-full gap-3 sm:w-fit" aria-label={`Comprar agora: ${heroCatalogProduct.name}`}><ShoppingBag className="h-5 w-5 shrink-0" /><span className="flex-1">Comprar agora</span><ArrowRight className="h-5 w-5 shrink-0" /></Button>
-                  : dailyBanner ? <Link to="/marmita-do-dia" className="menu-secondary-cta inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 font-bold sm:w-fit">Ver marmita do dia<ArrowUpRight className="h-4 w-4" /></Link>
-                    : <a href={hasHighlights ? '#destaques' : `#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="menu-secondary-cta inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 font-bold sm:w-fit">Explorar cardápio<ArrowDown className="h-4 w-4" /></a>}
-                {dailyBanner && canBuyHero && <Link to="/marmita-do-dia" className="text-center text-xs font-semibold text-primary hover:underline sm:text-left">Ver detalhes da marmita</Link>}
-              </div>
+      <main className="signature-container signature-main">
+        {!searching && <section aria-label="Destaque principal do cardápio" className="signature-hero">
+          <div className="signature-hero-copy">
+            <div className="signature-eyebrow"><span />{dailyBanner ? 'Almoço na brasa' : 'Seleção da casa'}</div>
+            <h2 className="signature-hero-title">{heroTitle}</h2>
+            <p className="signature-hero-description">{heroDescription}</p>
+            {heroProduct && <div className="signature-hero-price"><CatalogPrice price={heroProduct.price} regularPrice={heroProduct.regularPrice} className="signature-price-value" />{s?.freeDeliveryEunapolis && <span className="signature-hero-delivery"><Truck className="h-4 w-4" />Entrega grátis</span>}</div>}
+            <div className="signature-hero-actions">
+              {canBuyHero && heroCatalogProduct ? <Button onClick={() => buyNow(heroCatalogProduct)} className="signature-buy signature-buy-hero menu-cta" aria-label={`Comprar agora: ${heroCatalogProduct.name}`}><ShoppingBag className="h-5 w-5 shrink-0" /><span>Comprar agora</span><ArrowRight className="h-5 w-5 shrink-0" /></Button>
+                : dailyBanner ? <Link to="/marmita-do-dia" className="signature-buy signature-buy-hero signature-buy-outline"><span>Ver marmita do dia</span><ArrowUpRight className="h-5 w-5" /></Link>
+                  : <a href={hasHighlights ? '#destaques' : `#${groups[0] ? slug(groups[0][0]) : 'como-pedir'}`} className="signature-buy signature-buy-hero signature-buy-outline"><span>Explorar cardápio</span><ArrowDown className="h-5 w-5" /></a>}
+              {dailyBanner && canBuyHero && <Link to="/marmita-do-dia" className="signature-sub-link">Ver detalhes</Link>}
             </div>
-            <div className="menu-immersive-visual menu-hero-image menu-premium-visual menu-gold-halo relative min-h-[400px] overflow-hidden sm:min-h-[460px] lg:order-none lg:min-h-full">
-              {!dailyBanner && heroProduct && <button type="button" aria-label={`Ver detalhes de ${heroProduct.name}`} onClick={() => setSelectedId(heroProduct.id)} className="menu-detail-trigger absolute inset-0 z-10 rounded-[1.6rem]" />}
-              <MenuImage src={heroProduct?.image} alt={heroProduct?.name ?? 'Sabor e Brasa'} eager className="absolute inset-0 h-full w-full object-cover" />
-              <div className="menu-premium-photo-shade absolute inset-0" />
-              <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/85 px-3 py-2 text-[11px] font-extrabold text-primary shadow-glow"><Sparkles className="h-4 w-4" />{dailyBanner ? 'Marmita do dia' : 'Sabor de brasa'}</div>
-            </div>
+          </div>
+          <div className="signature-hero-photo">
+            {!dailyBanner && heroProduct && <button type="button" aria-label={`Ver detalhes de ${heroProduct.name}`} onClick={() => setSelectedId(heroProduct.id)} className="menu-detail-trigger absolute inset-0 z-10" />}
+            <MenuImage src={heroProduct?.image} alt={heroProduct?.name ?? 'Sabor e Brasa'} eager className="signature-hero-image" />
+            <div aria-hidden="true" className="signature-hero-vignette" />
           </div>
         </section>}
-        {!searching && <div className="menu-purchase-trust flex flex-wrap items-center justify-center gap-x-5 gap-y-1 py-3 text-xs font-semibold text-muted-foreground">
-          {s?.freeDeliveryEunapolis && <span className="inline-flex items-center gap-1.5"><Truck className="h-4 w-4 text-primary" />Entrega grátis</span>}
-          <span className="inline-flex items-center gap-1.5"><Flame className="h-4 w-4 text-primary" />Sabor na brasa</span>
-          <span className="inline-flex items-center gap-1.5"><MessageCircle className="h-4 w-4 text-primary" />Pedido fácil</span>
-        </div>}
-
-        <div className="menu-search menu-premium-search relative z-10 mx-auto mt-2 flex items-center gap-3 rounded-xl border border-border bg-elevated px-4 sm:mt-4">
-          <Search className="h-5 w-5 shrink-0 text-primary" />
-          <label htmlFor="catalog-search" className="sr-only">Buscar no cardápio</label>
-          <input id="catalog-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="O que você quer pedir?" className="h-15 min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground" />
-          {search && <Button variant="ghost" size="icon" aria-label="Limpar busca" className="rounded-full" onClick={() => setSearch('')}><X className="h-4 w-4" /></Button>}
-        </div>
-
-        {stockExhausted && <p role="status" className="mt-5 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-center font-bold text-destructive">Cardápio indisponível no momento. Não estamos recebendo novos pedidos.</p>}
-
-        {!searching && hasHighlights && <section id="destaques" className="scroll-mt-40 pt-7 sm:pt-10" aria-labelledby="highlights-title">
-          <h2 id="highlights-title" className="menu-section-heading mb-4 font-display text-2xl font-extrabold sm:text-3xl">Destaques da casa</h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
+        {stockExhausted && <div role="status" className="signature-unavailable"><Clock3 className="h-5 w-5 shrink-0" /><p>Cardápio indisponível no momento. <span>Não estamos recebendo novos pedidos.</span></p></div>}
+        {!searching && hasHighlights && <section id="destaques" className="signature-section" aria-labelledby="highlights-title">
+          <div className="signature-section-heading"><h2 id="highlights-title">Destaques da casa</h2><span aria-hidden="true" /></div>
+          <div className="signature-grid signature-grid-featured">
             {featured.map((product, index) => <ProductCard key={product.id} product={product} index={index} qty={inCart(product.id)} scheduled={now !== null && catalogScheduleAvailable(product.category, s, now)} orderingDisabled={stockExhausted} onAdd={() => add(product)} onDetails={() => setSelectedId(product.id)} />)}
           </div>
         </section>}
 
         {searching && <div className="pt-8" role="status"><p className="text-sm text-muted-foreground">{resultCount === 1 ? '1 opção encontrada' : `${resultCount} opções encontradas`} para <b className="text-foreground">“{search.trim()}”</b></p></div>}
 
-        {visibleGroups.map(([category, items]) => <section key={category} id={slug(category)} className="scroll-mt-40 pt-7 sm:pt-10" aria-labelledby={`${slug(category)}-title`}>
-          <div className="mb-4 flex items-end gap-3"><h2 id={`${slug(category)}-title`} className="menu-section-heading font-display text-2xl font-extrabold sm:text-3xl">{category}</h2></div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+        {visibleGroups.map(([category, items]) => <section key={category} id={slug(category)} className="signature-section" aria-labelledby={`${slug(category)}-title`}>
+          <div className="signature-section-heading"><h2 id={`${slug(category)}-title`}>{category}</h2><span aria-hidden="true" /></div>
+          <div className="signature-grid">
             {items.map((product, index) => <ProductCard key={product.id} index={index} product={product} scheduled={now !== null && catalogScheduleAvailable(product.category, s, now)} orderingDisabled={stockExhausted} qty={inCart(product.id)} onAdd={() => add(product)} onDetails={() => setSelectedId(product.id)} />)}
           </div>
         </section>)}
 
         {searching && resultCount === 0 && <div className="py-16 text-center"><span className="mx-auto grid size-16 place-items-center rounded-full bg-secondary text-muted-foreground"><Search className="h-7 w-7" /></span><h2 className="mt-4 font-display text-2xl font-bold">Nada encontrado por aqui</h2><p className="mt-2 text-muted-foreground">Tente outro nome ou explore todas as categorias.</p><Button variant="outline" className="mt-5 rounded-full" onClick={() => setSearch('')}>Ver cardápio completo</Button></div>}
-        {!searching && <section id="como-pedir" className="scroll-mt-40 pt-12" aria-labelledby="how-title">
-          <div className="menu-how-panel rounded-[1.75rem] border border-border bg-card/60 p-5 sm:p-7">
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-primary">Simples de verdade</p><h2 id="how-title" className="mt-2 font-display text-2xl font-extrabold sm:text-3xl">Peça em três passos</h2></div><span className="text-xs font-semibold text-muted-foreground">Rápido e sem complicação.</span></div>
-            <ol className="grid gap-3 sm:grid-cols-3">
-              <MenuStep number="01" icon={<Utensils className="h-5 w-5" />} title="Escolha seus favoritos" text="Toque em Adicionar para montar seu carrinho." />
-              <MenuStep number="02" icon={<ShoppingBag className="h-5 w-5" />} title="Revise e finalize" text="Informe entrega ou retirada e como quer pagar." />
-              <MenuStep number="03" icon={<MessageCircle className="h-5 w-5" />} title="Receba a confirmação" text="Nossa equipe confirma seu pedido pelo WhatsApp." />
-            </ol>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-border pt-4 text-xs font-semibold text-muted-foreground">
-              <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-primary" />Marmitas: 06:00–15:30</span>
-              <span className="flex items-center gap-1.5"><ChefHat className="h-4 w-4 text-primary" />Lanches: 16:00–23:30 · preparo às 18:00</span>
-              <span className="flex items-center gap-1.5"><Truck className="h-4 w-4 text-primary" />Entregas saem a partir das {s?.deliveryStart ?? '11:00'}</span>
-            </div>
+        {!searching && <footer id="como-pedir" className="signature-footer">
+          <div><Brand /><div><p className="signature-wordmark">ULTRACONNECT</p><p className="signature-brand-title">Sabor e Brasa</p></div></div>
+          <div className="signature-footer-hours">
+            <span><Clock3 className="h-4 w-4" />Marmitas: 06:00–15:30</span>
+            <span>Lanches: 16:00–23:30 · preparo às 18:00</span>
+            <span><Truck className="h-4 w-4" />Entregas a partir das {s?.deliveryStart ?? '11:00'}</span>
+            <span><MessageCircle className="h-4 w-4" />Confirmação do pedido pelo WhatsApp</span>
           </div>
-        </section>}
+        </footer>}
 
       </main>
       <Dialog open={Boolean(selectedProduct)} onOpenChange={value => { if (!value) setSelectedId(null); }}>
-        <DialogContent className="menu-product-dialog max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-2xl gap-0 overflow-y-auto rounded-[1.75rem] border-primary/30 p-0 [&>button]:z-20 [&>button]:rounded-full [&>button]:bg-background/90 [&>button]:p-2" >
+        <DialogContent className="signature-dialog menu-product-dialog max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-2xl gap-0 overflow-y-auto p-0 [&>button]:z-20 [&>button]:rounded-full [&>button]:bg-background/90 [&>button]:p-2" >
           {selectedProduct && <>
-            <div className="menu-gold-halo relative aspect-[4/3] overflow-hidden rounded-t-[1.75rem] bg-muted sm:aspect-[16/10]">
+            <div className="relative aspect-[4/3] overflow-hidden bg-muted sm:aspect-[16/10]">
               <MenuImage src={selectedProduct.image} alt={selectedProduct.name} className="menu-detail-photo h-full w-full object-cover" />
             </div>
             <div className="p-5 sm:p-7">
@@ -222,7 +204,7 @@ function CardapioPage() {
               <DialogDescription className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">{selectedProduct.description?.trim() || 'Este produto ainda não tem descrição cadastrada.'}</DialogDescription>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
                 <CatalogPrice price={selectedProduct.price} regularPrice={selectedProduct.regularPrice} className="font-display text-3xl font-extrabold text-primary"/>
-                <Button disabled={!canAdd(selectedProduct)} className="menu-purchase-secondary menu-cta rounded-xl px-6" onClick={() => { add(selectedProduct); setSelectedId(null); }}>
+                <Button disabled={!canAdd(selectedProduct)} className="signature-buy min-h-12 px-6" onClick={() => { add(selectedProduct); setSelectedId(null); }}>
                   <Plus className="h-4 w-4" />{canAdd(selectedProduct) ? 'Adicionar ao pedido' : stockExhausted ? 'Pedidos pausados' : !selectedProduct.available ? 'Esgotado' : 'Fora do horário'}
                 </Button>
               </div>
@@ -242,27 +224,21 @@ function MenuImage({ src, alt, className, eager = false }: { src: string | null 
   return <img src={src} alt={alt} width={700} height={700} loading={eager ? 'eager' : 'lazy'} decoding={eager ? 'auto' : 'async'} fetchPriority={eager ? 'high' : 'auto'} onError={() => setFailed(true)} className={className} />;
 }
 
-function MenuStep({ number, icon, title, text }: { number: string; icon: ReactNode; title: string; text: string }) {
-  return <li className="menu-step group relative overflow-hidden rounded-2xl border border-border/80 bg-background/45 p-4 sm:p-5"><span className="absolute right-3 top-1 font-display text-5xl font-extrabold text-secondary/80">{number}</span><span className="menu-step-icon grid size-11 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">{icon}</span><h3 className="mt-4 font-display font-extrabold">{title}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{text}</p></li>;
-}
-
 function ProductCard({ product: p, index, scheduled, orderingDisabled, qty, onAdd, onDetails }: { product: CatalogProduct; index: number; scheduled: boolean; orderingDisabled: boolean; qty: number; onAdd: () => void; onDetails: () => void }) {
   const canOrder = p.available && scheduled && !orderingDisabled;
-  return <article style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }} className={`menu-product menu-premium-product menu-rise group relative flex min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-border bg-card ${canOrder ? '' : 'opacity-60'}`}>
-    <button type="button" aria-label={`Ver detalhes de ${p.name}`} onClick={onDetails} className="menu-detail-trigger absolute inset-0 z-10 rounded-[1.35rem]" />
-    <div className="relative aspect-[1.08] overflow-hidden bg-muted">
-      <MenuImage src={p.image} alt={p.name} className="h-full w-full object-cover" />
-      <div className="menu-product-shade absolute inset-0" />
-      {p.featured && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-background/80 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-primary backdrop-blur-lg"><Sparkles className="h-3 w-3" />Destaque</span>}
-      {qty > 0 && <span key={qty} className="menu-pop absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-success text-xs font-extrabold text-primary-foreground shadow-glow">{qty}</span>}
-      {!canOrder && <span className="absolute inset-x-2 bottom-2 rounded-lg border border-border/50 bg-background/90 px-2 py-1.5 text-center text-[11px] font-bold text-muted-foreground backdrop-blur">{orderingDisabled ? 'Indisponível' : !scheduled ? 'Indisponível neste horário' : 'Esgotado'}</span>}
-    </div>
-    <div className="flex flex-1 flex-col p-3 sm:p-4">
-      <h3 className="line-clamp-2 min-h-10 text-sm font-extrabold leading-tight sm:min-h-12 sm:text-base">{p.name}</h3>
-      {p.description && <p className="mt-1.5 line-clamp-2 min-h-8 text-[11px] leading-relaxed text-muted-foreground sm:min-h-10 sm:text-xs">{p.description}</p>}
-      <div className="mt-auto flex min-w-0 flex-col gap-3 pt-3">
-        <CatalogPrice price={p.price} regularPrice={p.regularPrice} className="font-display text-lg font-extrabold text-primary sm:text-xl"/>
-        {canOrder ? <Button onClick={onAdd} aria-label={`Adicionar ${p.name}`} className="menu-purchase-secondary menu-add-button relative z-20 min-h-11 w-full gap-1 rounded-xl px-2 text-xs sm:text-sm"><Plus className="h-4 w-4 shrink-0" /><span>{qty ? 'Adicionar mais' : 'Adicionar'}</span>{qty > 0 && <span className="sr-only">, {qty} no carrinho</span>}</Button> : <span className="text-xs font-bold text-muted-foreground">No momento, indisponível</span>}
+  return <article style={{ animationDelay: `${Math.min(index, 4) * 38}ms` }} className="signature-product menu-rise">
+    <button type="button" aria-label={`Ver detalhes de ${p.name}`} onClick={onDetails} className="signature-product-photo">
+      <MenuImage src={p.image} alt={p.name} className="signature-product-image" />
+      {qty > 0 && <span key={qty} className="signature-quantity menu-pop">{qty} no pedido</span>}
+      <span className="signature-expand" aria-hidden="true"><ArrowUpRight className="h-4 w-4" /></span>
+    </button>
+    <div className="signature-product-info">
+      <h3><button type="button" onClick={onDetails} aria-label={`Ler descrição de ${p.name}`}>{p.name}</button></h3>
+      {p.description && <p className="signature-product-description">{p.description}</p>}
+      <div className="signature-product-bottom">
+        <CatalogPrice price={p.price} regularPrice={p.regularPrice} className="signature-product-price" />
+        {canOrder ? <Button onClick={onAdd} aria-label={`Adicionar ${p.name}`} className="signature-buy signature-add"><Plus className="h-4 w-4 shrink-0" /><span>{qty ? 'Adicionar mais' : 'Adicionar'}</span></Button>
+          : <span className="signature-product-unavailable"><Clock3 className="h-3.5 w-3.5 shrink-0" />{orderingDisabled ? 'Pedidos pausados' : !scheduled ? 'Fora do horário' : 'Esgotado'}</span>}
       </div>
     </div>
   </article>;
