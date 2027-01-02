@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Minus, Plus, ShoppingBag, X, MessageCircle, CheckCircle2 } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, X, MessageCircle, CheckCircle2, MapPin } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { brl } from '@/lib/pdv-store';
@@ -26,6 +26,10 @@ const emptyForm: CheckoutForm = {
 };
 const PAYMENTS: PaymentChoice[] = ['Pix', 'Crédito', 'Débito', 'Dinheiro'];
 const PLACED_KEY = 'ub-catalog-last-order';
+const GPS_TARGET_METERS = 30;
+const GPS_REFINEMENT_MS = 8000;
+const gpsAccuracy = (position: GeolocationPosition): number | null =>
+  Number.isFinite(position.coords.accuracy) && position.coords.accuracy >= 0 ? position.coords.accuracy : null;
 
 export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catalog', orderingDisabled = false, drinks = [], emptyAction }: {
   cart: CartLine[]; setCart: (f: (c: CartLine[]) => CartLine[]) => void; open: boolean; setOpen: (v: boolean) => void;
@@ -36,6 +40,9 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [refining, setRefining] = useState(false);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
+  const stopRefinement = useRef<(() => void) | null>(null);
   const [restored, setRestored] = useState(false);
   const locationAttempted = useRef(false);
   const locationRequest = useRef(0);
@@ -64,42 +71,101 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
   const setAddr = (k: keyof CheckoutForm['address'], v: string) => { keyRef.current = null; setForm((f) => ({ ...f, address: { ...f.address, [k]: v } })); };
   const qty = (id: string, d: number) => { keyRef.current = null; setCart((c) => c.flatMap((l) => l.productId !== id ? [l] : l.qty + d <= 0 ? [] : [{ ...l, qty: Math.min(99, l.qty + d) }])); };
 
+  const cancelLocation = useCallback(() => {
+    ++locationRequest.current;
+    stopRefinement.current?.();
+    stopRefinement.current = null;
+  }, []);
+
+  useEffect(() => () => { locationAttempted.current = false; cancelLocation(); }, [cancelLocation]);
+
   const captureLocation = useCallback(() => {
-    if (!navigator.geolocation) { setError('Este navegador não permite localização. Abra o cardápio no navegador do celular.'); return; }
-    const request = ++locationRequest.current;
-    setLocating(true); setError(null);
-    navigator.geolocation.getCurrentPosition(position => {
-      if (request !== locationRequest.current) return;
-      const address = { ...emptyForm.address, latitude: String(position.coords.latitude), longitude: String(position.coords.longitude) };
-      setLocating(false);
-      if (!hasCatalogLocation(address)) { setError('Não foi possível obter uma localização válida. Tente novamente.'); return; }
+    cancelLocation();
+    const request = locationRequest.current;
+    locationAttempted.current = true;
+    setRefining(false); setAccuracy(null); setError(null);
+    keyRef.current = null;
+    setForm(current => ({ ...current, address: { ...current.address, latitude: '', longitude: '' } }));
+    const geo = navigator.geolocation;
+    if (!geo) { setLocating(false); setError('Este navegador não permite localização. Abra o cardápio no navegador do celular.'); return; }
+    setLocating(true);
+    let bestAccuracy: number | null = null;
+    const save = (position: GeolocationPosition) => {
+      if (request !== locationRequest.current) return false;
+      const latitude = String(position.coords.latitude), longitude = String(position.coords.longitude);
+      if (!hasCatalogLocation({ ...emptyForm.address, latitude, longitude })) return false;
+      const measured = gpsAccuracy(position);
+      if (bestAccuracy !== null && (measured === null || measured >= bestAccuracy)) return false;
+      bestAccuracy = measured;
+      setAccuracy(measured);
       keyRef.current = null;
-      setForm(current => ({ ...current, address: { ...current.address, latitude: address.latitude, longitude: address.longitude } }));
-    }, failure => {
+      setForm(current => ({ ...current, address: { ...current.address, latitude, longitude } }));
+      return true;
+    };
+    const fail = (failure: GeolocationPositionError) => {
       if (request !== locationRequest.current) return;
       setLocating(false);
       setError(failure.code === 1 ? 'Permita a localização nas configurações do navegador para pedir entrega.' : 'Não foi possível obter sua localização. Ative o GPS e tente novamente.');
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-  }, []);
+    };
+    geo.getCurrentPosition(position => {
+      if (request !== locationRequest.current) return;
+      setLocating(false);
+      if (!save(position)) { setError('Não foi possível obter uma localização válida. Tente novamente.'); return; }
+      // Keep the best fix, then briefly refine only when the initial accuracy is low.
+      // Never track movement after leaving the checkout or submitting the order.
+      if (bestAccuracy === null || bestAccuracy <= GPS_TARGET_METERS || typeof geo.watchPosition !== 'function' || typeof geo.clearWatch !== 'function') return;
+      let active = true;
+      let watchId: number | undefined;
+      let timer: number | undefined;
+      const finish = () => {
+        if (!active) return;
+        active = false;
+        if (timer !== undefined) window.clearTimeout(timer);
+        if (watchId !== undefined) geo.clearWatch(watchId);
+        if (stopRefinement.current === finish) stopRefinement.current = null;
+        if (request === locationRequest.current) setRefining(false);
+      };
+      stopRefinement.current = finish;
+      setRefining(true);
+      timer = window.setTimeout(finish, GPS_REFINEMENT_MS);
+      try {
+        watchId = geo.watchPosition(next => {
+          if (!active || request !== locationRequest.current) return;
+          save(next);
+          if (bestAccuracy !== null && bestAccuracy <= GPS_TARGET_METERS) finish();
+        }, finish, { enableHighAccuracy: true, timeout: GPS_REFINEMENT_MS, maximumAge: 0 });
+        // Some browsers may deliver a callback before returning the watch ID.
+        if (!active) geo.clearWatch(watchId);
+      } catch { finish(); }
+    }, fail, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }, [cancelLocation]);
 
+  const locationActive = open && restored && cart.length > 0 && !orderingDisabled && form.type === 'Delivery' && !form.address.notAtLocation;
   useEffect(() => {
-    if (!open || form.type !== 'Delivery' || form.address.notAtLocation) { locationAttempted.current = false; return; }
-    if (!restored || !cart.length || orderingDisabled || locationAttempted.current || locating || hasCatalogLocation(form.address)) return;
-    locationAttempted.current = true;
-    captureLocation();
-  }, [open, form.type, form.address, restored, cart.length, orderingDisabled, locating, captureLocation]);
+    if (!locationActive) {
+      locationAttempted.current = false;
+      cancelLocation();
+      setLocating(false); setRefining(false); setAccuracy(null);
+      setForm(current => current.address.latitude || current.address.longitude
+        ? { ...current, address: { ...current.address, latitude: '', longitude: '' } }
+        : current);
+      return;
+    }
+    if (!locationAttempted.current && !locating && !hasCatalogLocation(form.address)) captureLocation();
+  }, [locationActive, form.address, locating, captureLocation, cancelLocation]);
 
   async function submit() {
     if (sending) return;
     if (orderingDisabled) { setError('Cardápio indisponível no momento'); return; }
     const problem = validateCheckout(form, cart);
     if (problem) { setError(problem); return; }
+    cancelLocation(); setRefining(false);
     setError(null); setSending(true);
     keyRef.current ??= crypto.randomUUID();
     const { data, error: rpcError } = await supabase.rpc('catalog_place_order', {
       _client_key: keyRef.current,
       _order: {
-        channel, customer: form.customer, phone: form.phone, type: form.type, address: form.address.notAtLocation ? { ...form.address, latitude: '', longitude: '' } : form.address, requestedTime: form.requestedTime,
+        channel, customer: form.customer, phone: form.phone, type: form.type, address: form.type !== 'Delivery' || form.address.notAtLocation ? { ...form.address, latitude: '', longitude: '' } : form.address, requestedTime: form.requestedTime,
         payment: form.payment, needChange: form.payment === 'Dinheiro' && form.needChange, cashFor: Number(form.cashFor.replace(',', '.')) || 0,
         note: form.note, items: cart.map((l) => ({ productId: l.productId, qty: l.qty, note: l.note })),
       },
@@ -111,7 +177,7 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
     const p = { code, link: whatsappLink(confirmed ? buildOrderMessage(code, form, confirmed, channel) : `Pedido ${code} — Já registrei pelo cardápio e gostaria de confirmar com a loja.`), createdAt: Date.now() };
     setPlaced(p);
     localStorage.setItem(PLACED_KEY, JSON.stringify(p));
-    localStorage.setItem('ub-catalog-customer', JSON.stringify({ customer: form.customer, phone: form.phone, address: form.address }));
+    localStorage.setItem('ub-catalog-customer', JSON.stringify({ customer: form.customer, phone: form.phone, address: { ...form.address, latitude: '', longitude: '', notAtLocation: false } }));
     setCart(() => []); keyRef.current = null;
     window.open(p.link, '_blank', 'noopener');
   }
@@ -182,25 +248,29 @@ export function CatalogCheckout({ cart, setCart, open, setOpen, channel = 'catal
                 {(['Delivery', 'Retirada'] as const).map((t) => <Button key={t} variant={form.type === t ? 'default' : 'outline'} onClick={() => set('type', t)}>{t === 'Delivery' ? 'Entrega' : 'Retirada'}</Button>)}
               </div>
               {form.type === 'Delivery' && <div className="grid grid-cols-[1fr_6rem] gap-2">
-                <div className="col-span-2 space-y-2 rounded-lg border border-primary/40 p-3">
-                  <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!form.address.notAtLocation} onChange={e => {
-                    ++locationRequest.current; locationAttempted.current = false; keyRef.current = null;
-                    setLocating(false); setError(null);
-                    const notAtLocation = e.target.checked;
-                    setForm(current => ({ ...current, address: { ...current.address, notAtLocation, latitude: '', longitude: '' } }));
-                  }} />Não estou no local da entrega</label>
-                  {form.address.notAtLocation ? <p role="status" className="text-sm text-primary">Usaremos somente o endereço digitado, sem enviar sua localização. Confira rua, número e bairro e acrescente uma referência para ajudar o entregador.</p> : <>
-                  <p className="text-sm font-bold">Localização da entrega · obrigatória</p>
-                  <p className="text-xs text-muted-foreground">Pedimos sua localização automaticamente. Permita o acesso no endereço onde deseja receber. O ponto será salvo no pedido e compartilhado apenas com a loja e o entregador responsável. Não acompanhamos seus deslocamentos.</p>
-                  {locating ? <p role="status" className="text-sm">Obtendo localização… Autorize o acesso no navegador.</p> : <Button type="button" variant="outline" onClick={captureLocation}>{hasCatalogLocation(form.address) ? 'Atualizar minha localização' : 'Tentar localização novamente'}</Button>}
-                  {hasCatalogLocation(form.address) && <p role="status" className="text-sm text-success">Localização capturada. Confira também rua, número e bairro.</p>}
-                  </>}
-                </div>
                 <input className="field" placeholder="Rua" value={form.address.street} onChange={(e) => setAddr('street', e.target.value)} />
                 <input className="field" placeholder="Número" value={form.address.number} onChange={(e) => setAddr('number', e.target.value)} />
                 <input className="field col-span-2" placeholder="Bairro (Eunápolis)" value={form.address.neighborhood} onChange={(e) => setAddr('neighborhood', e.target.value)} />
                 <input className="field col-span-2" placeholder="Complemento (opcional)" value={form.address.complement} onChange={(e) => setAddr('complement', e.target.value)} />
                 <input className="field col-span-2" placeholder="Ponto de referência (opcional)" value={form.address.reference} onChange={(e) => setAddr('reference', e.target.value)} />
+                <div className="col-span-2 space-y-2 rounded-xl border border-primary/40 bg-primary/5 p-3">
+                  <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!form.address.notAtLocation} onChange={e => {
+                    cancelLocation(); locationAttempted.current = false; keyRef.current = null;
+                    setLocating(false); setRefining(false); setAccuracy(null); setError(null);
+                    const notAtLocation = e.target.checked;
+                    setForm(current => ({ ...current, address: { ...current.address, notAtLocation, latitude: '', longitude: '' } }));
+                  }} />Não estou no local da entrega</label>
+                  {form.address.notAtLocation ? <p role="status" className="text-sm text-primary">Usaremos somente o endereço digitado, sem enviar sua localização. Confira rua, número e bairro e acrescente uma referência para ajudar o entregador.</p> : <>
+                  <p className="flex items-center gap-2 text-sm font-bold"><MapPin className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> Localização GPS para o entregador · obrigatória</p>
+                  <p className="text-xs text-muted-foreground">Preencha seu endereço manualmente acima. Autorize o GPS no local onde vai receber: o ponto será salvo no pedido para o mapa do entregador. Não acompanhamos seus deslocamentos.</p>
+                  {locating ? <p role="status" className="text-sm">Obtendo localização de alta precisão… Autorize o acesso no navegador.</p> : <Button type="button" variant="outline" onClick={captureLocation}>{hasCatalogLocation(form.address) ? 'Atualizar minha localização' : 'Tentar localização novamente'}</Button>}
+                  {hasCatalogLocation(form.address) && <div role="status" className="space-y-1 text-sm">
+                    <p className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />Localização capturada. Confira também rua, número e bairro.</p>
+                    {accuracy !== null && <p className={accuracy > GPS_TARGET_METERS ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}>Precisão estimada: cerca de {Math.max(1, Math.ceil(accuracy))} m.</p>}
+                    {refining ? <p className="text-xs text-muted-foreground">Melhorando a precisão do ponto… Você pode continuar preenchendo o pedido.</p> : accuracy !== null && accuracy > GPS_TARGET_METERS ? <p className="text-xs text-muted-foreground">Sinal aproximado. Se possível, ative a localização precisa do celular e atualize o GPS. Sua referência ajuda o entregador.</p> : null}
+                  </div>}
+                  </>}
+                </div>
               </div>}
               <input className="field" placeholder="Horário desejado (opcional)" maxLength={40} value={form.requestedTime} onChange={(e) => set('requestedTime', e.target.value)} />
             </fieldset>

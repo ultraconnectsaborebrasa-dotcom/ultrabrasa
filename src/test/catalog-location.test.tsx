@@ -1,12 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { validateCheckout, buildOrderMessage, type CheckoutForm } from '@/lib/catalog';
+import { deliveryCoordinates, emptyAddress, googleMapsLink } from '@/lib/delivery';
 import { CatalogCheckout } from '@/components/catalog/CatalogCheckout';
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc } }));
 const cart = [{ productId: 'm', name: 'Marmita', price: 19.9, qty: 1, note: '' }];
 function setup() { render(<CatalogCheckout cart={cart} setCart={vi.fn()} open setOpen={vi.fn()} />); }
-afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
+afterEach(() => { localStorage.clear(); rpc.mockReset(); vi.restoreAllMocks(); });
 describe('localização da entrega no cardápio', () => {
   it('aceita endereço completo sem GPS somente quando o cliente marca que não está no local', () => {
     const form: CheckoutForm = { customer: 'Cliente', phone: '73999999999', type: 'Delivery', address: { street: 'Rua A', number: '18', neighborhood: 'Centro', complement: '', reference: '', notAtLocation: true }, requestedTime: '', payment: 'Pix', needChange: false, cashFor: '', note: '' };
@@ -78,5 +79,65 @@ describe('localização da entrega no cardápio', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Entrega' }));
     await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Localização capturada. Confira também rua, número e bairro.')).not.toBeInTheDocument();
+  });
+  it('preserva o endereço manual e envia somente o melhor ponto GPS para o mapa do entregador', async () => {
+    const position = (latitude: number, longitude: number, accuracy: number) => ({ coords: { latitude, longitude, accuracy } } as GeolocationPosition);
+    const get = vi.fn((success: PositionCallback) => success(position(-16.37, -39.58, 100)));
+    let update: PositionCallback | undefined;
+    const watch = vi.fn((success: PositionCallback) => { update = success; return 17; });
+    const clear = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: get, watchPosition: watch, clearWatch: clear } });
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'Resposta simulada' } });
+    setup();
+    await screen.findByText('Precisão estimada: cerca de 100 m.');
+    expect(screen.getByText(/Melhorando a precisão/)).toBeVisible();
+    expect(watch).toHaveBeenCalledTimes(1);
+    for (const [placeholder, value] of [['Nome', 'Cliente'], ['WhatsApp com DDD', '73999999999'], ['Rua', 'Rua Teste'], ['Número', '18'], ['Bairro (Eunápolis)', 'Centro'], ['Ponto de referência (opcional)', 'Portão azul']]) {
+      fireEvent.change(screen.getByPlaceholderText(placeholder!), { target: { value } });
+    }
+    act(() => update?.(position(-16.38, -39.59, 60)));
+    expect(screen.getByText('Precisão estimada: cerca de 60 m.')).toBeVisible();
+    act(() => update?.(position(-16.39, -39.6, 90)));
+    expect(screen.getByText('Precisão estimada: cerca de 60 m.')).toBeVisible();
+    act(() => update?.(position(-16.3812, -39.5912, 12)));
+    expect(screen.getByText('Precisão estimada: cerca de 12 m.')).toBeVisible();
+    expect(clear).toHaveBeenCalledWith(17);
+    act(() => update?.(position(-16.4, -39.6, 4)));
+    expect(screen.getByText('Precisão estimada: cerca de 12 m.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /^Pix$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar pedido/ }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    const address = rpc.mock.calls[0]![1]._order.address;
+    expect(address).toMatchObject({ street: 'Rua Teste', number: '18', neighborhood: 'Centro', reference: 'Portão azul', latitude: '-16.3812', longitude: '-39.5912' });
+    const deliveryAddress = { ...emptyAddress(), ...address };
+    expect(deliveryCoordinates({ address: deliveryAddress })).toEqual({ latitude: -16.3812, longitude: -39.5912 });
+    expect(googleMapsLink(deliveryAddress)).toContain('destination=-16.3812%2C-39.5912');
+  });
+
+  it('interrompe o refinamento ao fechar o carrinho e solicita GPS novo ao reabrir', async () => {
+    let update: PositionCallback | undefined;
+    const get = vi.fn((success: PositionCallback) => success({ coords: { latitude: -16.37, longitude: -39.58, accuracy: 100 } } as GeolocationPosition));
+    const watch = vi.fn((success: PositionCallback) => { update = success; return 18; });
+    const clear = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: get, watchPosition: watch, clearWatch: clear } });
+    const props = { cart, setCart: vi.fn(), setOpen: vi.fn() };
+    const { rerender } = render(<CatalogCheckout {...props} open />);
+    await screen.findByText('Precisão estimada: cerca de 100 m.');
+    const stale = update;
+    rerender(<CatalogCheckout {...props} open={false} />);
+    expect(clear).toHaveBeenCalledWith(18);
+    act(() => stale?.({ coords: { latitude: -16.5, longitude: -39.6, accuracy: 5 } } as GeolocationPosition));
+    rerender(<CatalogCheckout {...props} open />);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Precisão estimada: cerca de 100 m.')).toBeVisible();
+  });
+
+  it('não inicia refinamento quando o GPS já tem boa precisão', async () => {
+    const get = vi.fn((success: PositionCallback) => success({ coords: { latitude: -16.37, longitude: -39.58, accuracy: 19 } } as GeolocationPosition));
+    const watch = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: get, watchPosition: watch, clearWatch: vi.fn() } });
+    setup();
+    await screen.findByText('Precisão estimada: cerca de 19 m.');
+    expect(watch).not.toHaveBeenCalled();
   });
 });
